@@ -1,26 +1,50 @@
 /**
- * Tests for task #84 — Handle empty queue and removed-Student edge states
+ * Tests for task #84 — Handle empty queue and removed-Student edge states.
+ *
+ * Renders the real FlagQueuePage. Only the data boundary (react-query, tRPC)
+ * and the router Link are stubbed.
  *
  * Covers:
  *   - Empty flag queue shows empty state message
  *   - No runtime error when queue returns empty
- *   - Detail view removed-Student notice (delegated to flag-detail-page.test.tsx)
+ *   - Queue entries link to the flag detail
+ *   - Removed Student shows a "Removed student" label
+ *   - Detail view removed-Student notice (in flag-detail-page.test.tsx)
  */
 import { render, screen } from "@testing-library/react";
 import type React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { FlagQueuePage } from "./flag-queue-page";
+
+const mockUseQuery = vi.fn();
+vi.mock("@tanstack/react-query", () => ({
+  useQuery: (...args: unknown[]) => mockUseQuery(...args),
+}));
+
+const PATH_PARAM_RE = /\$(?<key>\w+)/gu;
+
 vi.mock("@tanstack/react-router", () => ({
-  createFileRoute: () => () => null,
-  redirect: vi.fn(),
   Link: ({
     children,
+    to,
+    params,
     ...props
   }: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
-    children?: React.ReactNode;
-    to?: string;
-    params?: unknown;
-  }) => <a {...props}>{children}</a>,
+    to: string;
+    params?: Record<string, string>;
+  }) => (
+    <a
+      {...props}
+      href={to.replace(
+        PATH_PARAM_RE,
+        (...match: unknown[]) =>
+          params?.[(match.at(-1) as { key: string }).key] ?? ""
+      )}
+    >
+      {children}
+    </a>
+  ),
 }));
 
 vi.mock("@/shared/trpc", () => ({
@@ -33,53 +57,45 @@ vi.mock("@/shared/trpc", () => ({
   },
 }));
 
-// Pure view component mirroring the queue screen logic
-function FlagQueueView({
-  flags,
-  isLoading,
-}: {
-  flags: Array<{
-    flagId: string;
-    flaggedStudent: { id: string; name: string | null };
-    reason: string;
-    submittedAt: string;
-  }>;
-  isLoading: boolean;
-}) {
-  if (isLoading) {
-    return <p>Loading flag queue…</p>;
-  }
+const LOADING_RE = /loading flag queue/iu;
+const JANE_DOE_RE = /jane doe/iu;
 
-  return (
-    <div>
-      <h1>Open flags</h1>
-      {flags.length === 0 ? (
-        <p data-testid="empty-queue">No open flags. All caught up!</p>
-      ) : (
-        <ul>
-          {flags.map((flag) => (
-            <li data-testid={`flag-entry-${flag.flagId}`} key={flag.flagId}>
-              <a href={`/admin/flags/${flag.flagId}`}>
-                <span data-testid="student-name">
-                  {flag.flaggedStudent.name ?? "Removed student"}
-                </span>
-                <span data-testid="reason">{flag.reason}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
+interface QueueFlag {
+  flaggedStudent: { id: string; name: string | null };
+  flagId: string;
+  reason: string;
+  submittedAt: string;
 }
 
-describe("#84 — Empty queue and edge states", () => {
+function givenQueue(flags: QueueFlag[]) {
+  mockUseQuery.mockReturnValue({
+    data: flags,
+    status: "success",
+    fetchStatus: "idle",
+  });
+}
+
+describe("#84 — Flag queue edge states", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
+  it("shows a loading state while the queue is fetched", () => {
+    mockUseQuery.mockReturnValue({
+      data: undefined,
+      status: "pending",
+      fetchStatus: "fetching",
+    });
+
+    render(<FlagQueuePage />);
+
+    expect(screen.getByText(LOADING_RE)).toBeInTheDocument();
+  });
+
   it("shows empty state message when no open flags exist", () => {
-    render(<FlagQueueView flags={[]} isLoading={false} />);
+    givenQueue([]);
+
+    render(<FlagQueuePage />);
 
     expect(screen.getByTestId("empty-queue")).toHaveTextContent(
       "No open flags. All caught up!"
@@ -87,41 +103,41 @@ describe("#84 — Empty queue and edge states", () => {
   });
 
   it("renders without error when queue returns empty array", () => {
-    expect(() =>
-      render(<FlagQueueView flags={[]} isLoading={false} />)
-    ).not.toThrow();
+    givenQueue([]);
+
+    expect(() => render(<FlagQueuePage />)).not.toThrow();
   });
 
-  it("renders flag entries when queue has items", () => {
-    const flags = [
+  it("renders flag entries that link to the flag detail", () => {
+    givenQueue([
       {
         flagId: "flag-1",
         flaggedStudent: { id: "user-1", name: "Jane Doe" },
         reason: "SPAM",
         submittedAt: "2026-04-10T09:00:00.000Z",
       },
-    ];
+    ]);
 
-    render(<FlagQueueView flags={flags} isLoading={false} />);
+    render(<FlagQueuePage />);
 
     expect(screen.queryByTestId("empty-queue")).not.toBeInTheDocument();
-    expect(screen.getByTestId("flag-entry-flag-1")).toBeInTheDocument();
+    const entry = screen.getByRole("link", { name: JANE_DOE_RE });
+    expect(entry).toHaveAttribute("href", "/admin/flags/flag-1");
+    expect(entry).toHaveTextContent("SPAM");
   });
 
   it("shows 'Removed student' label for flags with null student name", () => {
-    const flags = [
+    givenQueue([
       {
         flagId: "flag-removed",
         flaggedStudent: { id: "user-ghost", name: null },
         reason: "HARASSMENT",
         submittedAt: "2026-04-10T09:00:00.000Z",
       },
-    ];
+    ]);
 
-    render(<FlagQueueView flags={flags} isLoading={false} />);
+    render(<FlagQueuePage />);
 
-    expect(screen.getByTestId("student-name")).toHaveTextContent(
-      "Removed student"
-    );
+    expect(screen.getByText("Removed student")).toBeInTheDocument();
   });
 });
