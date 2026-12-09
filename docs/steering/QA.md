@@ -69,7 +69,7 @@ A task is ready to merge when:
 
 ## Known Flaky Areas
 
-- **Native auth flow** — Expo + Better-Auth integration is non-standard. Manual end-to-end verification on iOS/Android is required when touching `packages/auth` or `apps/native/lib/auth-client.ts`. Automated coverage here should be treated as high-value but high-effort.
+- **Native auth flow** — Expo + Better-Auth integration is non-standard. Manual end-to-end verification on iOS/Android is required when touching `packages/auth` or `apps/native/shared/auth-client.ts`. Automated coverage here should be treated as high-value but high-effort.
 
 <!-- MANUAL ADDITIONS START -->
 <!-- MANUAL ADDITIONS END -->
