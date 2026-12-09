@@ -29,6 +29,12 @@ export function domainEvent<K extends DomainEventName>(
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /**
+ * The database or an open transaction. Public query and command functions of a
+ * context take one, so a caller can run them inside its own unit of work.
+ */
+export type Queryable = Db | Tx;
+
+/**
  * Run `work` inside a single DB transaction and record its domain events in the
  * transactional outbox (`outbox_event`) in that same transaction.
  *

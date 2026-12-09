@@ -44,6 +44,89 @@ module.exports = {
       from: { path: "^packages/notifications/" },
       to: { path: "^packages/api/" },
     },
+    // ── Bounded contexts in packages/api (ADR-0005) ───────────────────────
+    {
+      name: "api-context-public-api",
+      severity: "error",
+      comment:
+        "A context's index.ts is its only public surface. Another context imports it through that file, never a deep path. Move what you need behind the owner's index.ts (a query, a command or a type).",
+      from: {
+        path: "^packages/api/src/contexts/([^/]+)/",
+        pathNot: "(__tests__|__test-support__)/",
+      },
+      to: {
+        path: "^packages/api/src/contexts/[^/]+/",
+        pathNot: [
+          "^packages/api/src/contexts/$1/",
+          "^packages/api/src/contexts/[^/]+/index\\.ts$",
+        ],
+      },
+    },
+    {
+      name: "api-context-public-api-from-outside",
+      severity: "error",
+      comment:
+        "Code outside the contexts (the routers composition root, apps/server) also reaches a context only through its index.ts.",
+      from: {
+        pathNot: "^packages/api/src/contexts/|(__tests__|__test-support__)/",
+      },
+      to: {
+        path: "^packages/api/src/contexts/[^/]+/",
+        pathNot: "^packages/api/src/contexts/[^/]+/index\\.ts$",
+      },
+    },
+    {
+      name: "api-shared-never-imports-contexts",
+      severity: "error",
+      comment:
+        "Shared api code (lib, outbox, unit-of-work, the tRPC init in src/index.ts, context.ts) sits below every context. Only the routers composition root may import contexts.",
+      from: {
+        path: "^packages/api/src/(lib/|outbox/|unit-of-work\\.ts$|index\\.ts$|context\\.ts$)",
+        pathNot: "(__tests__|__test-support__)/",
+      },
+      to: { path: "^packages/api/src/contexts/" },
+    },
+    {
+      name: "api-context-owns-its-tables",
+      severity: "error",
+      comment:
+        "A context imports only its own schema module plus schema/auth (user, the shared kernel). Read another context's data through that context's index.ts query functions; change it through the owner's command or an event subscriber. The schema barrel and relations bypass this rule, so they are off limits too.",
+      from: {
+        path: "^packages/api/src/contexts/([^/]+)/",
+        pathNot:
+          "^packages/api/src/contexts/identity/|(__tests__|__test-support__)/",
+      },
+      to: {
+        path: "^packages/db/src/schema/",
+        pathNot: "^packages/db/src/schema/(auth|$1)\\.ts$",
+      },
+    },
+    {
+      name: "api-identity-owns-its-tables",
+      severity: "error",
+      comment:
+        "Identity owns schema/identity and the alumni registry (schema/alumni), plus the shared schema/auth.",
+      from: {
+        path: "^packages/api/src/contexts/identity/",
+        pathNot: "(__tests__|__test-support__)/",
+      },
+      to: {
+        path: "^packages/db/src/schema/",
+        pathNot: "^packages/db/src/schema/(auth|identity|alumni)\\.ts$",
+      },
+    },
+    {
+      name: "api-platform-schema-only-from-outbox",
+      severity: "error",
+      comment:
+        "The outbox table (schema/platform) belongs to the unit of work and the relay. Contexts record events through commitAndEmit.",
+      from: {
+        path: "^packages/api/src/",
+        pathNot:
+          "^packages/api/src/(outbox/|unit-of-work\\.ts$)|(__tests__|__test-support__)/",
+      },
+      to: { path: "^packages/db/src/schema/platform\\.ts$" },
+    },
     {
       name: "clients-only-type-import-server",
       severity: "error",

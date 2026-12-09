@@ -12,9 +12,10 @@
  * (and is retried) only when loading device tokens fails, i.e. before any push
  * went out.
  *
- * NOTE: moderation cascades live in @sip-and-speak/api/contexts/moderation/handlers.ts.
- * They record ProposalsCancelledByCascade with peer IDs after cancelling proposals;
- * this package subscribes to that event rather than re-querying the DB.
+ * NOTE: the proposal cascades (moderation and account deletion) live in the
+ * Scheduling context (@sip-and-speak/api, contexts/scheduling/cascades.ts).
+ * They record ProposalsCancelledByCascade with peer IDs after cancelling
+ * proposals; this package subscribes to that event rather than re-querying the DB.
  */
 
 import type {

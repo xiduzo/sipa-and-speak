@@ -5,6 +5,46 @@ records names introduced by deepening refactors that aren't yet in VISION.
 
 ## Glossary additions
 
+### Context boundary
+
+A bounded context in `packages/api/src/contexts/<name>/` is its **`index.ts`**
+(the only public surface: routers or router factories, public queries, public
+commands, subscribers, public types) plus the **tables it owns**
+(`@sip-and-speak/db/schema/<name>`; identity also owns `schema/alumni`).
+`auth.user` is the **shared kernel** every context may read. Cross-context
+reads go through the owner's **public query** functions (batched by id array,
+take an optional `Queryable` = `db | tx`); cross-context writes go through the
+owner's **public command** taking the caller's `tx` (when the two writes are one
+fact, e.g. `promoteMatchOnMomentCompleted`) or through the owner's
+**subscriber** on an outbox event (when eventual is fine, e.g. the moderation
+and `AccountDeleted` cascades). Enforced by dependency-cruiser; see ADR-0005.
+
+Public surface per context:
+
+- **identity** — `profileRouter`, `alumniAdminRouter`; queries
+  `getMatchingProfiles`, `getDiscoverableProfiles`, `getLanguagesForUsers`.
+- **matching** — `createMatchingRouter(deps)`; query `isMatchedPair`; command
+  `promoteMatchOnMomentCompleted(tx, a, b)`.
+- **scheduling** — `createMeetupRouter(deps)`, `venueRouter`,
+  `adminVenueRouter`, `schedulingSubscribers`; queries
+  `getMeetupStatsForStudent`, `getActiveMeetupPartnerIds`,
+  `getMeetupParticipants`, `getSharedMeetupIds`,
+  `getMeetupContextForConversations`.
+- **conversation** — `chatRouter`, `messagingRouter`,
+  `conversationSubscribers`; query `getMessagingStateForMeetups`.
+- **moderation** — `moderationRouter`, `moderationSubscribers`,
+  `isEmailBlocklisted`, `addEmailToBlocklist`; query
+  `getPublicCommentsForUser`.
+- **conversation-practice** — `contentRouter`, starter content.
+
+### Composition root
+
+`packages/api/src/routers/index.ts`. Builds the `AppRouter` from the contexts'
+`index.ts` files and injects the two reads that point upstream against the
+acyclic context graph (identity ← matching ← scheduling ← conversation):
+Scheduling's meetup stats / active partners into `createMatchingRouter`, and
+Conversation's `getMessagingStateForMeetups` into `createMeetupRouter`.
+
 ### Meetup aggregate
 
 The pure state machine for the Meetup Scheduling context. Each method takes
@@ -156,18 +196,21 @@ apps/server for now; a worker role will own it later.
 
 `Subscriber<K>` (type in `@sip-and-speak/contracts/events`): `{ id, event,
 handle(payload, { eventId }) }` — a durable reaction to one event. `id` is
-stable (`"notifications.meetupConfirmed"`, `"moderation.suspendConversations"`)
+stable (`"notifications.meetupConfirmed"`, `"conversation.suspendConversations"`)
 because the relay records it in `delivered_to`; renaming one re-delivers
 pending events. Subscribers are plain data with no registration side effects:
-`moderationSubscribers` (api) and `notificationSubscribers` (notifications,
-which imports contracts, never api — enforced by the
-`notifications-never-imports-api` dependency-cruiser rule). apps/server passes
-both lists to `createEventBus` (`outbox/bus.ts`, rejects duplicate ids) and
-`startRelay`.
+`schedulingSubscribers`, `conversationSubscribers`, `moderationSubscribers`
+(api — each context reacts by changing only its own tables, ADR-0005) and
+`notificationSubscribers` (notifications, which imports contracts, never api —
+enforced by the `notifications-never-imports-api` dependency-cruiser rule).
+apps/server passes all lists to `createEventBus` (`outbox/bus.ts`, rejects
+duplicate ids) and `startRelay`, cascades before notifications.
 
 A subscriber must be idempotent or tolerate a repeat:
 
-- **Moderation cascades** are status transitions filtered on the _from_ state,
+- **Cascades** (Scheduling's proposal cancellation, Conversation's
+  conversation transitions — on `StudentSuspended`, `SuspensionLifted`,
+  `StudentRemoved` and `AccountDeleted`) are status transitions filtered on the _from_ state,
   so a repeat changes nothing and records no event; each also re-checks the
   Student's current status, so a late retry cannot undo a later moderation
   action (e.g. a StudentSuspended retry after the suspension was lifted).
@@ -227,10 +270,10 @@ Mirrors the meetup-flow view-model split below.
 
 The query side of the Matching context:
 `packages/api/src/contexts/matching/matching-read-model.ts` (`getRankedCandidates`).
-Owns partner discovery — the candidate queries, exclusion-list construction,
-onboarding/suspension/deleted-account filtering, per-user grouping of languages
-and interests, staging into the pure `scoreCandidates` ranker, and cursor
-pagination — that the `discover` procedure used to inline. The MatchRequest
+Owns partner discovery — exclusion-list construction, the candidate profiles
+(languages and interests batch-loaded by Identity's `getDiscoverableProfiles`),
+suspension/deleted-account filtering, staging into the pure `scoreCandidates`
+ranker, and cursor pagination — that the `discover` procedure used to inline. The MatchRequest
 aggregate owns the write side; this owns the read side. (Mirrors the Meetup
 read model.)
 
@@ -239,9 +282,9 @@ read model.)
 The query side of the Conversation context:
 `packages/api/src/contexts/conversation/chat-read-model.ts`
 (`listConversationsForUser`, `unreadCountForUser`, `listEntriesForUser`). Owns
-the inbox multi-table joins and view shaping (partner self-join, `messagingOptIn`
-and `attendanceReport` enrichment, locked-phase derivation, per-partner dedupe,
-phase-rank sort) the `listConversations` / `unreadCount` / `listEntries`
+the inbox view shaping (meetup, venue, partner and own-attendance context from
+Scheduling's `getMeetupContextForConversations`, `messagingOptIn` enrichment,
+locked-phase derivation, per-partner dedupe, phase-rank sort) the `listConversations` / `unreadCount` / `listEntries`
 procedures used to inline. Access control stays in the router and stays split —
 the read model contains **zero** access logic (see ADR-0004).
 
@@ -253,7 +296,7 @@ two Students unlocks when BOTH participants of a shared meetup responded to the
 opt-in prompt with `accept`; a missing response never unlocks. One predicate,
 three callers: `respondToOptIn` (open the conversation, #141),
 `startConversation` (authorization guard), and
-`getMessagingStateForUserMeetups` (per-meetup state surface). Its sibling
+`getMessagingStateForMeetups` (per-meetup state surface). Its sibling
 `isOptInDeclineOutcome` names the #142 outcome (both responded, not both
 accepted). This names the **unlock** rule only — it is distinct from the
 read-vs-send **access** checks, which stay deliberately split per ADR-0004.
@@ -266,7 +309,9 @@ Owns the four-table profile assembly (`languageProfile` + `userLanguage` +
 `userInterest` + whitelisted identity fields) the `getMyProfile` procedure used
 to inline. The write side — `softDeleteAccount`, `syncMatchingEligibility`,
 identity/language/interest mutations — stays in the router; it was already
-well-localized.
+well-localized. `softDeleteAccount` writes only Identity's tables and `user`,
+and records `AccountDeleted`; Scheduling and Conversation clean up their own
+rows in subscribers (ADR-0005).
 
 ### Notification dispatch seam
 

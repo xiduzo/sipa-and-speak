@@ -8,8 +8,20 @@
     "./contexts/conversation": {
       "default": "./src/contexts/conversation/index.ts"
     },
+    "./contexts/conversation-practice": {
+      "default": "./src/contexts/conversation-practice/index.ts"
+    },
+    "./contexts/identity": {
+      "default": "./src/contexts/identity/index.ts"
+    },
+    "./contexts/matching": {
+      "default": "./src/contexts/matching/index.ts"
+    },
     "./contexts/moderation": {
       "default": "./src/contexts/moderation/index.ts"
+    },
+    "./contexts/scheduling": {
+      "default": "./src/contexts/scheduling/index.ts"
     },
     "./*": {
       "default": "./src/*.ts"

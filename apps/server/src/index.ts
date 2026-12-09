@@ -1,10 +1,12 @@
 import { trpcServer } from "@hono/trpc-server";
 import { isModeratorEmail } from "@sip-and-speak/api";
 import { createContext } from "@sip-and-speak/api/context";
+import { conversationSubscribers } from "@sip-and-speak/api/contexts/conversation";
 import {
   isEmailBlocklisted,
   moderationSubscribers,
 } from "@sip-and-speak/api/contexts/moderation";
+import { schedulingSubscribers } from "@sip-and-speak/api/contexts/scheduling";
 import { createEventBus } from "@sip-and-speak/api/outbox/bus";
 import { startRelay } from "@sip-and-speak/api/outbox/relay";
 import { appRouter } from "@sip-and-speak/api/routers/index";
@@ -24,12 +26,18 @@ import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 
 // Deliver outbox events to every subscriber. In-process for now; a dedicated
-// worker role will run the relay later. Moderation cascades come first so
-// a cascade's state change lands before the push for the same event goes out.
+// worker role will run the relay later. Each context's cascades (Scheduling,
+// Conversation, Moderation — ADR-0005) come first so a cascade's state change
+// lands before the push for the same event goes out.
 // No shutdown hook needed: rows are durable and an abandoned lease expires.
 startRelay({
   db,
-  bus: createEventBus([...moderationSubscribers, ...notificationSubscribers]),
+  bus: createEventBus([
+    ...schedulingSubscribers,
+    ...conversationSubscribers,
+    ...moderationSubscribers,
+    ...notificationSubscribers,
+  ]),
 });
 
 const app = new Hono();

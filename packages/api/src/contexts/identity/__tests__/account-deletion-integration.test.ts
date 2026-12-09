@@ -4,6 +4,8 @@
  * Drives the real tRPC caller through the in-memory pg-mem harness to verify
  * that deleting an account:
  *   - retains the user row but scrubs PII and stamps `deletedAt`,
+ *   - records AccountDeleted, on which Scheduling and Conversation clean up
+ *     their own data (ADR-0005):
  *   - cancels in-progress meetups (never silently cascade-deletes them),
  *   - closes open conversations (history preserved),
  *   - removes the user from the matching pool,
@@ -15,6 +17,7 @@
 import "../../../__test-support__/harness";
 
 import { beforeEach, describe, expect, it } from "bun:test";
+import type { Subscriber } from "@sip-and-speak/contracts/events";
 import { db } from "@sip-and-speak/db";
 import { account, session, user } from "@sip-and-speak/db/schema/auth";
 import { conversation } from "@sip-and-speak/db/schema/conversation";
@@ -30,10 +33,18 @@ import { eq } from "drizzle-orm";
 import {
   buildSessionContext,
   captureEvents,
+  drainOutbox,
   resetDb,
 } from "../../../__test-support__/harness";
+import { inSequence } from "../../../lib/in-sequence";
 import { must } from "../../../lib/must";
 import { appRouter } from "../../../routers";
+import { conversationSubscribers } from "../../conversation";
+import { schedulingSubscribers } from "../../scheduling";
+
+/** Deliver AccountDeleted to its owners' subscribers, as the relay would. */
+const settleCascade = () =>
+  drainOutbox([...schedulingSubscribers, ...conversationSubscribers]);
 
 const A = "del-A"; // the account being deleted
 const B = "del-B"; // the partner
@@ -157,12 +168,61 @@ describe("account deletion — soft delete (#447/#446)", () => {
     expect(must(row).email).not.toBe("alice@example.com");
   });
 
+  it("records AccountDeleted with the scrub, leaving other contexts' rows to their owners", async () => {
+    const { meetupId, conversationId } = await seedPairWithMeetup();
+    const capture = captureEvents();
+    const caller = appRouter.createCaller(buildSessionContext(A));
+
+    await caller.profile.deleteAccount();
+    capture.stop();
+
+    const deleted = capture.events.filter((e) => e.name === "AccountDeleted");
+    expect(deleted).toHaveLength(1);
+    expect((must(deleted[0]).payload as { userId: string }).userId).toBe(A);
+
+    // Identity no longer writes Scheduling's or Conversation's tables: until
+    // the relay delivers AccountDeleted, the meetup and conversation are as
+    // they were.
+    const [m] = await db.select().from(meetup).where(eq(meetup.id, meetupId));
+    expect(must(m).status).toBe("confirmed");
+    const [c] = await db
+      .select()
+      .from(conversation)
+      .where(eq(conversation.id, conversationId));
+    expect(must(c).status).toBe("open");
+  });
+
+  it("an AccountDeleted redelivery changes nothing and records no event", async () => {
+    await seedPairWithMeetup();
+    const caller = appRouter.createCaller(buildSessionContext(A));
+    await caller.profile.deleteAccount();
+    await settleCascade();
+
+    // At-least-once delivery: replay AccountDeleted to every owner subscriber,
+    // as a relay retry would.
+    const capture = captureEvents();
+    const replay = [
+      ...schedulingSubscribers,
+      ...conversationSubscribers,
+    ].filter(
+      (s) => s.event === "AccountDeleted"
+    ) as Subscriber<"AccountDeleted">[];
+    expect(replay).toHaveLength(2);
+    await inSequence(replay, (s) =>
+      s.handle({ userId: A, deletedAt: new Date() }, { eventId: "redelivery" })
+    );
+    capture.stop();
+
+    expect(capture.events).toHaveLength(0);
+  });
+
   it("cancels in-progress meetups and notifies the partner", async () => {
     const { meetupId } = await seedPairWithMeetup();
     const capture = captureEvents();
     const caller = appRouter.createCaller(buildSessionContext(A));
 
     await caller.profile.deleteAccount();
+    await settleCascade();
     capture.stop();
 
     const [m] = await db.select().from(meetup).where(eq(meetup.id, meetupId));
@@ -185,6 +245,7 @@ describe("account deletion — soft delete (#447/#446)", () => {
     const caller = appRouter.createCaller(buildSessionContext(A));
 
     await caller.profile.deleteAccount();
+    await settleCascade();
 
     const [c] = await db
       .select()

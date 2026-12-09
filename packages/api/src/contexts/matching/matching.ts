@@ -1,17 +1,12 @@
 import { db } from "@sip-and-speak/db";
 import { user } from "@sip-and-speak/db/schema/auth";
-import {
-  languageProfile,
-  userInterest,
-  userLanguage,
-} from "@sip-and-speak/db/schema/identity";
 import { matchRequest, studentMatch } from "@sip-and-speak/db/schema/matching";
-import { attendanceReport, meetup } from "@sip-and-speak/db/schema/scheduling";
 import { TRPCError } from "@trpc/server";
-import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import { z } from "zod";
 import { protectedProcedure, router } from "../../index";
 import { commitAndEmit } from "../../unit-of-work";
+import { getLanguagesForUsers, getMatchingProfiles } from "../identity";
 import type { MatchRequestSnapshot } from "./match-request-aggregate";
 import { MatchRequest, MatchRuleError } from "./match-request-aggregate";
 import { getRankedCandidates } from "./matching-read-model";
@@ -51,619 +46,538 @@ async function loadMatchRequestSnapshot(
   };
 }
 
+/** A Student's meetup track record, shown on the partner profile card. */
+export interface MeetupStats {
+  /** Mean rating partners gave in completed meetups, 1 decimal; null if none. */
+  averageRating: number | null;
+  /** Meetups the Student reported attending. */
+  sipCount: number;
+}
+
+/**
+ * What Matching reads from Scheduling. Scheduling depends on Matching (a
+ * meetup needs a match), so Matching cannot import Scheduling without a cycle;
+ * the composition root (routers/index.ts) passes Scheduling's public queries in.
+ */
+export interface MatchingRouterDeps {
+  /** Partners the Student has an active (pending or confirmed) meetup with. */
+  getActiveMeetupPartnerIds: (userId: string) => Promise<string[]>;
+  getMeetupStatsForStudent: (userId: string) => Promise<MeetupStats>;
+}
+
 // --- Router ---
 
-export const matchingRouter = router({
-  discover: protectedProcedure
-    .input(
-      z.object({
-        filterLanguage: z.string().optional(),
-        cursor: z.string().optional(),
-        limit: z.number().int().min(1).max(50).default(20),
-      })
-    )
-    .query(async ({ ctx, input }) =>
-      getRankedCandidates(ctx.session.user.id, input)
-    ),
+export const createMatchingRouter = (deps: MatchingRouterDeps) =>
+  router({
+    discover: protectedProcedure
+      .input(
+        z.object({
+          filterLanguage: z.string().optional(),
+          cursor: z.string().optional(),
+          limit: z.number().int().min(1).max(50).default(20),
+        })
+      )
+      .query(async ({ ctx, input }) =>
+        getRankedCandidates(ctx.session.user.id, input)
+      ),
 
-  getIncomingRequests: protectedProcedure.query(async ({ ctx }) => {
-    const receiverId = ctx.session.user.id;
+    getIncomingRequests: protectedProcedure.query(async ({ ctx }) => {
+      const receiverId = ctx.session.user.id;
 
-    const pendingRequests = await db
-      .select({
-        matchRequestId: matchRequest.id,
-        requesterId: matchRequest.requesterId,
-        createdAt: matchRequest.createdAt,
-      })
-      .from(matchRequest)
-      .where(
-        and(
-          eq(matchRequest.receiverId, receiverId),
-          eq(matchRequest.status, "pending")
-        )
-      );
+      const pendingRequests = await db
+        .select({
+          matchRequestId: matchRequest.id,
+          requesterId: matchRequest.requesterId,
+          createdAt: matchRequest.createdAt,
+        })
+        .from(matchRequest)
+        .where(
+          and(
+            eq(matchRequest.receiverId, receiverId),
+            eq(matchRequest.status, "pending")
+          )
+        );
 
-    if (pendingRequests.length === 0) {
-      return [];
-    }
-
-    const requesterIds = pendingRequests.map((r) => r.requesterId);
-
-    const [requesterUsers, requesterLanguages] = await Promise.all([
-      db
-        .select({ id: user.id, name: user.name, image: user.image })
-        .from(user)
-        .where(inArray(user.id, requesterIds)),
-      db
-        .select()
-        .from(userLanguage)
-        .where(inArray(userLanguage.userId, requesterIds)),
-    ]);
-
-    return pendingRequests.map((req) => {
-      const userInfo = requesterUsers.find((u) => u.id === req.requesterId);
-      const langs = requesterLanguages.filter(
-        (l) => l.userId === req.requesterId
-      );
-
-      return {
-        matchRequestId: req.matchRequestId,
-        requesterId: req.requesterId,
-        requesterName: userInfo?.name ?? "Unknown",
-        requesterPhotoUrl: userInfo?.image ?? null,
-        requesterOfferedLanguages: langs
-          .filter((l) => l.type === "spoken")
-          .map((l) => l.language),
-        requesterTargetedLanguages: langs
-          .filter((l) => l.type === "learning")
-          .map((l) => l.language),
-        createdAt: req.createdAt.toISOString(),
-      };
-    });
-  }),
-
-  // #8/#9 — the caller's own outstanding sent invitations (mirror of incoming).
-  getOutgoingRequests: protectedProcedure.query(async ({ ctx }) => {
-    const requesterId = ctx.session.user.id;
-
-    const pendingRequests = await db
-      .select({
-        matchRequestId: matchRequest.id,
-        receiverId: matchRequest.receiverId,
-        createdAt: matchRequest.createdAt,
-      })
-      .from(matchRequest)
-      .where(
-        and(
-          eq(matchRequest.requesterId, requesterId),
-          eq(matchRequest.status, "pending")
-        )
-      );
-
-    if (pendingRequests.length === 0) {
-      return [];
-    }
-
-    const receiverIds = pendingRequests.map((r) => r.receiverId);
-
-    const [receiverUsers, receiverLanguages] = await Promise.all([
-      db
-        .select({ id: user.id, name: user.name, image: user.image })
-        .from(user)
-        .where(inArray(user.id, receiverIds)),
-      db
-        .select()
-        .from(userLanguage)
-        .where(inArray(userLanguage.userId, receiverIds)),
-    ]);
-
-    return pendingRequests.map((req) => {
-      const userInfo = receiverUsers.find((u) => u.id === req.receiverId);
-      const langs = receiverLanguages.filter(
-        (l) => l.userId === req.receiverId
-      );
-
-      return {
-        matchRequestId: req.matchRequestId,
-        receiverId: req.receiverId,
-        receiverName: userInfo?.name ?? "Unknown",
-        receiverPhotoUrl: userInfo?.image ?? null,
-        receiverOfferedLanguages: langs
-          .filter((l) => l.type === "spoken")
-          .map((l) => l.language),
-        receiverTargetedLanguages: langs
-          .filter((l) => l.type === "learning")
-          .map((l) => l.language),
-        createdAt: req.createdAt.toISOString(),
-      };
-    });
-  }),
-
-  getPartnerProfile: protectedProcedure
-    .input(z.object({ userId: z.string() }))
-    .query(async ({ input }) => {
-      const profile = await db.query.languageProfile.findFirst({
-        where: eq(languageProfile.userId, input.userId),
-      });
-
-      if (!profile) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "This profile is no longer available.",
-        });
+      if (pendingRequests.length === 0) {
+        return [];
       }
 
-      const languages = await db
-        .select()
-        .from(userLanguage)
-        .where(eq(userLanguage.userId, input.userId));
+      const requesterIds = pendingRequests.map((r) => r.requesterId);
 
-      const interests = await db
-        .select()
-        .from(userInterest)
-        .where(eq(userInterest.userId, input.userId));
-
-      const [userInfo, completedMeetups, sipCount] = await Promise.all([
+      const [requesterUsers, requesterLanguages] = await Promise.all([
         db
-          .select({
-            id: user.id,
-            name: user.name,
-            image: user.image,
-            email: user.email,
-          })
+          .select({ id: user.id, name: user.name, image: user.image })
           .from(user)
-          .where(eq(user.id, input.userId))
-          .then((rows) => rows[0] ?? null),
+          .where(inArray(user.id, requesterIds)),
+        getLanguagesForUsers(requesterIds),
+      ]);
+
+      return pendingRequests.map((req) => {
+        const userInfo = requesterUsers.find((u) => u.id === req.requesterId);
+        const langs = requesterLanguages.get(req.requesterId);
+
+        return {
+          matchRequestId: req.matchRequestId,
+          requesterId: req.requesterId,
+          requesterName: userInfo?.name ?? "Unknown",
+          requesterPhotoUrl: userInfo?.image ?? null,
+          requesterOfferedLanguages: langs?.spoken ?? [],
+          requesterTargetedLanguages: langs?.learning ?? [],
+          createdAt: req.createdAt.toISOString(),
+        };
+      });
+    }),
+
+    // #8/#9 — the caller's own outstanding sent invitations (mirror of incoming).
+    getOutgoingRequests: protectedProcedure.query(async ({ ctx }) => {
+      const requesterId = ctx.session.user.id;
+
+      const pendingRequests = await db
+        .select({
+          matchRequestId: matchRequest.id,
+          receiverId: matchRequest.receiverId,
+          createdAt: matchRequest.createdAt,
+        })
+        .from(matchRequest)
+        .where(
+          and(
+            eq(matchRequest.requesterId, requesterId),
+            eq(matchRequest.status, "pending")
+          )
+        );
+
+      if (pendingRequests.length === 0) {
+        return [];
+      }
+
+      const receiverIds = pendingRequests.map((r) => r.receiverId);
+
+      const [receiverUsers, receiverLanguages] = await Promise.all([
         db
-          .select({ id: meetup.id })
-          .from(meetup)
+          .select({ id: user.id, name: user.name, image: user.image })
+          .from(user)
+          .where(inArray(user.id, receiverIds)),
+        getLanguagesForUsers(receiverIds),
+      ]);
+
+      return pendingRequests.map((req) => {
+        const userInfo = receiverUsers.find((u) => u.id === req.receiverId);
+        const langs = receiverLanguages.get(req.receiverId);
+
+        return {
+          matchRequestId: req.matchRequestId,
+          receiverId: req.receiverId,
+          receiverName: userInfo?.name ?? "Unknown",
+          receiverPhotoUrl: userInfo?.image ?? null,
+          receiverOfferedLanguages: langs?.spoken ?? [],
+          receiverTargetedLanguages: langs?.learning ?? [],
+          createdAt: req.createdAt.toISOString(),
+        };
+      });
+    }),
+
+    getPartnerProfile: protectedProcedure
+      .input(z.object({ userId: z.string() }))
+      .query(async ({ input }) => {
+        const [profile] = await getMatchingProfiles([input.userId]);
+
+        if (!profile) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "This profile is no longer available.",
+          });
+        }
+
+        const [userInfo, { sipCount, averageRating }] = await Promise.all([
+          db
+            .select({
+              id: user.id,
+              name: user.name,
+              image: user.image,
+              email: user.email,
+            })
+            .from(user)
+            .where(eq(user.id, input.userId))
+            .then((rows) => rows[0] ?? null),
+          deps.getMeetupStatsForStudent(input.userId),
+        ]);
+
+        return {
+          userId: profile.userId,
+          name: userInfo?.name ?? "Unknown",
+          image: userInfo?.image ?? null,
+          bio: profile.bio,
+          university: profile.university,
+          age: profile.age,
+          latitude: profile.latitude,
+          longitude: profile.longitude,
+          spokenLanguages: profile.spokenLanguages,
+          learningLanguages: profile.learningLanguages,
+          interests: profile.interests,
+          onboardingComplete: profile.onboardingComplete,
+          sipCount,
+          averageRating,
+        };
+      }),
+
+    getMatchRequestStatus: protectedProcedure
+      .input(z.object({ candidateUserId: z.string() }))
+      .query(async ({ ctx, input }) => {
+        const requesterId = ctx.session.user.id;
+        const existing = await db.query.matchRequest.findFirst({
+          where: and(
+            eq(matchRequest.requesterId, requesterId),
+            eq(matchRequest.receiverId, input.candidateUserId)
+          ),
+        });
+        const status = existing?.status;
+        const matchRequestStatus =
+          status === "pending" || status === "accepted" || status === "declined"
+            ? status
+            : ("none" as const);
+
+        // A live match is bidirectional and lives in studentMatch, independent of
+        // who originally sent the request. Derive matched-state from there so the
+        // matched-only actions (propose / unmatch) show for BOTH sides of the
+        // pair — not just the side that happened to send the first "say hoi".
+        const match = await db.query.studentMatch.findFirst({
+          where: and(
+            or(
+              and(
+                eq(studentMatch.studentAId, requesterId),
+                eq(studentMatch.studentBId, input.candidateUserId)
+              ),
+              and(
+                eq(studentMatch.studentAId, input.candidateUserId),
+                eq(studentMatch.studentBId, requesterId)
+              )
+            ),
+            inArray(studentMatch.status, ["matched", "connected"])
+          ),
+        });
+
+        return { matchRequestStatus, isMatched: match !== undefined };
+      }),
+
+    sendMatchRequest: protectedProcedure
+      .input(z.object({ receiverId: z.string() }))
+      .mutation(async ({ ctx, input }) => {
+        const requesterId = ctx.session.user.id;
+
+        // Load the preconditions the aggregate needs: receiver existence, a
+        // conflicting active request, and the requester's display name + offered/
+        // targeted languages for the MatchRequestSent payload.
+        const [receiverProfile, existing, requesterRow, requesterLanguages] =
+          await Promise.all([
+            getMatchingProfiles([input.receiverId]).then(([p]) => p),
+            db.query.matchRequest.findFirst({
+              where: and(
+                eq(matchRequest.requesterId, requesterId),
+                eq(matchRequest.receiverId, input.receiverId),
+                // pending or accepted only — declined allows re-request
+                inArray(matchRequest.status, ["pending", "accepted"])
+              ),
+            }),
+            db
+              .select({ name: user.name })
+              .from(user)
+              .where(eq(user.id, requesterId))
+              .limit(1),
+            getLanguagesForUsers([requesterId]).then((m) => m.get(requesterId)),
+          ]);
+
+        const decision = decide(() =>
+          MatchRequest.send({
+            requesterId,
+            requesterName: requesterRow[0]?.name ?? "Someone",
+            receiverId: input.receiverId,
+            receiverExists: receiverProfile !== undefined,
+            offeredLanguage: requesterLanguages?.spoken[0] ?? null,
+            targetedLanguage: requesterLanguages?.learning[0] ?? null,
+            hasActiveRequest: existing !== undefined,
+            now: new Date(),
+          })
+        );
+
+        const matchRequestId = await commitAndEmit(async (tx) => {
+          const [created] = await tx
+            .insert(matchRequest)
+            .values(decision.row)
+            .returning({ id: matchRequest.id });
+          if (!created) {
+            throw new TRPCError({
+              code: "INTERNAL_SERVER_ERROR",
+              message: "Failed to create match request.",
+            });
+          }
+          return {
+            result: created.id,
+            // The aggregate cannot know the id until the row exists — graft it on.
+            events: decision.events.map((e) => ({
+              name: e.name,
+              payload: { ...e.payload, matchRequestId: created.id },
+            })),
+          };
+        });
+
+        console.info("[MatchRequestSent]", {
+          matchRequestId,
+          requesterId,
+          receiverId: input.receiverId,
+        });
+
+        return { matchRequestId, status: "pending" as const };
+      }),
+
+    acceptMatchRequest: protectedProcedure
+      .input(z.object({ matchRequestId: z.string() }))
+      .mutation(async ({ ctx, input }) => {
+        const receiverId = ctx.session.user.id;
+
+        const existing = await loadMatchRequestSnapshot(input.matchRequestId);
+        if (!existing) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "Match request not found.",
+          });
+        }
+
+        const [receiverRow] = await db
+          .select({ name: user.name })
+          .from(user)
+          .where(eq(user.id, receiverId))
+          .limit(1);
+
+        const decision = decide(() =>
+          MatchRequest.accept(existing, {
+            actorId: receiverId,
+            receiverName: receiverRow?.name ?? "Someone",
+            now: new Date(),
+          })
+        );
+
+        // Marking the request accepted and creating the match commit together —
+        // the aggregate hands both writes to one unit of work, so we can never get
+        // an accepted request with no match (or an orphan match).
+        await commitAndEmit(async (tx) => {
+          await tx
+            .update(matchRequest)
+            .set({ status: decision.state.status })
+            .where(eq(matchRequest.id, existing.id));
+          await tx.insert(studentMatch).values({
+            studentAId: decision.createMatch.studentAId,
+            studentBId: decision.createMatch.studentBId,
+            matchRequestId: existing.id,
+          });
+          return { result: undefined, events: decision.events };
+        });
+
+        console.info("[MatchRequestAccepted]", {
+          matchRequestId: existing.id,
+          requesterId: existing.requesterId,
+          receiverId,
+        });
+
+        return {
+          status: "accepted" as const,
+          matchedWithUserId: existing.requesterId,
+        };
+      }),
+
+    declineMatchRequest: protectedProcedure
+      .input(z.object({ matchRequestId: z.string() }))
+      .mutation(async ({ ctx, input }) => {
+        const receiverId = ctx.session.user.id;
+
+        const existing = await loadMatchRequestSnapshot(input.matchRequestId);
+        if (!existing) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "Match request not found.",
+          });
+        }
+
+        const decision = decide(() =>
+          MatchRequest.decline(existing, {
+            actorId: receiverId,
+            now: new Date(),
+          })
+        );
+
+        await commitAndEmit(async (tx) => {
+          await tx
+            .update(matchRequest)
+            .set({ status: decision.state.status })
+            .where(eq(matchRequest.id, existing.id));
+          return { result: undefined, events: decision.events };
+        });
+
+        console.info("[MatchRequestDeclined]", {
+          matchRequestId: existing.id,
+          requesterId: existing.requesterId,
+          receiverId,
+        });
+
+        return { status: "declined" as const };
+      }),
+
+    // #8 — sender cancels an invitation they sent before it's answered.
+    // Hard-delete so the invite fully reverses: both users become discoverable to
+    // each other again and the sender may invite again later.
+    withdrawMatchRequest: protectedProcedure
+      .input(z.object({ matchRequestId: z.string() }))
+      .mutation(async ({ ctx, input }) => {
+        const requesterId = ctx.session.user.id;
+
+        const existing = await loadMatchRequestSnapshot(input.matchRequestId);
+        if (!existing) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "Invitation not found.",
+          });
+        }
+
+        decide(() => MatchRequest.withdraw(existing, { actorId: requesterId }));
+
+        await commitAndEmit(async (tx) => {
+          await tx.delete(matchRequest).where(eq(matchRequest.id, existing.id));
+          return { result: undefined, events: [] };
+        });
+
+        console.info("[MatchRequestWithdrawn]", {
+          matchRequestId: existing.id,
+          requesterId,
+          receiverId: existing.receiverId,
+        });
+
+        return { success: true as const };
+      }),
+
+    // #7 — unmatch an existing buddy. Voids the underlying request (keeps the pair
+    // out of discover) and drops the match row from both users' match lists.
+    unmatch: protectedProcedure
+      .input(z.object({ partnerId: z.string() }))
+      .mutation(async ({ ctx, input }) => {
+        const userId = ctx.session.user.id;
+
+        const match = await db.query.studentMatch.findFirst({
+          where: or(
+            and(
+              eq(studentMatch.studentAId, userId),
+              eq(studentMatch.studentBId, input.partnerId)
+            ),
+            and(
+              eq(studentMatch.studentAId, input.partnerId),
+              eq(studentMatch.studentBId, userId)
+            )
+          ),
+        });
+
+        decide(() =>
+          MatchRequest.unmatch({
+            actorId: userId,
+            partnerId: input.partnerId,
+            matchExists: match !== undefined,
+          })
+        );
+        if (!match) {
+          // Unreachable: unmatch() above already rejects a missing match with
+          // NOT_FOUND. Narrows `match` for the writes below.
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "You are not matched with this person.",
+          });
+        }
+
+        // Voiding the request and dropping the match commit together.
+        await commitAndEmit(async (tx) => {
+          await tx
+            .update(matchRequest)
+            .set({ status: "voided" })
+            .where(eq(matchRequest.id, match.matchRequestId));
+          await tx.delete(studentMatch).where(eq(studentMatch.id, match.id));
+          return { result: undefined, events: [] };
+        });
+
+        console.info("[Unmatched]", {
+          userId,
+          partnerId: input.partnerId,
+          matchId: match.id,
+        });
+
+        return { success: true as const };
+      }),
+
+    getMyMatches: protectedProcedure
+      .input(
+        z
+          .object({
+            includeWithActiveMeetup: z.boolean().optional(),
+          })
+          .optional()
+      )
+      .query(async ({ ctx, input }) => {
+        const userId = ctx.session.user.id;
+        const includeWithActiveMeetup = input?.includeWithActiveMeetup ?? false;
+
+        const matches = await db
+          .select()
+          .from(studentMatch)
           .where(
             and(
               or(
-                eq(meetup.proposerId, input.userId),
-                eq(meetup.receiverId, input.userId)
+                eq(studentMatch.studentAId, userId),
+                eq(studentMatch.studentBId, userId)
               ),
-              eq(meetup.status, "completed")
-            )
-          ),
-        db
-          .select({ count: sql<number>`cast(count(*) as int)` })
-          .from(attendanceReport)
-          .where(
-            and(
-              eq(attendanceReport.studentId, input.userId),
-              eq(attendanceReport.attended, true)
-            )
-          )
-          .then((rows) => rows[0]?.count ?? 0),
-      ]);
-
-      const meetupIds = completedMeetups.map((m) => m.id);
-      const averageRating =
-        meetupIds.length > 0
-          ? await db
-              .select({ avg: sql<string>`avg(${attendanceReport.rating})` })
-              .from(attendanceReport)
-              .where(
-                and(
-                  inArray(attendanceReport.meetupId, meetupIds),
-                  ne(attendanceReport.studentId, input.userId)
-                )
-              )
-              .then((rows) => {
-                const val = rows[0]?.avg
-                  ? Number.parseFloat(rows[0].avg)
-                  : null;
-                return val === null ? null : Math.round(val * 10) / 10;
-              })
-          : null;
-
-      return {
-        userId: profile.userId,
-        name: userInfo?.name ?? "Unknown",
-        image: userInfo?.image ?? null,
-        bio: profile.bio,
-        university: profile.university,
-        age: profile.age,
-        latitude: profile.latitude,
-        longitude: profile.longitude,
-        spokenLanguages: languages
-          .filter((l) => l.type === "spoken")
-          .map((l) => ({ language: l.language, proficiency: l.proficiency })),
-        learningLanguages: languages
-          .filter((l) => l.type === "learning")
-          .map((l) => l.language),
-        interests: interests.map((i) => i.interest),
-        onboardingComplete: profile.onboardingComplete,
-        sipCount,
-        averageRating,
-      };
-    }),
-
-  getMatchRequestStatus: protectedProcedure
-    .input(z.object({ candidateUserId: z.string() }))
-    .query(async ({ ctx, input }) => {
-      const requesterId = ctx.session.user.id;
-      const existing = await db.query.matchRequest.findFirst({
-        where: and(
-          eq(matchRequest.requesterId, requesterId),
-          eq(matchRequest.receiverId, input.candidateUserId)
-        ),
-      });
-      const status = existing?.status;
-      const matchRequestStatus =
-        status === "pending" || status === "accepted" || status === "declined"
-          ? status
-          : ("none" as const);
-
-      // A live match is bidirectional and lives in studentMatch, independent of
-      // who originally sent the request. Derive matched-state from there so the
-      // matched-only actions (propose / unmatch) show for BOTH sides of the
-      // pair — not just the side that happened to send the first "say hoi".
-      const match = await db.query.studentMatch.findFirst({
-        where: and(
-          or(
-            and(
-              eq(studentMatch.studentAId, requesterId),
-              eq(studentMatch.studentBId, input.candidateUserId)
-            ),
-            and(
-              eq(studentMatch.studentAId, input.candidateUserId),
-              eq(studentMatch.studentBId, requesterId)
-            )
-          ),
-          inArray(studentMatch.status, ["matched", "connected"])
-        ),
-      });
-
-      return { matchRequestStatus, isMatched: match !== undefined };
-    }),
-
-  sendMatchRequest: protectedProcedure
-    .input(z.object({ receiverId: z.string() }))
-    .mutation(async ({ ctx, input }) => {
-      const requesterId = ctx.session.user.id;
-
-      // Load the preconditions the aggregate needs: receiver existence, a
-      // conflicting active request, and the requester's display name + offered/
-      // targeted languages for the MatchRequestSent payload.
-      const [receiverProfile, existing, requesterRow, requesterLanguages] =
-        await Promise.all([
-          db.query.languageProfile.findFirst({
-            where: eq(languageProfile.userId, input.receiverId),
-          }),
-          db.query.matchRequest.findFirst({
-            where: and(
-              eq(matchRequest.requesterId, requesterId),
-              eq(matchRequest.receiverId, input.receiverId),
-              // pending or accepted only — declined allows re-request
-              inArray(matchRequest.status, ["pending", "accepted"])
-            ),
-          }),
-          db
-            .select({ name: user.name })
-            .from(user)
-            .where(eq(user.id, requesterId))
-            .limit(1),
-          db
-            .select({
-              language: userLanguage.language,
-              type: userLanguage.type,
-            })
-            .from(userLanguage)
-            .where(eq(userLanguage.userId, requesterId)),
-        ]);
-
-      const decision = decide(() =>
-        MatchRequest.send({
-          requesterId,
-          requesterName: requesterRow[0]?.name ?? "Someone",
-          receiverId: input.receiverId,
-          receiverExists: receiverProfile !== undefined,
-          offeredLanguage:
-            requesterLanguages.find((l) => l.type === "spoken")?.language ??
-            null,
-          targetedLanguage:
-            requesterLanguages.find((l) => l.type === "learning")?.language ??
-            null,
-          hasActiveRequest: existing !== undefined,
-          now: new Date(),
-        })
-      );
-
-      const matchRequestId = await commitAndEmit(async (tx) => {
-        const [created] = await tx
-          .insert(matchRequest)
-          .values(decision.row)
-          .returning({ id: matchRequest.id });
-        if (!created) {
-          throw new TRPCError({
-            code: "INTERNAL_SERVER_ERROR",
-            message: "Failed to create match request.",
-          });
-        }
-        return {
-          result: created.id,
-          // The aggregate cannot know the id until the row exists — graft it on.
-          events: decision.events.map((e) => ({
-            name: e.name,
-            payload: { ...e.payload, matchRequestId: created.id },
-          })),
-        };
-      });
-
-      console.info("[MatchRequestSent]", {
-        matchRequestId,
-        requesterId,
-        receiverId: input.receiverId,
-      });
-
-      return { matchRequestId, status: "pending" as const };
-    }),
-
-  acceptMatchRequest: protectedProcedure
-    .input(z.object({ matchRequestId: z.string() }))
-    .mutation(async ({ ctx, input }) => {
-      const receiverId = ctx.session.user.id;
-
-      const existing = await loadMatchRequestSnapshot(input.matchRequestId);
-      if (!existing) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Match request not found.",
-        });
-      }
-
-      const [receiverRow] = await db
-        .select({ name: user.name })
-        .from(user)
-        .where(eq(user.id, receiverId))
-        .limit(1);
-
-      const decision = decide(() =>
-        MatchRequest.accept(existing, {
-          actorId: receiverId,
-          receiverName: receiverRow?.name ?? "Someone",
-          now: new Date(),
-        })
-      );
-
-      // Marking the request accepted and creating the match commit together —
-      // the aggregate hands both writes to one unit of work, so we can never get
-      // an accepted request with no match (or an orphan match).
-      await commitAndEmit(async (tx) => {
-        await tx
-          .update(matchRequest)
-          .set({ status: decision.state.status })
-          .where(eq(matchRequest.id, existing.id));
-        await tx.insert(studentMatch).values({
-          studentAId: decision.createMatch.studentAId,
-          studentBId: decision.createMatch.studentBId,
-          matchRequestId: existing.id,
-        });
-        return { result: undefined, events: decision.events };
-      });
-
-      console.info("[MatchRequestAccepted]", {
-        matchRequestId: existing.id,
-        requesterId: existing.requesterId,
-        receiverId,
-      });
-
-      return {
-        status: "accepted" as const,
-        matchedWithUserId: existing.requesterId,
-      };
-    }),
-
-  declineMatchRequest: protectedProcedure
-    .input(z.object({ matchRequestId: z.string() }))
-    .mutation(async ({ ctx, input }) => {
-      const receiverId = ctx.session.user.id;
-
-      const existing = await loadMatchRequestSnapshot(input.matchRequestId);
-      if (!existing) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Match request not found.",
-        });
-      }
-
-      const decision = decide(() =>
-        MatchRequest.decline(existing, {
-          actorId: receiverId,
-          now: new Date(),
-        })
-      );
-
-      await commitAndEmit(async (tx) => {
-        await tx
-          .update(matchRequest)
-          .set({ status: decision.state.status })
-          .where(eq(matchRequest.id, existing.id));
-        return { result: undefined, events: decision.events };
-      });
-
-      console.info("[MatchRequestDeclined]", {
-        matchRequestId: existing.id,
-        requesterId: existing.requesterId,
-        receiverId,
-      });
-
-      return { status: "declined" as const };
-    }),
-
-  // #8 — sender cancels an invitation they sent before it's answered.
-  // Hard-delete so the invite fully reverses: both users become discoverable to
-  // each other again and the sender may invite again later.
-  withdrawMatchRequest: protectedProcedure
-    .input(z.object({ matchRequestId: z.string() }))
-    .mutation(async ({ ctx, input }) => {
-      const requesterId = ctx.session.user.id;
-
-      const existing = await loadMatchRequestSnapshot(input.matchRequestId);
-      if (!existing) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Invitation not found.",
-        });
-      }
-
-      decide(() => MatchRequest.withdraw(existing, { actorId: requesterId }));
-
-      await commitAndEmit(async (tx) => {
-        await tx.delete(matchRequest).where(eq(matchRequest.id, existing.id));
-        return { result: undefined, events: [] };
-      });
-
-      console.info("[MatchRequestWithdrawn]", {
-        matchRequestId: existing.id,
-        requesterId,
-        receiverId: existing.receiverId,
-      });
-
-      return { success: true as const };
-    }),
-
-  // #7 — unmatch an existing buddy. Voids the underlying request (keeps the pair
-  // out of discover) and drops the match row from both users' match lists.
-  unmatch: protectedProcedure
-    .input(z.object({ partnerId: z.string() }))
-    .mutation(async ({ ctx, input }) => {
-      const userId = ctx.session.user.id;
-
-      const match = await db.query.studentMatch.findFirst({
-        where: or(
-          and(
-            eq(studentMatch.studentAId, userId),
-            eq(studentMatch.studentBId, input.partnerId)
-          ),
-          and(
-            eq(studentMatch.studentAId, input.partnerId),
-            eq(studentMatch.studentBId, userId)
-          )
-        ),
-      });
-
-      decide(() =>
-        MatchRequest.unmatch({
-          actorId: userId,
-          partnerId: input.partnerId,
-          matchExists: match !== undefined,
-        })
-      );
-      if (!match) {
-        // Unreachable: unmatch() above already rejects a missing match with
-        // NOT_FOUND. Narrows `match` for the writes below.
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "You are not matched with this person.",
-        });
-      }
-
-      // Voiding the request and dropping the match commit together.
-      await commitAndEmit(async (tx) => {
-        await tx
-          .update(matchRequest)
-          .set({ status: "voided" })
-          .where(eq(matchRequest.id, match.matchRequestId));
-        await tx.delete(studentMatch).where(eq(studentMatch.id, match.id));
-        return { result: undefined, events: [] };
-      });
-
-      console.info("[Unmatched]", {
-        userId,
-        partnerId: input.partnerId,
-        matchId: match.id,
-      });
-
-      return { success: true as const };
-    }),
-
-  getMyMatches: protectedProcedure
-    .input(
-      z
-        .object({
-          includeWithActiveMeetup: z.boolean().optional(),
-        })
-        .optional()
-    )
-    .query(async ({ ctx, input }) => {
-      const userId = ctx.session.user.id;
-      const includeWithActiveMeetup = input?.includeWithActiveMeetup ?? false;
-
-      const matches = await db
-        .select()
-        .from(studentMatch)
-        .where(
-          and(
-            or(
-              eq(studentMatch.studentAId, userId),
-              eq(studentMatch.studentBId, userId)
-            ),
-            // Both "matched" and "connected" are live matches — a "connected"
-            // pair has met and confirmed attendance (#138), so they must keep
-            // showing in the Matches tab, not vanish once you actually meet.
-            inArray(studentMatch.status, ["matched", "connected"])
-          )
-        );
-
-      if (matches.length === 0) {
-        return [];
-      }
-
-      let proposableMatches = matches;
-
-      if (!includeWithActiveMeetup) {
-        const activeProposals = await db
-          .select({
-            proposerId: meetup.proposerId,
-            receiverId: meetup.receiverId,
-          })
-          .from(meetup)
-          .where(
-            and(
-              inArray(meetup.status, ["pending", "confirmed"]),
-              or(eq(meetup.proposerId, userId), eq(meetup.receiverId, userId))
+              // Both "matched" and "connected" are live matches — a "connected"
+              // pair has met and confirmed attendance (#138), so they must keep
+              // showing in the Matches tab, not vanish once you actually meet.
+              inArray(studentMatch.status, ["matched", "connected"])
             )
           );
 
-        const activePartnerIds = new Set(
-          activeProposals.map((p) =>
-            p.proposerId === userId ? p.receiverId : p.proposerId
-          )
+        if (matches.length === 0) {
+          return [];
+        }
+
+        let proposableMatches = matches;
+
+        if (!includeWithActiveMeetup) {
+          const activePartnerIds = new Set(
+            await deps.getActiveMeetupPartnerIds(userId)
+          );
+
+          proposableMatches = matches.filter((m) => {
+            const partnerId =
+              m.studentAId === userId ? m.studentBId : m.studentAId;
+            return !activePartnerIds.has(partnerId);
+          });
+        }
+
+        if (proposableMatches.length === 0) {
+          return [];
+        }
+
+        const partnerIds = proposableMatches.map((m) =>
+          m.studentAId === userId ? m.studentBId : m.studentAId
         );
 
-        proposableMatches = matches.filter((m) => {
+        const partnerUsers = await db
+          .select({ id: user.id, name: user.name, image: user.image })
+          .from(user)
+          .where(inArray(user.id, partnerIds));
+
+        return proposableMatches.map((m) => {
           const partnerId =
             m.studentAId === userId ? m.studentBId : m.studentAId;
-          return !activePartnerIds.has(partnerId);
+          const partnerInfo = partnerUsers.find((u) => u.id === partnerId);
+          return {
+            matchId: m.id,
+            partnerId,
+            partnerName: partnerInfo?.name ?? "Unknown",
+            partnerPhotoUrl: partnerInfo?.image ?? null,
+            matchedAt: m.createdAt.toISOString(),
+          };
         });
-      }
-
-      if (proposableMatches.length === 0) {
-        return [];
-      }
-
-      const partnerIds = proposableMatches.map((m) =>
-        m.studentAId === userId ? m.studentBId : m.studentAId
-      );
-
-      const partnerUsers = await db
-        .select({ id: user.id, name: user.name, image: user.image })
-        .from(user)
-        .where(inArray(user.id, partnerIds));
-
-      return proposableMatches.map((m) => {
-        const partnerId = m.studentAId === userId ? m.studentBId : m.studentAId;
-        const partnerInfo = partnerUsers.find((u) => u.id === partnerId);
-        return {
-          matchId: m.id,
-          partnerId,
-          partnerName: partnerInfo?.name ?? "Unknown",
-          partnerPhotoUrl: partnerInfo?.image ?? null,
-          matchedAt: m.createdAt.toISOString(),
-        };
-      });
-    }),
-});
+      }),
+  });

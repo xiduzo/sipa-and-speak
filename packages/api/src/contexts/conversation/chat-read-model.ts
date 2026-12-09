@@ -21,15 +21,11 @@ import {
   conversation,
   message,
   messageReadStatus,
-  messagingOptIn,
 } from "@sip-and-speak/db/schema/conversation";
-import {
-  attendanceReport,
-  meetup,
-  venue,
-} from "@sip-and-speak/db/schema/scheduling";
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, or } from "drizzle-orm";
+import { getMeetupContextForConversations } from "../scheduling";
 import { deriveLockedPhase, keptEntryKeysByPartner } from "./messaging-utils";
+import { getMessagingStateForMeetups } from "./queries";
 
 /**
  * Open conversations the user is part of, each enriched with the partner, the
@@ -163,82 +159,31 @@ export async function unreadCountForUser(userId: string) {
 export async function listEntriesForUser(userId: string) {
   const now = new Date();
 
-  const [openConversations, lockedMeetups, myReports, optIns] =
-    await Promise.all([
-      db
-        .select({
-          id: conversation.id,
-          user1Id: conversation.user1Id,
-          user2Id: conversation.user2Id,
-          meetupId: conversation.meetupId,
-          createdAt: conversation.createdAt,
-        })
-        .from(conversation)
-        .where(
-          and(
-            eq(conversation.status, "open"),
-            or(
-              eq(conversation.user1Id, userId),
-              eq(conversation.user2Id, userId)
-            )
-          )
-        ),
-      db
-        .select({
-          meetup,
-          venue: { id: venue.id, name: venue.name, photoUrl: venue.photoUrl },
-          partner: {
-            id: sql<string>`partner.id`.as("le_partner_id"),
-            name: sql<string>`partner.name`.as("le_partner_name"),
-            image: sql<string | null>`partner.image`.as("le_partner_image"),
-          },
-        })
-        .from(meetup)
-        .innerJoin(venue, eq(meetup.venueId, venue.id))
-        .innerJoin(
-          sql`"user" as partner`,
-          sql`partner.id = CASE WHEN ${meetup.proposerId} = ${userId} THEN ${meetup.receiverId} ELSE ${meetup.proposerId} END`
+  // Scheduling owns meetups, venues and attendance: read them through its
+  // public query, then the opt-ins (ours) for exactly those meetups.
+  const [openConversations, meetupContext] = await Promise.all([
+    db
+      .select({
+        id: conversation.id,
+        user1Id: conversation.user1Id,
+        user2Id: conversation.user2Id,
+        meetupId: conversation.meetupId,
+        createdAt: conversation.createdAt,
+      })
+      .from(conversation)
+      .where(
+        and(
+          eq(conversation.status, "open"),
+          or(eq(conversation.user1Id, userId), eq(conversation.user2Id, userId))
         )
-        .where(
-          and(
-            inArray(meetup.status, ["confirmed", "completed", "not_attended"]),
-            or(eq(meetup.proposerId, userId), eq(meetup.receiverId, userId))
-          )
-        ),
-      db
-        .select({ meetupId: attendanceReport.meetupId })
-        .from(attendanceReport)
-        .where(eq(attendanceReport.studentId, userId)),
-      db
-        .select({
-          meetupId: messagingOptIn.meetupId,
-          studentId: messagingOptIn.studentId,
-          response: messagingOptIn.response,
-        })
-        .from(messagingOptIn)
-        .innerJoin(meetup, eq(meetup.id, messagingOptIn.meetupId))
-        .where(
-          or(eq(meetup.proposerId, userId), eq(meetup.receiverId, userId))
-        ),
-    ]);
-
-  const myReportSet = new Set(myReports.map((r) => r.meetupId));
-  const optInByMeetup = new Map<
-    string,
-    { mine: "accept" | "decline" | null; partner: "accept" | "decline" | null }
-  >();
-  for (const row of optIns) {
-    const entry = optInByMeetup.get(row.meetupId) ?? {
-      mine: null,
-      partner: null,
-    };
-    if (row.studentId === userId) {
-      entry.mine = row.response;
-    } else {
-      entry.partner = row.response;
-    }
-    optInByMeetup.set(row.meetupId, entry);
-  }
+      ),
+    getMeetupContextForConversations(userId),
+  ]);
+  const lockedMeetups = meetupContext.meetups;
+  const optInByMeetup = await getMessagingStateForMeetups(
+    userId,
+    lockedMeetups.map((m) => m.id)
+  );
 
   const conversationByMeetup = new Map(
     openConversations
@@ -295,28 +240,25 @@ export async function listEntriesForUser(userId: string) {
 
   // Locked entries — confirmed/completed/not_attended meetups without an open conversation
   const lockedEntries = lockedMeetups
-    .filter((row) => !conversationByMeetup.has(row.meetup.id))
+    .filter((row) => !conversationByMeetup.has(row.id))
     .map((row) => {
-      const meetupAt = row.meetup.scheduledAt;
-      const optIn = optInByMeetup.get(row.meetup.id) ?? {
+      const meetupAt = row.scheduledAt;
+      const optIn = optInByMeetup.get(row.id) ?? {
         mine: null,
         partner: null,
       };
       const phase = deriveLockedPhase({
-        meetupStatus: row.meetup.status as
-          | "confirmed"
-          | "completed"
-          | "not_attended",
+        meetupStatus: row.status,
         meetupAt,
         now,
-        hasMyAttendanceReport: myReportSet.has(row.meetup.id),
+        hasMyAttendanceReport: meetupContext.reportedMeetupIds.has(row.id),
         myOptIn: optIn.mine,
         partnerOptIn: optIn.partner,
       });
       return {
         kind: "locked" as const,
-        id: row.meetup.id,
-        meetupId: row.meetup.id,
+        id: row.id,
+        meetupId: row.id,
         partner: row.partner,
         venue: row.venue,
         meetupAt: meetupAt.toISOString(),
