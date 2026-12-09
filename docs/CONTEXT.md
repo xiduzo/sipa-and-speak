@@ -510,10 +510,34 @@ Client-side, `apps/native/features/profile/profile-presentation.ts`,
 - `Avatar` — one photo-or-initials circle; per-screen size/palette/testID
   differences are props, not forks.
 
-The web partner page (`apps/web/src/routes/partner/$id.tsx`) shows the same
-labels via `apps/web/src/utils/interest-labels.ts` — a deliberate tiny
-duplicate of the native lookup, since no runtime package is shared between the
-two clients (`@sip-and-speak/api` is only type-imported client-side).
+The web app shows no partner profile: student pages live in the native app
+only (see "Web app layout").
+
+### Web app layout
+
+`apps/web` has two jobs: the anonymous **public site** and the **admin
+console** for moderators. Student pages (dashboard, suggestions, partner
+profile) are native-only; a signed-in non-moderator lands back on `/`.
+`apps/web/src/` is split by vertical, not by file type:
+
+- `routes/` — thin TanStack file routes. They import a vertical's `index.ts`
+  or `shared/` only. `routes/admin/route.tsx` is the one `/admin` layout: its
+  `beforeLoad` runs `requireModerator` for every admin page. This guard is a
+  convenience; the server-side `moderatorProcedure` is the authorization.
+  `/moderator/flags[/$flagId]` redirect to `/admin/flags[/$flagId]`.
+- `public-site/` — landing page, legal pages (privacy, terms, community code,
+  child safety, delete account) and the Polar checkout landing (`/success`).
+- `admin/` — one folder per area (`overview`, `users`, `locations`, `alumni`,
+  `reports`, `flags`) plus `layout/` (shell, page header) and `guard.ts`. Each
+  area that mutates owns a `keys.ts` with its cache-invalidation hooks; a raw
+  `invalidateQueries(` outside `keys.ts` fails `check:arch`.
+- `auth/` — Better Auth client, the email-OTP sign-in form, the user menu.
+- `shared/` — domain-free code used by 2+ verticals: tRPC client, theme
+  provider, loader.
+
+A vertical imports another vertical only through its `index.ts`; the public
+site never imports `admin`. `.dependency-cruiser.cjs` enforces this (the
+`web-*` rules). Tests sit next to the code they test.
 
 ### Chats & Meetups list projections
 

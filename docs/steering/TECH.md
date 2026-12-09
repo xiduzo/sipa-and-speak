@@ -26,7 +26,7 @@ Last updated: 2026-04-05
 
 - **Pattern:** Monorepo with clear package boundaries — apps consume packages, packages do not consume apps
 - **Module structure:**
-  - `apps/web` — React SPA (Vite, TanStack Router)
+  - `apps/web` — React SPA (Vite, TanStack Router): public site + admin console only. Vertical layout in `src/`: `routes/` (thin file routes), `public-site/`, `admin/` (one folder per area, `keys.ts` for cache invalidation), `auth/`, `shared/`. Verticals talk through `index.ts`; see "Web app layout" in `docs/CONTEXT.md`
   - `apps/native` — Expo mobile app (expo-router, file-based routing)
   - `apps/server` — Hono HTTP server, mounts tRPC and Better-Auth handlers
   - `packages/api` — All tRPC routers (`profile`, `matching`, `venue`, `meetup`, `chat`, `healthCheck`)

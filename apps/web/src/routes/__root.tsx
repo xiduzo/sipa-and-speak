@@ -9,9 +9,9 @@ import {
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 
-import { AppShell } from "@/components/app-shell";
-import { ThemeProvider } from "@/components/theme-provider";
-import type { trpc } from "@/utils/trpc";
+import { isPublicSitePath } from "@/public-site";
+import { ThemeProvider } from "@/shared/theme/theme-provider";
+import type { trpc } from "@/shared/trpc";
 
 import "../index.css";
 
@@ -42,21 +42,11 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
   }),
 });
 
-// Public, customer-facing routes carry their own branded shell (header +
-// footer) and always render in the warm light "Barista Blend" theme — they must
-// not show the in-app dev header or the dark app theme a logged-in user picked.
-const PUBLIC_ROUTES = new Set([
-  "/",
-  "/privacy",
-  "/terms",
-  "/community-code",
-  "/child-safety",
-  "/delete-account",
-]);
-
+// Public pages always render in the warm light theme; the admin console and
+// sign-in follow the theme the admin picked.
 function RootComponent() {
   const isPublic = useRouterState({
-    select: (state) => PUBLIC_ROUTES.has(state.location.pathname),
+    select: (state) => isPublicSitePath(state.location.pathname),
   });
 
   return (
@@ -69,13 +59,8 @@ function RootComponent() {
         forcedTheme={isPublic ? "light" : undefined}
         storageKey="vite-ui-theme"
       >
-        {isPublic ? (
-          <Outlet />
-        ) : (
-          <AppShell>
-            <Outlet />
-          </AppShell>
-        )}
+        {/* Public pages bring their own branded shell; /admin its console. */}
+        <Outlet />
         <Toaster richColors />
       </ThemeProvider>
       <TanStackRouterDevtools position="bottom-left" />

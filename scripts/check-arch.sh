@@ -64,4 +64,21 @@ if find apps/native/components apps/native/hooks apps/native/utils \
 else
   echo "✔ ok"
 fi
+
+# Web cache invalidation lives in each admin area's keys.ts, so every query a
+# mutation touches is listed in one place. Tests may stub it.
+web_invalidations=$(grep -rn --include='*.ts' --include='*.tsx' 'invalidateQueries(' apps/web/src \
+  | grep -v -E '/keys\.ts:|\.test\.tsx?:' || true)
+if [ -n "$web_invalidations" ]; then
+  echo "▸ invalidateQueries( outside keys.ts in apps/web/src:"
+  echo "$web_invalidations"
+  status=1
+fi
+# The web app is vertical: no horizontal junk-drawer folders.
+for dir in components hooks utils lib; do
+  if [ -d "apps/web/src/$dir" ]; then
+    echo "▸ apps/web/src/$dir/ is a horizontal folder. Move its code to a vertical or shared/."
+    status=1
+  fi
+done
 exit $status

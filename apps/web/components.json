@@ -12,11 +12,11 @@
   },
   "iconLibrary": "lucide",
   "aliases": {
-    "components": "@/components",
+    "components": "@/shared/ui",
     "utils": "@sip-and-speak/ui/lib/utils",
     "ui": "@sip-and-speak/ui/components",
-    "lib": "@/lib",
-    "hooks": "@/hooks"
+    "lib": "@/shared",
+    "hooks": "@/shared/hooks"
   },
   "menuColor": "default",
   "menuAccent": "subtle",
