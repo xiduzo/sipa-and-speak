@@ -5,15 +5,24 @@ environment variable decides what a container does:
 
 | Role    | `ROLE`             | Runs                                                         | Replicas        |
 | ------- | ------------------ | ------------------------------------------------------------ | --------------- |
-| api     | `api` (default)    | Hono: auth gate, Better-Auth, tRPC, CORS. No relay, no jobs. | 1 or more       |
+| all     | `all` (default)    | api + worker in one process. Today's single-service deploy.  | 1               |
+| api     | `api`              | Hono: auth gate, Better-Auth, tRPC, CORS. No relay, no jobs. | 1 or more       |
 | worker  | `worker`           | Outbox relay + pg-boss job workers and nightly schedules.    | **exactly 1**   |
 | migrate | (one-shot command) | Drizzle migrations + venue seed, then exits.                 | once per deploy |
 
-`ROLE=all` runs api and worker in one process. It is for `bun run dev` only;
-the server refuses it when `NODE_ENV=production`.
+## Step 0: no change is necessary to ship this release
 
-The container no longer runs migrations at boot. Run the migrate step before
-the roles start, on every deploy.
+The defaults keep the current single Dokploy service working: `ROLE=all` serves
+the API and runs the relay and jobs in one process, and `MIGRATE_ON_BOOT=true`
+applies migrations before the process starts. Do the steps below when you want
+the split. Change them in this order:
+
+1. Create the `worker` service (step 3) with `ROLE=worker` and `MIGRATE_ON_BOOT=false`.
+2. Add the migrate step (step 1).
+3. Set `ROLE=api` and `MIGRATE_ON_BOOT=false` on the existing service.
+
+Run more than one `ROLE=all` replica only if you accept that each one runs a
+relay: the outbox lease and pg-boss keep that correct, but it wastes work.
 
 > This is the target setup. This document does not change Dokploy. Apply it in
 > Dokploy by hand when you roll out this release.

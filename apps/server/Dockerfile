@@ -19,8 +19,9 @@ WORKDIR /app/apps/server
 ENV NODE_ENV=production
 EXPOSE 3000
 
-# One image, two roles: ROLE=api (default) or ROLE=worker. Migrations are NOT
-# run at boot — the deploy runs `bun run apps/server/src/migrate.ts` once
-# before the roles start (docs/runbooks/deploy-roles.md).
+# One image. ROLE=all (default) serves the API and runs the worker in one
+# process, and MIGRATE_ON_BOOT=true (default) migrates first: the current
+# single-service deploy keeps working unchanged. To split into api + worker
+# services, follow docs/runbooks/deploy-roles.md.
 CMD ["bun", "run", "src/main.ts"]
 

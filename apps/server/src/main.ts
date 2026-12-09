@@ -1,13 +1,14 @@
 /**
  * Process entry point. One image, two roles (docs/runbooks/deploy-roles.md):
  *
- *   ROLE=api     (default) Hono: auth gate, Better-Auth, tRPC. No relay, no jobs.
+ *   ROLE=all     (default) both in one process. Safe for a single-service deploy.
+ *   ROLE=api     Hono: auth gate, Better-Auth, tRPC. No relay, no jobs.
  *   ROLE=worker  outbox relay + pg-boss job workers and schedules.
- *   ROLE=all     both in one process — local development only.
  *
- * Migrations are NOT run here: deploys run `bun run apps/server/src/migrate.ts`
- * once before the roles start.
+ * With MIGRATE_ON_BOOT=true (default) the process applies migrations first.
+ * After the split, the deploy runs migrate.ts once and sets it to false.
  */
+import { runMigrations } from "@sip-and-speak/db/migrate";
 import { serve } from "bun";
 import type { Core } from "./compose";
 import {
@@ -45,8 +46,9 @@ async function main(): Promise<void> {
 
   const core = composeCore();
   const role = core.env.ROLE;
-  if (role === "all" && core.env.NODE_ENV === "production") {
-    throw new Error("ROLE=all is for local development; run api and worker");
+  if (core.env.MIGRATE_ON_BOOT) {
+    console.info("[server] applying migrations (MIGRATE_ON_BOOT=true)");
+    await runMigrations(core.env.DATABASE_URL);
   }
   console.info(`[server] starting role=${role}`);
   await bootstrapModerators(core);

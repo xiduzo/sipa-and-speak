@@ -19,7 +19,16 @@ export const env = createEnv({
     MODERATOR_EMAILS: z.string().default(""),
     // Process role (apps/server/src/main.ts): `api` serves HTTP, `worker`
     // runs the outbox relay and the pg-boss jobs, `all` = both (dev only).
-    ROLE: z.enum(["api", "worker", "all"]).default("api"),
+    // "all" (default) keeps today's single-service deploy working: one process
+    // serves the API and runs the relay and jobs. Split into ROLE=api and
+    // ROLE=worker services per docs/runbooks/deploy-roles.md.
+    ROLE: z.enum(["api", "worker", "all"]).default("all"),
+    // Run migrations before the process starts. Turn off once the deploy runs
+    // migrate.ts as its own step.
+    MIGRATE_ON_BOOT: z
+      .enum(["true", "false"])
+      .default("true")
+      .transform((v) => v === "true"),
     // identity.retention job: `dry-run` only logs what it would delete.
     // Never enforce by default.
     RETENTION_MODE: z.enum(["dry-run", "enforce"]).default("dry-run"),
