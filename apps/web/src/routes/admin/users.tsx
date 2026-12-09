@@ -26,13 +26,13 @@ export const Route = createFileRoute("/admin/users")({
 
 type StudentStatus = "active" | "suspended" | "removed";
 
-type AdminUser = {
+interface AdminUser {
+  email: string;
   id: string;
   name: string;
-  email: string;
-  studentStatus: StudentStatus;
   openFlagCount: number;
-};
+  studentStatus: StudentStatus;
+}
 
 const STATUS_STYLES: Record<StudentStatus, string> = {
   active: "bg-green-500/10 text-green-600",
@@ -40,10 +40,10 @@ const STATUS_STYLES: Record<StudentStatus, string> = {
   removed: "bg-destructive/10 text-destructive",
 };
 
-type PendingAction = {
-  user: AdminUser;
+interface PendingAction {
   type: "suspend" | "remove";
-};
+  user: AdminUser;
+}
 
 function useUsersInvalidation() {
   const queryClient = useQueryClient();
@@ -71,7 +71,7 @@ function ConfirmDialog({
         toast.error(err.message);
         onClose();
       },
-    }),
+    })
   );
 
   const removeMutation = useMutation(
@@ -85,16 +85,16 @@ function ConfirmDialog({
         toast.error(err.message);
         onClose();
       },
-    }),
+    })
   );
 
   const isSuspend = action.type === "suspend";
   const isPending = suspendMutation.isPending || removeMutation.isPending;
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <div className="bg-card border border-border rounded-2xl p-6 w-full max-w-md shadow-xl">
-        <h2 className="text-foreground text-xl font-semibold mb-2">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+      <div className="bg-card border-border w-full max-w-md rounded-2xl border p-6 shadow-xl">
+        <h2 className="text-foreground mb-2 text-xl font-semibold">
           {isSuspend ? "Suspend student?" : "Remove student?"}
         </h2>
         <p className="text-muted-foreground mb-4">
@@ -111,12 +111,11 @@ function ConfirmDialog({
             </>
           )}
         </p>
-        <div className="flex gap-2 justify-end mt-4">
-          <Button variant="outline" onClick={onClose} disabled={isPending}>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button disabled={isPending} onClick={onClose} variant="outline">
             Cancel
           </Button>
           <Button
-            variant="destructive"
             data-testid="confirm-user-action-btn"
             disabled={isPending}
             onClick={() =>
@@ -124,6 +123,7 @@ function ConfirmDialog({
                 ? suspendMutation.mutate({ targetId: action.user.id })
                 : removeMutation.mutate({ targetId: action.user.id })
             }
+            variant="destructive"
           >
             {isSuspend ? "Suspend" : "Remove"}
           </Button>
@@ -149,65 +149,65 @@ function UserRow({
         invalidate();
       },
       onError: (err) => toast.error(err.message),
-    }),
+    })
   );
 
   return (
     <div
+      className="bg-card border-border flex items-start justify-between gap-4 rounded-2xl border p-4"
       data-testid="user-row"
-      className="flex items-start justify-between gap-4 bg-card border border-border rounded-2xl p-4"
     >
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 mb-1 flex-wrap">
-          <span className="text-foreground font-semibold truncate">
+      <div className="min-w-0 flex-1">
+        <div className="mb-1 flex flex-wrap items-center gap-2">
+          <span className="text-foreground truncate font-semibold">
             {user.name}
           </span>
           <span
+            className={`rounded-full px-2 py-0.5 text-xs ${STATUS_STYLES[user.studentStatus]}`}
             data-testid="user-status"
-            className={`text-xs px-2 py-0.5 rounded-full ${STATUS_STYLES[user.studentStatus]}`}
           >
             {user.studentStatus}
           </span>
           {user.openFlagCount > 0 && (
             <span
+              className="bg-destructive/10 text-destructive rounded-full px-2 py-0.5 text-xs"
               data-testid="user-open-flags"
-              className="text-xs px-2 py-0.5 rounded-full bg-destructive/10 text-destructive"
             >
               {user.openFlagCount} open{" "}
               {user.openFlagCount === 1 ? "report" : "reports"}
             </span>
           )}
         </div>
-        <p className="text-muted-foreground text-sm truncate">{user.email}</p>
+        <p className="text-muted-foreground truncate text-sm">{user.email}</p>
       </div>
-      <div className="flex gap-2 shrink-0">
+      <div className="flex shrink-0 gap-2">
         {user.studentStatus === "active" && (
           <Button
-            variant="outline"
-            size="sm"
             data-testid="user-suspend-btn"
             onClick={() => onAction({ user, type: "suspend" })}
+            size="sm"
+            variant="outline"
           >
             Suspend
           </Button>
         )}
         {user.studentStatus === "suspended" && (
           <Button
-            variant="outline"
-            size="sm"
             data-testid="user-lift-btn"
             disabled={liftMutation.isPending}
             onClick={() => liftMutation.mutate({ targetId: user.id })}
+            size="sm"
+            variant="outline"
           >
             Lift
           </Button>
         )}
         {user.studentStatus !== "removed" && (
           <Button
-            variant="destructive"
-            size="sm"
             data-testid="user-remove-btn"
             onClick={() => onAction({ user, type: "remove" })}
+            size="sm"
+            variant="destructive"
           >
             Remove
           </Button>
@@ -218,33 +218,35 @@ function UserRow({
 }
 
 function AdminUsersScreen() {
-  const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
+  const [pendingAction, setPendingAction] = useState<PendingAction | null>(
+    null
+  );
   const usersQuery = useQuery(trpc.moderation.listUsers.queryOptions());
   const users = usersQuery.data ?? [];
 
   return (
     <div className="mx-auto max-w-3xl p-6 sm:p-8">
       <PageHeader
+        description="Review students and suspend, lift, or remove accounts."
         eyebrow="back of house"
         title="Users"
-        description="Review students and suspend, lift, or remove accounts."
       />
 
       {usersQuery.isPending ? (
         <div className="flex items-center justify-center py-16">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+          <div className="border-primary h-8 w-8 animate-spin rounded-full border-b-2" />
         </div>
       ) : users.length === 0 ? (
         <p
+          className="text-muted-foreground py-16 text-center"
           data-testid="empty-users"
-          className="text-muted-foreground text-center py-16"
         >
           No users yet.
         </p>
       ) : (
-        <div data-testid="users-list" className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3" data-testid="users-list">
           {users.map((u) => (
-            <UserRow key={u.id} user={u} onAction={setPendingAction} />
+            <UserRow key={u.id} onAction={setPendingAction} user={u} />
           ))}
         </div>
       )}

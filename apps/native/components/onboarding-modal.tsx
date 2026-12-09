@@ -27,26 +27,34 @@ export function OnboardingModal() {
   const visible =
     !!session &&
     !flow.statusPending &&
-    (!flow.statusComplete || !flow.identityProfileComplete);
+    !(flow.statusComplete && flow.identityProfileComplete);
 
-  if (!visible) return null;
+  if (!visible) {
+    return null;
+  }
 
   return (
-    <Modal visible animationType="slide" presentationStyle="fullScreen">
+    <Modal animationType="slide" presentationStyle="fullScreen" visible>
       <View
-        className="flex-1 bg-background"
-        style={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom }}
+        className="bg-background flex-1"
+        style={{
+          flex: 1,
+          paddingTop: insets.top,
+          paddingBottom: insets.bottom,
+        }}
       >
         <OnboardingWizardBody
           flow={flow}
-          levelVariant="dark"
           headerAccessory={
             flow.step === 2 && flow.needsFullOnboarding ? (
               <Pressable onPress={flow.skipPhoto}>
-                <Text className="font-manrope-semi text-[15px] text-foreground">Skip</Text>
+                <Text className="font-manrope-semi text-foreground text-[15px]">
+                  Skip
+                </Text>
               </Pressable>
             ) : undefined
           }
+          levelVariant="dark"
         />
       </View>
     </Modal>

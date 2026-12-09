@@ -10,8 +10,8 @@
  */
 import { beforeEach, describe, expect, it } from "bun:test";
 import { InMemoryDelivery, setDelivery } from "../delivery";
-import { InMemoryTokenStore, setTokenStore } from "../recipe";
 import { handleConversationOpened } from "../dispatcher";
+import { InMemoryTokenStore, setTokenStore } from "../recipe";
 
 const STUDENT_A_ID = "student-a-id";
 const STUDENT_B_ID = "student-b-id";
@@ -27,7 +27,7 @@ function makeConversationOpenedEvent(
     studentAName: string;
     studentBId: string;
     studentBName: string;
-  }> = {},
+  }> = {}
 ) {
   return {
     conversationId: overrides.conversationId ?? "conv-1",
@@ -49,15 +49,21 @@ beforeEach(() => {
 
 describe("#141 — Notify both Students when conversation channel opens", () => {
   it("sends a push to both Students with partner name and conversation deep link", async () => {
-    tokens.set(STUDENT_A_ID, [{ id: "tok-a", token: "ExponentPushToken[alice]" }]);
-    tokens.set(STUDENT_B_ID, [{ id: "tok-b", token: "ExponentPushToken[bob]" }]);
+    tokens.set(STUDENT_A_ID, [
+      { id: "tok-a", token: "ExponentPushToken[alice]" },
+    ]);
+    tokens.set(STUDENT_B_ID, [
+      { id: "tok-b", token: "ExponentPushToken[bob]" },
+    ]);
 
     await handleConversationOpened(makeConversationOpenedEvent());
 
     expect(delivery.sent).toHaveLength(1);
 
     const messages = delivery.sent[0];
-    if (!messages) throw new Error("Expected a delivery batch");
+    if (!messages) {
+      throw new Error("Expected a delivery batch");
+    }
     expect(messages).toHaveLength(2);
 
     const aliceMsg = messages.find((m) => m.to === "ExponentPushToken[alice]");

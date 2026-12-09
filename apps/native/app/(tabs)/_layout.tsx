@@ -8,32 +8,43 @@ import { trpc } from "@/utils/trpc";
 const StyledIonicons = withUniwind(Ionicons);
 
 function toBadge(count: number): string | undefined {
-  if (count <= 0) return undefined;
+  if (count <= 0) {
+    return undefined;
+  }
   return count > 99 ? "99+" : String(count);
 }
 
 export default function TabsLayout() {
-  const incomingRequestsQuery = useQuery(trpc.matching.getIncomingRequests.queryOptions());
-  const pendingMeetupsQuery = useQuery(trpc.meetup.list.queryOptions({ status: "pending" }));
-  const confirmedMeetupsQuery = useQuery(trpc.meetup.getConfirmed.queryOptions());
+  const incomingRequestsQuery = useQuery(
+    trpc.matching.getIncomingRequests.queryOptions()
+  );
+  const pendingMeetupsQuery = useQuery(
+    trpc.meetup.list.queryOptions({ status: "pending" })
+  );
+  const confirmedMeetupsQuery = useQuery(
+    trpc.meetup.getConfirmed.queryOptions()
+  );
   const chatEntriesQuery = useQuery(trpc.chat.listEntries.queryOptions());
 
   const matchesCount = incomingRequestsQuery.data?.length ?? 0;
 
-  const pendingProposalsNeedingResponse = (pendingMeetupsQuery.data ?? []).filter(
-    (p) => !p.isProposer,
-  ).length;
+  const pendingProposalsNeedingResponse = (
+    pendingMeetupsQuery.data ?? []
+  ).filter((p) => !p.isProposer).length;
   const confirmed = confirmedMeetupsQuery.data ?? [];
-  const attendanceNeeded = confirmed.filter((m) => m.isPast && !m.hasReported).length;
-  const rescheduleNeeded = confirmed.filter(
-    (m) => m.reschedulePending && !m.rescheduleIsFromMe,
+  const attendanceNeeded = confirmed.filter(
+    (m) => m.isPast && !m.hasReported
   ).length;
-  const meetupsCount = pendingProposalsNeedingResponse + attendanceNeeded + rescheduleNeeded;
+  const rescheduleNeeded = confirmed.filter(
+    (m) => m.reschedulePending && !m.rescheduleIsFromMe
+  ).length;
+  const meetupsCount =
+    pendingProposalsNeedingResponse + attendanceNeeded + rescheduleNeeded;
 
   const chatsCount = (chatEntriesQuery.data ?? []).filter(
     (e) =>
       (e.kind === "open" && e.hasUnread) ||
-      (e.kind === "locked" && e.phase === "awaiting_my_optin"),
+      (e.kind === "locked" && e.phase === "awaiting_my_optin")
   ).length;
 
   return (
@@ -49,7 +60,7 @@ export default function TabsLayout() {
         options={{
           title: "Home",
           tabBarIcon: ({ color, size }) => (
-            <StyledIonicons name="home-outline" size={size} color={color} />
+            <StyledIonicons color={color} name="home-outline" size={size} />
           ),
         }}
       />
@@ -59,7 +70,7 @@ export default function TabsLayout() {
           title: "Matches",
           tabBarBadge: toBadge(matchesCount),
           tabBarIcon: ({ color, size }) => (
-            <StyledIonicons name="people-outline" size={size} color={color} />
+            <StyledIonicons color={color} name="people-outline" size={size} />
           ),
         }}
       />
@@ -69,7 +80,7 @@ export default function TabsLayout() {
           title: "Meet-Ups",
           tabBarBadge: toBadge(meetupsCount),
           tabBarIcon: ({ color, size }) => (
-            <StyledIonicons name="calendar-outline" size={size} color={color} />
+            <StyledIonicons color={color} name="calendar-outline" size={size} />
           ),
         }}
       />
@@ -79,7 +90,11 @@ export default function TabsLayout() {
           title: "Chats",
           tabBarBadge: toBadge(chatsCount),
           tabBarIcon: ({ color, size }) => (
-            <StyledIonicons name="chatbubbles-outline" size={size} color={color} />
+            <StyledIonicons
+              color={color}
+              name="chatbubbles-outline"
+              size={size}
+            />
           ),
         }}
       />
@@ -88,14 +103,15 @@ export default function TabsLayout() {
         options={{
           title: "Conversation Starters",
           tabBarIcon: ({ color, size }) => (
-            <StyledIonicons name="chatbox-ellipses-outline" size={size} color={color} />
+            <StyledIonicons
+              color={color}
+              name="chatbox-ellipses-outline"
+              size={size}
+            />
           ),
         }}
       />
-      <Tabs.Screen
-        name="suggestions"
-        options={{ href: null }}
-      />
+      <Tabs.Screen name="suggestions" options={{ href: null }} />
     </Tabs>
   );
 }

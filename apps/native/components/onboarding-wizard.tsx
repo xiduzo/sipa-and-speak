@@ -8,6 +8,8 @@
  * lives in the hook; everything vocabulary-like (titles, level blocks,
  * interests, flags) in utils.
  */
+
+import { Spinner } from "heroui-native";
 import type { ReactNode } from "react";
 import {
   Image,
@@ -19,44 +21,52 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { Spinner } from "heroui-native";
 
 import { LanguagePickerModal } from "@/components/language-picker-modal";
 import type { OnboardingFlow } from "@/hooks/use-onboarding-flow";
 import { INTERESTS } from "@/utils/interest-labels";
 import { getLanguageFlag } from "@/utils/language-flags";
+import type { OnboardingLanguage } from "@/utils/onboarding-flow";
 import {
   LEVEL_BLOCKS,
   ONBOARDING_STEP_SUBTITLES,
   ONBOARDING_STEP_TITLES,
-  type OnboardingLanguage,
 } from "@/utils/onboarding-flow";
 
 const GOLD = "#F2C94C";
 const MUTED_BORDER = "#D9C9BC";
 
 export function GoldButton({
-  onPress, disabled, label, loading,
-}: { onPress: () => void; disabled?: boolean; label: string; loading?: boolean }) {
+  onPress,
+  disabled,
+  label,
+  loading,
+}: {
+  onPress: () => void;
+  disabled?: boolean;
+  label: string;
+  loading?: boolean;
+}) {
   return (
     <Pressable
-      onPress={onPress}
       disabled={disabled || loading}
+      onPress={onPress}
       style={({ pressed }) => ({
-        backgroundColor: (disabled || loading) ? "#D4C898" : pressed ? "#DFB83A" : GOLD,
+        backgroundColor:
+          disabled || loading ? "#D4C898" : pressed ? "#DFB83A" : GOLD,
         borderRadius: 50,
         paddingVertical: 18,
         alignItems: "center",
-        opacity: (disabled || loading) ? 0.7 : 1,
+        opacity: disabled || loading ? 0.7 : 1,
         flexDirection: "row",
         justifyContent: "center",
         gap: 8,
       })}
     >
-      {loading && <Spinner size="sm" color="default" />}
+      {loading && <Spinner color="default" size="sm" />}
       <Text
         className="font-manrope-bold text-[17px]"
-        style={{ color: (disabled || loading) ? "#8A7570" : "#2C1810" }}
+        style={{ color: disabled || loading ? "#8A7570" : "#2C1810" }}
       >
         {label}
       </Text>
@@ -77,8 +87,20 @@ const LEVEL_STYLES: Record<
     selectedText: string;
   }
 > = {
-  gold: { headerGap: "mb-3", paddingVertical: 10, borderRadius: 12, selectedBg: GOLD, selectedText: "#2C1810" },
-  dark: { headerGap: "mb-4", paddingVertical: 8, borderRadius: 10, selectedBg: "#2C1810", selectedText: GOLD },
+  gold: {
+    headerGap: "mb-3",
+    paddingVertical: 10,
+    borderRadius: 12,
+    selectedBg: GOLD,
+    selectedText: "#2C1810",
+  },
+  dark: {
+    headerGap: "mb-4",
+    paddingVertical: 8,
+    borderRadius: 10,
+    selectedBg: "#2C1810",
+    selectedText: GOLD,
+  },
 };
 
 function LanguageCards({
@@ -94,24 +116,38 @@ function LanguageCards({
   addLabel: string;
   onAdd: () => void;
   onRemove: (language: string) => void;
-  onSetProficiency: (language: string, proficiency: OnboardingLanguage["proficiency"]) => void;
+  onSetProficiency: (
+    language: string,
+    proficiency: OnboardingLanguage["proficiency"]
+  ) => void;
 }) {
   const s = LEVEL_STYLES[variant];
   return (
     <View className="gap-3">
       {languages.map((l) => (
         <View
-          key={l.language}
           className="bg-brand-input rounded-2xl px-5 py-4"
+          key={l.language}
           style={{ borderWidth: 2, borderColor: MUTED_BORDER }}
         >
-          <View className={`flex-row items-center justify-between ${s.headerGap}`}>
+          <View
+            className={`flex-row items-center justify-between ${s.headerGap}`}
+          >
             <View className="flex-row items-center gap-3">
-              <Text style={{ fontSize: 24 }}>{getLanguageFlag(l.language, "🌐")}</Text>
-              <Text className="font-manrope-bold text-[16px] text-foreground">{l.language}</Text>
+              <Text style={{ fontSize: 24 }}>
+                {getLanguageFlag(l.language, "🌐")}
+              </Text>
+              <Text className="font-manrope-bold text-foreground text-[16px]">
+                {l.language}
+              </Text>
             </View>
             <Pressable onPress={() => onRemove(l.language)}>
-              <Text className="font-manrope text-[13px]" style={{ color: "#C0876A" }}>Remove</Text>
+              <Text
+                className="font-manrope text-[13px]"
+                style={{ color: "#C0876A" }}
+              >
+                Remove
+              </Text>
             </Pressable>
           </View>
           <View className="flex-row gap-2">
@@ -149,8 +185,10 @@ function LanguageCards({
           </View>
         </View>
       ))}
-      <Pressable onPress={onAdd} className="flex-row items-center gap-2 py-2">
-        <Text className="font-manrope-semi text-[15px]" style={{ color: GOLD }}>{addLabel}</Text>
+      <Pressable className="flex-row items-center gap-2 py-2" onPress={onAdd}>
+        <Text className="font-manrope-semi text-[15px]" style={{ color: GOLD }}>
+          {addLabel}
+        </Text>
       </Pressable>
     </View>
   );
@@ -172,14 +210,17 @@ export function OnboardingWizardBody({
   return (
     <>
       <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
         className="flex-1"
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
-        <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={{ flexGrow: 1 }}
+          keyboardShouldPersistTaps="handled"
+        >
           <View className="flex-1 px-6 pt-6 pb-10" style={{ flex: 1 }}>
             {/* Header */}
-            <View className="flex-row items-center justify-between mb-3">
+            <View className="mb-3 flex-row items-center justify-between">
               <Text
                 className="font-manrope-semi text-[11px] tracking-[2px] uppercase"
                 style={{ color: GOLD }}
@@ -190,7 +231,7 @@ export function OnboardingWizardBody({
             </View>
 
             {/* Progress bar */}
-            <View className="flex-row gap-[4px] mb-8">
+            <View className="mb-8 flex-row gap-[4px]">
               {Array.from({ length: totalSteps }, (_, i) => (
                 <View
                   key={i}
@@ -206,11 +247,11 @@ export function OnboardingWizardBody({
 
             {/* Title + subtitle */}
             <View className="mb-8">
-              <Text className="font-caveat text-[42px] text-foreground leading-[46px]">
+              <Text className="font-caveat text-foreground text-[42px] leading-[46px]">
                 {ONBOARDING_STEP_TITLES[step - 1]}
               </Text>
               <Text
-                className="font-manrope text-[15px] italic mt-3 leading-[22px]"
+                className="font-manrope mt-3 text-[15px] leading-[22px] italic"
                 style={{ color: "#8A7570" }}
               >
                 {ONBOARDING_STEP_SUBTITLES[step - 1]}
@@ -228,14 +269,14 @@ export function OnboardingWizardBody({
                     First name
                   </Text>
                   <TextInput
-                    value={flow.nameInput}
+                    autoCapitalize="words"
+                    className="font-manrope-md text-foreground bg-brand-input rounded-2xl px-5 py-4 text-[17px]"
                     onChangeText={flow.setNameInput}
                     placeholder="Anna"
                     placeholderTextColor={MUTED_BORDER}
-                    autoCapitalize="words"
                     returnKeyType="next"
-                    className="font-manrope-md text-[17px] text-foreground bg-brand-input rounded-2xl px-5 py-4"
                     style={{ borderWidth: 2, borderColor: MUTED_BORDER }}
+                    value={flow.nameInput}
                   />
                 </View>
                 <View className="gap-2">
@@ -246,15 +287,15 @@ export function OnboardingWizardBody({
                     Surname
                   </Text>
                   <TextInput
-                    value={flow.surnameInput}
+                    autoCapitalize="words"
+                    className="font-manrope-md text-foreground bg-brand-input rounded-2xl px-5 py-4 text-[17px]"
                     onChangeText={flow.setSurnameInput}
+                    onSubmitEditing={flow.continueFromName}
                     placeholder="de Vries"
                     placeholderTextColor={MUTED_BORDER}
-                    autoCapitalize="words"
                     returnKeyType="done"
-                    onSubmitEditing={flow.continueFromName}
-                    className="font-manrope-md text-[17px] text-foreground bg-brand-input rounded-2xl px-5 py-4"
                     style={{ borderWidth: 2, borderColor: MUTED_BORDER }}
+                    value={flow.surnameInput}
                   />
                 </View>
               </View>
@@ -288,11 +329,16 @@ export function OnboardingWizardBody({
                         justifyContent: "center",
                       }}
                     >
-                      <Text style={{ fontSize: 40, color: MUTED_BORDER }}>+</Text>
+                      <Text style={{ fontSize: 40, color: MUTED_BORDER }}>
+                        +
+                      </Text>
                     </View>
                   )}
                 </Pressable>
-                <Text className="font-manrope text-sm" style={{ color: "#8A7570" }}>
+                <Text
+                  className="font-manrope text-sm"
+                  style={{ color: "#8A7570" }}
+                >
                   Tap to upload or take a photo
                 </Text>
               </View>
@@ -301,24 +347,24 @@ export function OnboardingWizardBody({
             {/* Step 3 — Spoken languages */}
             {step === 3 && (
               <LanguageCards
-                languages={flow.spokenLanguages}
-                variant={levelVariant}
                 addLabel="+ Add a language"
+                languages={flow.spokenLanguages}
                 onAdd={() => flow.openPicker("spoken")}
                 onRemove={flow.removeSpoken}
                 onSetProficiency={flow.setSpokenProficiency}
+                variant={levelVariant}
               />
             )}
 
             {/* Step 4 — Learning languages */}
             {step === 4 && (
               <LanguageCards
-                languages={flow.learningLanguages}
-                variant={levelVariant}
                 addLabel={learningAddLabel}
+                languages={flow.learningLanguages}
                 onAdd={() => flow.openPicker("learning")}
                 onRemove={flow.removeLearning}
                 onSetProficiency={flow.setLearningProficiency}
+                variant={levelVariant}
               />
             )}
 
@@ -351,12 +397,20 @@ export function OnboardingWizardBody({
                     );
                   })}
                 </View>
-                <View className="flex-row justify-between items-center mt-5">
-                  <Text className="font-manrope text-[14px]" style={{ color: "#8A7570" }}>
+                <View className="mt-5 flex-row items-center justify-between">
+                  <Text
+                    className="font-manrope text-[14px]"
+                    style={{ color: "#8A7570" }}
+                  >
                     {flow.interests.length} picked
                   </Text>
                   {flow.canFinish && (
-                    <Text className="font-manrope-semi text-[14px]" style={{ color: GOLD }}>ready ✓</Text>
+                    <Text
+                      className="font-manrope-semi text-[14px]"
+                      style={{ color: GOLD }}
+                    >
+                      ready ✓
+                    </Text>
                   )}
                 </View>
               </View>
@@ -364,10 +418,17 @@ export function OnboardingWizardBody({
 
             {flow.validationError && (
               <View
-                className="rounded-xl p-3 mt-4"
-                style={{ backgroundColor: "#FDF0ED", borderWidth: 1, borderColor: "#C0876A" }}
+                className="mt-4 rounded-xl p-3"
+                style={{
+                  backgroundColor: "#FDF0ED",
+                  borderWidth: 1,
+                  borderColor: "#C0876A",
+                }}
               >
-                <Text className="font-manrope text-[13px]" style={{ color: "#C0876A" }}>
+                <Text
+                  className="font-manrope text-[13px]"
+                  style={{ color: "#C0876A" }}
+                >
                   {flow.validationError}
                 </Text>
               </View>
@@ -376,23 +437,29 @@ export function OnboardingWizardBody({
             <View className="flex-1" />
 
             {/* CTAs */}
-            <View className="gap-3 mt-8">
+            <View className="mt-8 gap-3">
               {step === 1 && (
                 <GoldButton
-                  onPress={flow.continueFromName}
-                  loading={flow.savingIdentity}
                   label="Continue →"
+                  loading={flow.savingIdentity}
+                  onPress={flow.continueFromName}
                 />
               )}
               {step === 2 && (
                 <>
                   <GoldButton
-                    onPress={flow.continueFromPhoto}
-                    loading={flow.savingIdentity}
                     label="Continue →"
+                    loading={flow.savingIdentity}
+                    onPress={flow.continueFromPhoto}
                   />
-                  <Pressable onPress={flow.skipPhoto} className="items-center py-2.5">
-                    <Text className="font-manrope text-sm" style={{ color: "#8A7570" }}>
+                  <Pressable
+                    className="items-center py-2.5"
+                    onPress={flow.skipPhoto}
+                  >
+                    <Text
+                      className="font-manrope text-sm"
+                      style={{ color: "#8A7570" }}
+                    >
                       Or do this later
                     </Text>
                   </Pressable>
@@ -401,37 +468,61 @@ export function OnboardingWizardBody({
               {step === 3 && (
                 <>
                   <GoldButton
-                    onPress={flow.continueFromSpoken}
                     disabled={!flow.canContinueSpoken}
                     label="Continue →"
+                    onPress={flow.continueFromSpoken}
                   />
-                  <Pressable onPress={flow.goBack} className="items-center py-2.5">
-                    <Text className="font-manrope text-sm" style={{ color: "#8A7570" }}>← Back</Text>
+                  <Pressable
+                    className="items-center py-2.5"
+                    onPress={flow.goBack}
+                  >
+                    <Text
+                      className="font-manrope text-sm"
+                      style={{ color: "#8A7570" }}
+                    >
+                      ← Back
+                    </Text>
                   </Pressable>
                 </>
               )}
               {step === 4 && (
                 <>
                   <GoldButton
-                    onPress={flow.continueFromLearning}
                     disabled={!flow.canContinueLearning}
                     label="Continue →"
+                    onPress={flow.continueFromLearning}
                   />
-                  <Pressable onPress={flow.goBack} className="items-center py-2.5">
-                    <Text className="font-manrope text-sm" style={{ color: "#8A7570" }}>← Back</Text>
+                  <Pressable
+                    className="items-center py-2.5"
+                    onPress={flow.goBack}
+                  >
+                    <Text
+                      className="font-manrope text-sm"
+                      style={{ color: "#8A7570" }}
+                    >
+                      ← Back
+                    </Text>
                   </Pressable>
                 </>
               )}
               {step === 5 && (
                 <>
                   <GoldButton
-                    onPress={flow.finish}
-                    loading={flow.finishing}
                     disabled={!flow.canFinish}
                     label="Finish — find matches →"
+                    loading={flow.finishing}
+                    onPress={flow.finish}
                   />
-                  <Pressable onPress={flow.goBack} className="items-center py-2.5">
-                    <Text className="font-manrope text-sm" style={{ color: "#8A7570" }}>← Back</Text>
+                  <Pressable
+                    className="items-center py-2.5"
+                    onPress={flow.goBack}
+                  >
+                    <Text
+                      className="font-manrope text-sm"
+                      style={{ color: "#8A7570" }}
+                    >
+                      ← Back
+                    </Text>
                   </Pressable>
                 </>
               )}
@@ -441,15 +532,19 @@ export function OnboardingWizardBody({
       </KeyboardAvoidingView>
 
       <LanguagePickerModal
-        visible={flow.pickerTarget !== null}
-        title={flow.pickerTarget === "spoken" ? "Add spoken language" : "Add learning language"}
         disabledLanguages={
           flow.pickerTarget === "spoken"
             ? flow.spokenLanguages.map((l) => l.language)
             : flow.learningLanguages.map((l) => l.language)
         }
-        onSelect={flow.addPickedLanguage}
         onClose={flow.closePicker}
+        onSelect={flow.addPickedLanguage}
+        title={
+          flow.pickerTarget === "spoken"
+            ? "Add spoken language"
+            : "Add learning language"
+        }
+        visible={flow.pickerTarget !== null}
       />
     </>
   );

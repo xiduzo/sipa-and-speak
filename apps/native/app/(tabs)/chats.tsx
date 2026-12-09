@@ -1,18 +1,14 @@
-import { FlatList, Pressable, Text, View } from "react-native";
-import { useRouter } from "expo-router";
-import { useQuery } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
-
-import { formatChatTimestamp } from "@/lib/dates";
-import { trpc } from "@/utils/trpc";
+import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "expo-router";
+import { FlatList, Pressable, Text, View } from "react-native";
 import { Avatar } from "@/components/avatar";
 import { Container } from "@/components/container";
 import { CARD, GOLD } from "@/components/home/tokens";
-import {
-  type ChatEntry,
-  chatListCounts,
-  conversationSubtitle,
-} from "@/utils/chat-list";
+import { formatChatTimestamp } from "@/lib/dates";
+import type { ChatEntry } from "@/utils/chat-list";
+import { chatListCounts, conversationSubtitle } from "@/utils/chat-list";
+import { trpc } from "@/utils/trpc";
 
 const DARK = "#1A1A1A";
 const MUTED = "#8A7570";
@@ -35,12 +31,12 @@ function ChatAvatar({
   return (
     <View style={{ width: 52, height: 52, marginRight: 14 }}>
       <Avatar
-        name={name}
-        image={image}
-        size={52}
-        fontSize={20}
         color={DARK}
+        fontSize={20}
+        image={image}
+        name={name}
         opacity={locked ? 0.85 : 1}
+        size={52}
       />
       {locked && (
         <View
@@ -57,7 +53,7 @@ function ChatAvatar({
             borderColor: "#FAF6F1",
           }}
         >
-          <Ionicons name="lock-closed" size={11} color={DARK} />
+          <Ionicons color={DARK} name="lock-closed" size={11} />
         </View>
       )}
     </View>
@@ -75,7 +71,12 @@ function HeaderBlock({
     <View style={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: 18 }}>
       <Text
         className="font-jakarta"
-        style={{ fontSize: 42, lineHeight: 46, color: DARK, letterSpacing: -0.5 }}
+        style={{
+          fontSize: 42,
+          lineHeight: 46,
+          color: DARK,
+          letterSpacing: -0.5,
+        }}
       >
         Chats
       </Text>
@@ -85,7 +86,10 @@ function HeaderBlock({
         </Text>
         {lockedCount > 0 && (
           <>
-            <Text className="font-manrope" style={{ fontSize: 14, color: MUTED }}>
+            <Text
+              className="font-manrope"
+              style={{ fontSize: 14, color: MUTED }}
+            >
               ·
             </Text>
             <Text
@@ -114,9 +118,8 @@ function OpenRow({
 
   return (
     <Pressable
-      testID={`conversation-entry-${entry.id}`}
-      onPress={onPress}
       android_ripple={{ color: "rgba(0,0,0,0.04)" }}
+      onPress={onPress}
       style={({ pressed }) => ({
         flexDirection: "row",
         alignItems: "center",
@@ -124,34 +127,35 @@ function OpenRow({
         paddingVertical: 14,
         opacity: pressed ? 0.7 : 1,
       })}
+      testID={`conversation-entry-${entry.id}`}
     >
-      <ChatAvatar name={name} image={entry.partner?.image ?? null} />
+      <ChatAvatar image={entry.partner?.image ?? null} name={name} />
       <View style={{ flex: 1, marginRight: 10 }}>
         <Text
           className="font-jakarta"
-          style={{ fontSize: 17, color: DARK }}
           numberOfLines={1}
+          style={{ fontSize: 17, color: DARK }}
         >
           {name}
         </Text>
         {preview ? (
           <Text
             className="font-manrope"
-            style={{ fontSize: 14, color: MUTED, marginTop: 2 }}
             numberOfLines={1}
+            style={{ fontSize: 14, color: MUTED, marginTop: 2 }}
           >
             {preview}
           </Text>
         ) : (
           <Text
             className="font-manrope"
+            numberOfLines={1}
             style={{
               fontSize: 14,
               color: MUTED,
               marginTop: 2,
               fontStyle: "italic",
             }}
-            numberOfLines={1}
           >
             say hi first
           </Text>
@@ -171,7 +175,6 @@ function OpenRow({
         )}
         {entry.hasUnread && (
           <View
-            testID={`unread-indicator-${entry.id}`}
             className="items-center justify-center rounded-full"
             style={{
               minWidth: 22,
@@ -179,6 +182,7 @@ function OpenRow({
               paddingHorizontal: 7,
               backgroundColor: GOLD,
             }}
+            testID={`unread-indicator-${entry.id}`}
           >
             <Text
               className="font-manrope-bold"
@@ -202,10 +206,9 @@ function LockedRow({
 }) {
   return (
     <Pressable
-      testID={`locked-entry-${entry.meetupId}`}
       accessibilityLabel={`Locked chat with ${entry.partner.name}`}
-      onPress={onPress}
       android_ripple={{ color: "rgba(0,0,0,0.04)" }}
+      onPress={onPress}
       style={({ pressed }) => ({
         flexDirection: "row",
         alignItems: "center",
@@ -213,26 +216,31 @@ function LockedRow({
         paddingVertical: 14,
         opacity: pressed ? 0.7 : 1,
       })}
+      testID={`locked-entry-${entry.meetupId}`}
     >
-      <ChatAvatar name={entry.partner.name} image={entry.partner.image} locked />
+      <ChatAvatar
+        image={entry.partner.image}
+        locked
+        name={entry.partner.name}
+      />
       <View style={{ flex: 1 }}>
         <Text
           className="font-jakarta"
-          style={{ fontSize: 17, color: MUTED }}
           numberOfLines={1}
+          style={{ fontSize: 17, color: MUTED }}
         >
           {entry.partner.name}
         </Text>
         <Text
-          testID={`locked-subtitle-${entry.meetupId}`}
           className="font-manrope"
+          numberOfLines={1}
           style={{
             fontSize: 13,
             color: MUTED,
             marginTop: 2,
             fontStyle: "italic",
           }}
-          numberOfLines={1}
+          testID={`locked-subtitle-${entry.meetupId}`}
         >
           {conversationSubtitle(entry.phase, entry.partner.name)}
         </Text>
@@ -257,13 +265,13 @@ function Divider() {
 export default function ChatsScreen() {
   const router = useRouter();
   const { data: entries = [], isLoading } = useQuery(
-    trpc.chat.listEntries.queryOptions(),
+    trpc.chat.listEntries.queryOptions()
   );
 
   if (isLoading) {
     return (
       <Container isScrollable={false}>
-        <HeaderBlock openCount={0} lockedCount={0} />
+        <HeaderBlock lockedCount={0} openCount={0} />
         <View className="flex-1 items-center justify-center">
           <Text className="font-manrope" style={{ color: MUTED }}>
             Loading…
@@ -279,14 +287,42 @@ export default function ChatsScreen() {
   return (
     <Container isScrollable={false}>
       <FlatList
+        contentContainerStyle={{ paddingBottom: 32 }}
         data={list}
+        ItemSeparatorComponent={Divider}
         keyExtractor={(item) => `${item.kind}-${item.id}`}
+        ListEmptyComponent={
+          <View
+            className="flex-1 items-center px-8"
+            style={{ paddingTop: 96 }}
+            testID="empty-inbox"
+          >
+            <View
+              className="mb-6 items-center justify-center rounded-full"
+              style={{ width: 72, height: 72, backgroundColor: CARD }}
+            >
+              <Text style={{ fontSize: 32 }}>☕</Text>
+            </View>
+            <Text
+              className="font-jakarta mb-2 text-center"
+              style={{ fontSize: 24, color: DARK }}
+            >
+              No conversations yet
+            </Text>
+            <Text
+              className="font-manrope text-center"
+              style={{ fontSize: 14, color: MUTED, lineHeight: 20 }}
+            >
+              When you confirm a meetup with a match, their chat will appear
+              here — locked until you both meet and opt in.
+            </Text>
+          </View>
+        }
         ListHeaderComponent={
           list.length === 0 ? null : (
-            <HeaderBlock openCount={openCount} lockedCount={lockedCount} />
+            <HeaderBlock lockedCount={lockedCount} openCount={openCount} />
           )
         }
-        ItemSeparatorComponent={Divider}
         renderItem={({ item }) => {
           if (item.kind === "locked") {
             return (
@@ -303,33 +339,6 @@ export default function ChatsScreen() {
             />
           );
         }}
-        contentContainerStyle={{ paddingBottom: 32 }}
-        ListEmptyComponent={
-          <View
-            testID="empty-inbox"
-            className="flex-1 items-center px-8"
-            style={{ paddingTop: 96 }}
-          >
-            <View
-              className="items-center justify-center rounded-full mb-6"
-              style={{ width: 72, height: 72, backgroundColor: CARD }}
-            >
-              <Text style={{ fontSize: 32 }}>☕</Text>
-            </View>
-            <Text
-              className="font-jakarta text-center mb-2"
-              style={{ fontSize: 24, color: DARK }}
-            >
-              No conversations yet
-            </Text>
-            <Text
-              className="font-manrope text-center"
-              style={{ fontSize: 14, color: MUTED, lineHeight: 20 }}
-            >
-              When you confirm a meetup with a match, their chat will appear here — locked until you both meet and opt in.
-            </Text>
-          </View>
-        }
       />
     </Container>
   );

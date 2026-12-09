@@ -3,8 +3,8 @@
  * Tests for task #73 — Enforce max 5 counter-proposal rounds — remove counter option at round 5
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import React from "react";
+import { render, screen, waitFor } from "@testing-library/react-native";
+import type React from "react";
 
 // ── Router mock ───────────────────────────────────────────────────────────────
 
@@ -16,16 +16,25 @@ jest.mock("expo-router", () => ({
 
 // ── tRPC / query mock ─────────────────────────────────────────────────────────
 
-const mockAccept = jest.fn().mockResolvedValue({ id: "m-1", status: "confirmed" });
+const mockAccept = jest
+  .fn()
+  .mockResolvedValue({ id: "m-1", status: "confirmed" });
 const mockCounter = jest.fn().mockResolvedValue({ id: "m-1" });
-const mockDecline = jest.fn().mockResolvedValue({ id: "m-1", status: "declined" });
+const mockDecline = jest
+  .fn()
+  .mockResolvedValue({ id: "m-1", status: "declined" });
 const mockInvalidate = jest.fn();
 
 const baseProposal = {
   meetupId: "meetup-1",
   round: 1,
   canCounterPropose: true,
-  venue: { id: "v-1", name: "Atlas Building", description: null, photoUrl: null },
+  venue: {
+    id: "v-1",
+    name: "Atlas Building",
+    description: null,
+    photoUrl: null,
+  },
   scheduledAt: new Date("2026-06-01T14:00:00Z"),
   proposer: { id: "proposer-1", name: "Alice", image: null },
 };
@@ -36,24 +45,36 @@ jest.mock("@/utils/trpc", () => ({
   trpc: {
     meetup: {
       getPendingIncoming: {
-        queryOptions: () => ({ queryKey: ["getPendingIncoming"], queryFn: async () => mockProposalData }),
+        queryOptions: () => ({
+          queryKey: ["getPendingIncoming"],
+          queryFn: async () => mockProposalData,
+        }),
       },
       acceptProposal: {
-        mutationOptions: (opts: { onSuccess?: () => void; onError?: (e: Error) => void }) => ({
+        mutationOptions: (opts: {
+          onSuccess?: () => void;
+          onError?: (e: Error) => void;
+        }) => ({
           mutationFn: mockAccept,
           onSuccess: opts.onSuccess,
           onError: opts.onError,
         }),
       },
       counterPropose: {
-        mutationOptions: (opts: { onSuccess?: () => void; onError?: (e: Error) => void }) => ({
+        mutationOptions: (opts: {
+          onSuccess?: () => void;
+          onError?: (e: Error) => void;
+        }) => ({
           mutationFn: mockCounter,
           onSuccess: opts.onSuccess,
           onError: opts.onError,
         }),
       },
       declineProposal: {
-        mutationOptions: (opts: { onSuccess?: () => void; onError?: (e: Error) => void }) => ({
+        mutationOptions: (opts: {
+          onSuccess?: () => void;
+          onError?: (e: Error) => void;
+        }) => ({
           mutationFn: mockDecline,
           onSuccess: opts.onSuccess,
           onError: opts.onError,
@@ -69,7 +90,9 @@ jest.mock("@/utils/trpc", () => ({
       listForPicker: {
         queryOptions: () => ({
           queryKey: ["venues"],
-          queryFn: async () => [{ id: "v-1", name: "Atlas Building", description: null }],
+          queryFn: async () => [
+            { id: "v-1", name: "Atlas Building", description: null },
+          ],
         }),
       },
     },
@@ -83,7 +106,9 @@ function renderWithQuery(ui: React.ReactElement) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return render(
+    <QueryClientProvider client={client}>{ui}</QueryClientProvider>
+  );
 }
 
 beforeEach(() => {
@@ -108,11 +133,17 @@ describe("#71 — Proposal response UI", () => {
     });
 
     const roundChildren = screen.getByTestId("round-label").props.children;
-    const roundText = Array.isArray(roundChildren) ? roundChildren.join("") : String(roundChildren);
+    const roundText = Array.isArray(roundChildren)
+      ? roundChildren.join("")
+      : String(roundChildren);
     expect(roundText).toContain("Round 1");
-    expect(screen.getByTestId("proposal-venue").props.children).toBe("Atlas Building");
+    expect(screen.getByTestId("proposal-venue").props.children).toBe(
+      "Atlas Building"
+    );
     // formatted as "EEE HH:mm" via date-fns in device local; just assert presence + non-empty
-    expect(String(screen.getByTestId("proposal-datetime").props.children).length).toBeGreaterThan(0);
+    expect(
+      String(screen.getByTestId("proposal-datetime").props.children).length
+    ).toBeGreaterThan(0);
   });
 
   it("shows Accept, Counter-propose, and Decline actions at round 1", async () => {

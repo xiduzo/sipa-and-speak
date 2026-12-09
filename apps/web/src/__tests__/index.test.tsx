@@ -30,21 +30,24 @@ describe("landing page — registration & hero", () => {
 
     const headings = screen.getAllByRole("heading", { level: 1 });
     expect(headings).toHaveLength(1);
-    expect(headings[0]).toHaveTextContent(/find a language buddy/i);
+    expect(headings[0]).toHaveTextContent(/find a language buddy/iu);
 
     expect(
-      screen.getByText(/speaks the language you’re\s*learning/i),
+      screen.getByText(/speaks the language you’re\s*learning/iu)
     ).toBeInTheDocument();
-    expect(screen.getAllByText(/eindhoven/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/eindhoven/iu).length).toBeGreaterThan(0);
   });
 
   it("offers a clear way to get started", () => {
     render(<HomePage />);
 
-    const ctas = screen.getAllByRole("link", { name: /request an invite/i });
+    const ctas = screen.getAllByRole("link", { name: /request an invite/iu });
     expect(ctas.length).toBeGreaterThan(0);
     for (const cta of ctas) {
-      expect(cta).toHaveAttribute("href", expect.stringContaining("mailto:hello@sipandspeak.nl"));
+      expect(cta).toHaveAttribute(
+        "href",
+        expect.stringContaining("mailto:hello@sipandspeak.nl")
+      );
     }
   });
 });
@@ -53,27 +56,27 @@ describe("landing page — footer legal links", () => {
   it("links to every legal page from the footer", () => {
     render(<HomePage />);
 
-    const legal = within(screen.getByRole("navigation", { name: /legal/i }));
+    const legal = within(screen.getByRole("navigation", { name: /legal/iu }));
 
     expect(
-      legal.getByRole("link", { name: /privacy statement/i }),
+      legal.getByRole("link", { name: /privacy statement/iu })
     ).toHaveAttribute("href", "/privacy");
-    expect(legal.getByRole("link", { name: /terms of use/i })).toHaveAttribute(
+    expect(legal.getByRole("link", { name: /terms of use/iu })).toHaveAttribute(
       "href",
-      "/terms",
+      "/terms"
     );
     expect(
-      legal.getByRole("link", { name: /community code/i }),
+      legal.getByRole("link", { name: /community code/iu })
     ).toHaveAttribute("href", "/community-code");
     expect(
-      legal.getByRole("link", { name: /delete your account/i }),
+      legal.getByRole("link", { name: /delete your account/iu })
     ).toHaveAttribute("href", "/delete-account");
   });
 
   it("places the product in Eindhoven", () => {
     render(<HomePage />);
     expect(
-      screen.getAllByText(/made in eindhoven, the netherlands/i).length,
+      screen.getAllByText(/made in eindhoven, the netherlands/iu).length
     ).toBeGreaterThan(0);
   });
 });

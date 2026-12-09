@@ -56,11 +56,13 @@ async function cleanupStrayVenues() {
   }
 
   for (const v of strays) {
-    if (deletable.includes(v.id)) console.log(`🗑️  Deleted "${v.name}".`);
+    if (deletable.includes(v.id)) {
+      console.log(`🗑️  Deleted "${v.name}".`);
+    }
   }
 
   console.log(
-    `Done — ${deletable.length} deleted, ${inUse} left in place (still referenced).`,
+    `Done — ${deletable.length} deleted, ${inUse} left in place (still referenced).`
   );
 }
 

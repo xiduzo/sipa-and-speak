@@ -15,12 +15,12 @@ const LAST_UPDATED = "19 July 2026";
 export function ChildSafetyPage() {
   return (
     <PublicShell>
-      <main className="container mx-auto max-w-2xl break-words px-4 py-12 leading-relaxed">
+      <main className="container mx-auto max-w-2xl px-4 py-12 leading-relaxed break-words">
         <h1 className="mb-4 text-2xl font-bold sm:text-3xl">
           Child Safety Standards
         </h1>
 
-        <p className="mb-6 text-muted-foreground">
+        <p className="text-muted-foreground mb-6">
           Sip &amp; Speak (published on Google Play by xiduzo) is an
           adults-only, in-person language-exchange platform. This page sets out
           the standards we follow to keep children safe and to prohibit child
@@ -36,9 +36,9 @@ export function ChildSafetyPage() {
             Sip &amp; Speak strictly prohibits child sexual abuse and
             exploitation (CSAE) in every form. This includes, without
             limitation, child sexual abuse material (CSAM), grooming,
-            sextortion, trafficking, sexualised commentary about minors, and
-            any content or behaviour that sexualises a person under 18. Anyone
-            who engages in such conduct — or attempts to — will be permanently
+            sextortion, trafficking, sexualised commentary about minors, and any
+            content or behaviour that sexualises a person under 18. Anyone who
+            engages in such conduct — or attempts to — will be permanently
             removed from Sip &amp; Speak and reported to the appropriate
             authorities.
           </p>
@@ -52,7 +52,7 @@ export function ChildSafetyPage() {
             knowingly collect personal data from children. If you believe a
             child is using the service, contact us at{" "}
             <a
-              className="rounded-sm underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="focus-visible:ring-ring rounded-sm underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
               href={`mailto:${CHILD_SAFETY_EMAIL}`}
             >
               {CHILD_SAFETY_EMAIL}
@@ -69,8 +69,8 @@ export function ChildSafetyPage() {
             <li>
               <strong>Prevent.</strong> Our Community Code and Terms of Use
               forbid any sexual content involving minors and any contact of a
-              sexual nature with a minor. Users must agree to these terms
-              before using Sip &amp; Speak.
+              sexual nature with a minor. Users must agree to these terms before
+              using Sip &amp; Speak.
             </li>
             <li>
               <strong>Detect.</strong> We provide in-app reporting on every
@@ -80,11 +80,11 @@ export function ChildSafetyPage() {
             </li>
             <li>
               <strong>Respond.</strong> Confirmed CSAE results in immediate,
-              permanent removal of the account, preservation of evidence, and
-              a report to the National Center for Missing &amp; Exploited
-              Children (NCMEC) where required, and to Dutch law enforcement or
-              the relevant local authorities. We also cooperate with lawful
-              requests from law enforcement.
+              permanent removal of the account, preservation of evidence, and a
+              report to the National Center for Missing &amp; Exploited Children
+              (NCMEC) where required, and to Dutch law enforcement or the
+              relevant local authorities. We also cooperate with lawful requests
+              from law enforcement.
             </li>
           </ul>
         </section>
@@ -94,8 +94,8 @@ export function ChildSafetyPage() {
             How to report CSAE or a child-safety concern
           </h2>
           <p className="mb-2">
-            If you see or experience anything on Sip &amp; Speak that
-            sexualises or endangers a minor, please report it right away:
+            If you see or experience anything on Sip &amp; Speak that sexualises
+            or endangers a minor, please report it right away:
           </p>
           <ul className="ml-5 list-disc space-y-2">
             <li>
@@ -105,7 +105,7 @@ export function ChildSafetyPage() {
             <li>
               Email our Child Safety point of contact at{" "}
               <a
-                className="rounded-sm underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className="focus-visible:ring-ring rounded-sm underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                 href={`mailto:${CHILD_SAFETY_EMAIL}`}
               >
                 {CHILD_SAFETY_EMAIL}
@@ -117,19 +117,19 @@ export function ChildSafetyPage() {
               number first (in the Netherlands: <strong>112</strong>). You can
               also report CSAM directly to{" "}
               <a
-                className="rounded-sm underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className="focus-visible:ring-ring rounded-sm underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                 href="https://www.offlimits.nl/"
-                target="_blank"
                 rel="noreferrer"
+                target="_blank"
               >
                 Offlimits (formerly Meldpunt Kinderporno)
               </a>{" "}
               in the Netherlands or{" "}
               <a
-                className="rounded-sm underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className="focus-visible:ring-ring rounded-sm underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                 href="https://report.cybertip.org/"
-                target="_blank"
                 rel="noreferrer"
+                target="_blank"
               >
                 NCMEC CyberTipline
               </a>{" "}
@@ -144,12 +144,11 @@ export function ChildSafetyPage() {
           </h2>
           <p>
             Sip &amp; Speak complies with applicable child-safety laws,
-            including the Dutch Wetboek van Strafrecht, EU Regulation
-            2021/1232 and the EU Digital Services Act, and the U.S. federal
-            reporting requirement under 18 U.S.C. § 2258A. We follow the
-            Google Play Families and Child Safety Standards policies, and
-            reserve the right to update these standards to remain aligned
-            with them.
+            including the Dutch Wetboek van Strafrecht, EU Regulation 2021/1232
+            and the EU Digital Services Act, and the U.S. federal reporting
+            requirement under 18 U.S.C. § 2258A. We follow the Google Play
+            Families and Child Safety Standards policies, and reserve the right
+            to update these standards to remain aligned with them.
           </p>
         </section>
 
@@ -161,14 +160,14 @@ export function ChildSafetyPage() {
             For CSAE reports, child-safety questions, or requests from
             regulators and law enforcement, contact:{" "}
             <a
-              className="rounded-sm underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="focus-visible:ring-ring rounded-sm underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
               href={`mailto:${CHILD_SAFETY_EMAIL}`}
             >
               {CHILD_SAFETY_EMAIL}
             </a>
             . For general questions, email{" "}
             <a
-              className="rounded-sm underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="focus-visible:ring-ring rounded-sm underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
               href={`mailto:${SUPPORT_EMAIL}`}
             >
               {SUPPORT_EMAIL}

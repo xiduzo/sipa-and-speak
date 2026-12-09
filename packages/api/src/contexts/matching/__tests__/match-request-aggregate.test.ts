@@ -1,14 +1,12 @@
-import { describe, it, expect } from "bun:test";
-
-import {
-  MatchRequest,
-  MatchRuleError,
-  type MatchRequestSnapshot,
-} from "../match-request-aggregate";
+import { describe, expect, it } from "bun:test";
+import type { MatchRequestSnapshot } from "../match-request-aggregate";
+import { MatchRequest, MatchRuleError } from "../match-request-aggregate";
 
 const NOW = new Date("2030-06-01T10:00:00Z");
 
-function pending(overrides: Partial<MatchRequestSnapshot> = {}): MatchRequestSnapshot {
+function pending(
+  overrides: Partial<MatchRequestSnapshot> = {}
+): MatchRequestSnapshot {
   return {
     id: "mr-1",
     requesterId: "u-A",
@@ -32,7 +30,11 @@ describe("MatchRequest.send", () => {
 
   it("produces a pending row and a MatchRequestSent event", () => {
     const { row, events } = MatchRequest.send(baseArgs);
-    expect(row).toEqual({ requesterId: "u-A", receiverId: "u-B", status: "pending" });
+    expect(row).toEqual({
+      requesterId: "u-A",
+      receiverId: "u-B",
+      status: "pending",
+    });
     expect(events).toHaveLength(1);
     expect(events[0]!.name).toBe("MatchRequestSent");
     expect(events[0]!.payload).toMatchObject({
@@ -51,7 +53,9 @@ describe("MatchRequest.send", () => {
   });
 
   it("rejects self-requests with BAD_REQUEST", () => {
-    expect(() => MatchRequest.send({ ...baseArgs, receiverId: "u-A" })).toThrow(MatchRuleError);
+    expect(() => MatchRequest.send({ ...baseArgs, receiverId: "u-A" })).toThrow(
+      MatchRuleError
+    );
     try {
       MatchRequest.send({ ...baseArgs, receiverId: "u-A" });
     } catch (e) {
@@ -99,7 +103,11 @@ describe("MatchRequest.accept", () => {
 
   it("only the designated receiver may accept (FORBIDDEN)", () => {
     try {
-      MatchRequest.accept(pending(), { actorId: "u-A", receiverName: "x", now: NOW });
+      MatchRequest.accept(pending(), {
+        actorId: "u-A",
+        receiverName: "x",
+        now: NOW,
+      });
       throw new Error("expected throw");
     } catch (e) {
       expect((e as MatchRuleError).code).toBe("FORBIDDEN");
@@ -122,7 +130,10 @@ describe("MatchRequest.accept", () => {
 
 describe("MatchRequest.decline", () => {
   it("transitions to declined and emits MatchRequestDeclined", () => {
-    const { state, events } = MatchRequest.decline(pending(), { actorId: "u-B", now: NOW });
+    const { state, events } = MatchRequest.decline(pending(), {
+      actorId: "u-B",
+      now: NOW,
+    });
     expect(state.status).toBe("declined");
     expect(events[0]!.name).toBe("MatchRequestDeclined");
     expect(events[0]!.payload).toMatchObject({
@@ -145,7 +156,9 @@ describe("MatchRequest.decline", () => {
 
 describe("MatchRequest.withdraw", () => {
   it("allows the sender to withdraw a pending request, with no events", () => {
-    const { delete: del, events } = MatchRequest.withdraw(pending(), { actorId: "u-A" });
+    const { delete: del, events } = MatchRequest.withdraw(pending(), {
+      actorId: "u-A",
+    });
     expect(del).toBe(true);
     expect(events).toEqual([]);
   });
@@ -161,7 +174,9 @@ describe("MatchRequest.withdraw", () => {
 
   it("only pending invitations can be withdrawn (BAD_REQUEST)", () => {
     try {
-      MatchRequest.withdraw(pending({ status: "accepted" }), { actorId: "u-A" });
+      MatchRequest.withdraw(pending({ status: "accepted" }), {
+        actorId: "u-A",
+      });
       throw new Error("expected throw");
     } catch (e) {
       expect((e as MatchRuleError).code).toBe("BAD_REQUEST");
@@ -182,7 +197,11 @@ describe("MatchRequest.unmatch", () => {
 
   it("rejects unmatching yourself (BAD_REQUEST)", () => {
     try {
-      MatchRequest.unmatch({ actorId: "u-A", partnerId: "u-A", matchExists: false });
+      MatchRequest.unmatch({
+        actorId: "u-A",
+        partnerId: "u-A",
+        matchExists: false,
+      });
       throw new Error("expected throw");
     } catch (e) {
       expect((e as MatchRuleError).code).toBe("BAD_REQUEST");
@@ -191,7 +210,11 @@ describe("MatchRequest.unmatch", () => {
 
   it("rejects unmatching a non-partner (NOT_FOUND)", () => {
     try {
-      MatchRequest.unmatch({ actorId: "u-A", partnerId: "u-B", matchExists: false });
+      MatchRequest.unmatch({
+        actorId: "u-A",
+        partnerId: "u-B",
+        matchExists: false,
+      });
       throw new Error("expected throw");
     } catch (e) {
       expect((e as MatchRuleError).code).toBe("NOT_FOUND");

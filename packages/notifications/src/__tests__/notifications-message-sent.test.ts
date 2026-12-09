@@ -16,8 +16,8 @@
  */
 import { beforeEach, describe, expect, it } from "bun:test";
 import { InMemoryDelivery, setDelivery } from "../delivery";
-import { InMemoryTokenStore, setTokenStore } from "../recipe";
 import { handleMessageSent } from "../dispatcher";
+import { InMemoryTokenStore, setTokenStore } from "../recipe";
 
 const SENDER_ID = "sender-id";
 const RECIPIENT_ID = "recipient-id";
@@ -32,7 +32,7 @@ function makeMessageSentEvent(
     recipientId: string;
     senderName: string;
     recipientIsPresent: boolean;
-  }> = {},
+  }> = {}
 ) {
   return {
     conversationId: overrides.conversationId ?? "conv-1",
@@ -52,18 +52,24 @@ beforeEach(() => {
 
 describe("#152 — Send push notification to recipient when a new message arrives", () => {
   it("sends a push to the recipient identifying the sender without message content", async () => {
-    tokens.set(RECIPIENT_ID, [{ id: "tok-1", token: "ExponentPushToken[recipient]" }]);
+    tokens.set(RECIPIENT_ID, [
+      { id: "tok-1", token: "ExponentPushToken[recipient]" },
+    ]);
 
     await handleMessageSent(makeMessageSentEvent());
 
     expect(delivery.sent).toHaveLength(1);
 
     const messages = delivery.sent[0];
-    if (!messages) throw new Error("Expected a delivery batch");
+    if (!messages) {
+      throw new Error("Expected a delivery batch");
+    }
     expect(messages).toHaveLength(1);
 
     const msg = messages[0];
-    if (!msg) throw new Error("Expected a message");
+    if (!msg) {
+      throw new Error("Expected a message");
+    }
 
     expect(msg.to).toBe("ExponentPushToken[recipient]");
     // #154 — title is sender's display name; body is generic (no message content)
@@ -83,24 +89,34 @@ describe("#152 — Send push notification to recipient when a new message arrive
 
 describe("#154 — Notification payload includes sender identity but not message content", () => {
   it("sets title to sender display name and body to a generic string", async () => {
-    tokens.set(RECIPIENT_ID, [{ id: "tok-1", token: "ExponentPushToken[recipient]" }]);
+    tokens.set(RECIPIENT_ID, [
+      { id: "tok-1", token: "ExponentPushToken[recipient]" },
+    ]);
 
     await handleMessageSent(makeMessageSentEvent({ senderName: "Bob" }));
 
     const msg = delivery.sent[0]?.[0];
-    if (!msg) throw new Error("Expected a message");
+    if (!msg) {
+      throw new Error("Expected a message");
+    }
 
     expect(msg.title).toBe("Bob");
     expect(msg.body).toBe("sent you a message");
   });
 
   it("payload contains conversationId for deep-linking", async () => {
-    tokens.set(RECIPIENT_ID, [{ id: "tok-1", token: "ExponentPushToken[recipient]" }]);
+    tokens.set(RECIPIENT_ID, [
+      { id: "tok-1", token: "ExponentPushToken[recipient]" },
+    ]);
 
-    await handleMessageSent(makeMessageSentEvent({ conversationId: "conv-deep-link" }));
+    await handleMessageSent(
+      makeMessageSentEvent({ conversationId: "conv-deep-link" })
+    );
 
     const msg = delivery.sent[0]?.[0];
-    if (!msg) throw new Error("Expected a message");
+    if (!msg) {
+      throw new Error("Expected a message");
+    }
 
     expect(msg.data?.conversationId).toBe("conv-deep-link");
   });
@@ -108,17 +124,25 @@ describe("#154 — Notification payload includes sender identity but not message
 
 describe("#156 — Handle gracefully when recipient has not granted push permissions", () => {
   it("removes stale token and does not throw when Expo returns DeviceNotRegistered", async () => {
-    tokens.set(RECIPIENT_ID, [{ id: "stale-tok-id", token: "ExponentPushToken[stale]" }]);
-    delivery.setNextTickets([{ status: "error", details: { error: "DeviceNotRegistered" } }]);
+    tokens.set(RECIPIENT_ID, [
+      { id: "stale-tok-id", token: "ExponentPushToken[stale]" },
+    ]);
+    delivery.setNextTickets([
+      { status: "error", details: { error: "DeviceNotRegistered" } },
+    ]);
 
-    await expect(handleMessageSent(makeMessageSentEvent())).resolves.toBeUndefined();
+    await expect(
+      handleMessageSent(makeMessageSentEvent())
+    ).resolves.toBeUndefined();
 
     expect(tokens.removed).toContain("stale-tok-id");
   });
 
   it("still resolves when the recipient has no tokens left", async () => {
     // Token already pruned on a prior send — no tokens left, so no push attempt.
-    await expect(handleMessageSent(makeMessageSentEvent())).resolves.toBeUndefined();
+    await expect(
+      handleMessageSent(makeMessageSentEvent())
+    ).resolves.toBeUndefined();
     expect(delivery.sent).toHaveLength(0);
   });
 });

@@ -8,15 +8,26 @@
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react-native";
-import React from "react";
+import type React from "react";
 
 // ── FlatList mock (renders all items in test environment) ────────────────────
 
 jest.mock("react-native", () => {
   const RN = jest.requireActual("react-native");
-  RN.FlatList = ({ data, renderItem, testID, onContentSizeChange }: {
+  RN.FlatList = ({
+    data,
+    renderItem,
+    testID,
+    onContentSizeChange,
+  }: {
     data: unknown[];
-    renderItem: ({ item, index }: { item: unknown; index: number }) => React.ReactNode;
+    renderItem: ({
+      item,
+      index,
+    }: {
+      item: unknown;
+      index: number;
+    }) => React.ReactNode;
     testID?: string;
     onContentSizeChange?: () => void;
   }) => {
@@ -24,7 +35,7 @@ jest.mock("react-native", () => {
     return React.createElement(
       RN.View,
       { testID },
-      data?.map((item, index) => renderItem({ item, index })),
+      data?.map((item, index) => renderItem({ item, index }))
     );
   };
   return RN;
@@ -37,7 +48,11 @@ jest.mock("expo-router", () => {
   return {
     useLocalSearchParams: () => ({ conversationId: "conv-1" }),
     useRouter: () => ({ back: jest.fn() }),
-    useFocusEffect: (cb: () => void) => { useEffect(() => { cb(); }, []); }, // eslint-disable-line react-hooks/exhaustive-deps
+    useFocusEffect: (cb: () => void) => {
+      useEffect(() => {
+        cb();
+      }, []);
+    }, // eslint-disable-line react-hooks/exhaustive-deps
   };
 });
 
@@ -52,9 +67,24 @@ jest.mock("@/lib/auth-client", () => ({
 // ── tRPC / query mock ─────────────────────────────────────────────────────────
 
 const mockMessages = [
-  { id: "m1", senderId: "alice", content: "Hello Bob!", createdAt: new Date("2024-01-01T10:00:00Z") },
-  { id: "m2", senderId: "bob", content: "Hey Alice!", createdAt: new Date("2024-01-01T10:01:00Z") },
-  { id: "m3", senderId: "alice", content: "How are you?", createdAt: new Date("2024-01-01T10:02:00Z") },
+  {
+    id: "m1",
+    senderId: "alice",
+    content: "Hello Bob!",
+    createdAt: new Date("2024-01-01T10:00:00Z"),
+  },
+  {
+    id: "m2",
+    senderId: "bob",
+    content: "Hey Alice!",
+    createdAt: new Date("2024-01-01T10:01:00Z"),
+  },
+  {
+    id: "m3",
+    senderId: "alice",
+    content: "How are you?",
+    createdAt: new Date("2024-01-01T10:02:00Z"),
+  },
 ];
 
 jest.mock("@/utils/trpc", () => ({
@@ -73,19 +103,26 @@ jest.mock("@/utils/trpc", () => ({
         }),
       },
       markRead: {
-        mutationOptions: () => ({ mutationFn: jest.fn().mockResolvedValue({}) }),
+        mutationOptions: () => ({
+          mutationFn: jest.fn().mockResolvedValue({}),
+        }),
       },
     },
     messaging: {
       sendMessage: {
-        mutationOptions: (opts: { onSuccess?: () => void; onError?: (e: Error) => void }) => ({
+        mutationOptions: (opts: {
+          onSuccess?: () => void;
+          onError?: (e: Error) => void;
+        }) => ({
           mutationFn: jest.fn(),
           onSuccess: opts.onSuccess,
           onError: opts.onError,
         }),
       },
       setPresence: {
-        mutationOptions: () => ({ mutationFn: jest.fn().mockResolvedValue({ ok: true }) }),
+        mutationOptions: () => ({
+          mutationFn: jest.fn().mockResolvedValue({ ok: true }),
+        }),
       },
     },
   },
@@ -96,8 +133,12 @@ jest.mock("@/utils/trpc", () => ({
 import ChatScreen from "../app/chat/[conversationId]";
 
 function Wrapper({ children }: { children: React.ReactNode }) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  );
 }
 
 describe("#147 — Conversation message history", () => {

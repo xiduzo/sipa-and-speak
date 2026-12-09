@@ -62,7 +62,7 @@ describe("#137 — Suggestion list deep-link in decline notification", () => {
         makeNotificationResponse({
           type: "match_declined",
           matchRequestId: "req-789",
-        }),
+        })
       );
     });
 
@@ -71,7 +71,10 @@ describe("#137 — Suggestion list deep-link in decline notification", () => {
 
   it("cold-start tap on decline notification navigates to suggestion list", async () => {
     mockGetLastNotificationResponseAsync.mockResolvedValue(
-      makeNotificationResponse({ type: "match_declined", matchRequestId: "req-cold" }),
+      makeNotificationResponse({
+        type: "match_declined",
+        matchRequestId: "req-cold",
+      })
     );
 
     renderHook(() => useNotificationTapHandler());
@@ -88,10 +91,15 @@ describe("#137 — Suggestion list deep-link in decline notification", () => {
 
     await act(async () => {
       tapListener?.(
-        makeNotificationResponse({ type: "match_accepted", matchedWithUserId: "partner-abc" }),
+        makeNotificationResponse({
+          type: "match_accepted",
+          matchedWithUserId: "partner-abc",
+        })
       );
     });
 
-    expect(mockPush).toHaveBeenCalledWith("/propose-meetup?partnerId=partner-abc");
+    expect(mockPush).toHaveBeenCalledWith(
+      "/propose-meetup?partnerId=partner-abc"
+    );
   });
 });

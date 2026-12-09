@@ -1,17 +1,18 @@
-import { describe, it, expect } from "bun:test";
-
+import { describe, expect, it } from "bun:test";
+import type {
+  FlagSnapshot,
+  StudentAccountSnapshot,
+} from "../student-account-aggregate";
 import {
-  StudentAccount,
   ModerationRuleError,
-  type FlagSnapshot,
-  type StudentAccountSnapshot,
+  StudentAccount,
 } from "../student-account-aggregate";
 
 const NOW = new Date("2030-06-01T10:00:00Z");
 const MOD = "mod-1";
 
 function student(
-  overrides: Partial<StudentAccountSnapshot> = {},
+  overrides: Partial<StudentAccountSnapshot> = {}
 ): StudentAccountSnapshot {
   return { id: "u-1", studentStatus: "active", ...overrides };
 }
@@ -24,7 +25,9 @@ function codeOf(fn: () => unknown): string {
   try {
     fn();
   } catch (err) {
-    if (err instanceof ModerationRuleError) return err.code;
+    if (err instanceof ModerationRuleError) {
+      return err.code;
+    }
     throw err;
   }
   throw new Error("expected ModerationRuleError");
@@ -63,8 +66,13 @@ describe("StudentAccount.suspend", () => {
   it("rejects a missing flag with NOT_FOUND", () => {
     expect(
       codeOf(() =>
-        StudentAccount.suspend({ student: student(), flag: null, moderatorId: MOD, now: NOW }),
-      ),
+        StudentAccount.suspend({
+          student: student(),
+          flag: null,
+          moderatorId: MOD,
+          now: NOW,
+        })
+      )
     ).toBe("NOT_FOUND");
   });
 
@@ -76,16 +84,21 @@ describe("StudentAccount.suspend", () => {
           flag: openFlag({ status: "resolved" }),
           moderatorId: MOD,
           now: NOW,
-        }),
-      ),
+        })
+      )
     ).toBe("CONFLICT");
   });
 
   it("rejects a missing student with NOT_FOUND", () => {
     expect(
       codeOf(() =>
-        StudentAccount.suspend({ student: null, flag: openFlag(), moderatorId: MOD, now: NOW }),
-      ),
+        StudentAccount.suspend({
+          student: null,
+          flag: openFlag(),
+          moderatorId: MOD,
+          now: NOW,
+        })
+      )
     ).toBe("NOT_FOUND");
   });
 
@@ -95,11 +108,18 @@ describe("StudentAccount.suspend", () => {
     const removed = student({ studentStatus: "removed" });
     expect(
       codeOf(() =>
-        StudentAccount.suspend({ student: removed, flag: openFlag(), moderatorId: MOD, now: NOW }),
-      ),
+        StudentAccount.suspend({
+          student: removed,
+          flag: openFlag(),
+          moderatorId: MOD,
+          now: NOW,
+        })
+      )
     ).toBe("BAD_REQUEST");
     expect(
-      codeOf(() => StudentAccount.suspend({ student: removed, moderatorId: MOD, now: NOW })),
+      codeOf(() =>
+        StudentAccount.suspend({ student: removed, moderatorId: MOD, now: NOW })
+      )
     ).toBe("BAD_REQUEST");
   });
 
@@ -112,11 +132,17 @@ describe("StudentAccount.suspend", () => {
           flag: openFlag(),
           moderatorId: MOD,
           now: NOW,
-        }),
-      ),
+        })
+      )
     ).toBe("CONFLICT");
     expect(
-      codeOf(() => StudentAccount.suspend({ student: suspended, moderatorId: MOD, now: NOW })),
+      codeOf(() =>
+        StudentAccount.suspend({
+          student: suspended,
+          moderatorId: MOD,
+          now: NOW,
+        })
+      )
     ).toBe("CONFLICT");
   });
 
@@ -127,8 +153,8 @@ describe("StudentAccount.suspend", () => {
         flag: openFlag({ status: "resolved" }),
         moderatorId: MOD,
         now: NOW,
-      }),
-    ).toThrow(/Flag already resolved/);
+      })
+    ).toThrow(/Flag already resolved/u);
   });
 });
 
@@ -142,20 +168,34 @@ describe("StudentAccount.liftSuspension", () => {
     expect(status).toBe("active");
     expect(events).toHaveLength(1);
     expect(events[0]!.name).toBe("SuspensionLifted");
-    expect(events[0]!.payload).toEqual({ targetId: "u-1", moderatorId: MOD, liftedAt: NOW });
+    expect(events[0]!.payload).toEqual({
+      targetId: "u-1",
+      moderatorId: MOD,
+      liftedAt: NOW,
+    });
   });
 
   it("rejects a missing student with NOT_FOUND", () => {
     expect(
-      codeOf(() => StudentAccount.liftSuspension({ student: null, moderatorId: MOD, now: NOW })),
+      codeOf(() =>
+        StudentAccount.liftSuspension({
+          student: null,
+          moderatorId: MOD,
+          now: NOW,
+        })
+      )
     ).toBe("NOT_FOUND");
   });
 
   it("rejects an active student with BAD_REQUEST", () => {
     expect(
       codeOf(() =>
-        StudentAccount.liftSuspension({ student: student(), moderatorId: MOD, now: NOW }),
-      ),
+        StudentAccount.liftSuspension({
+          student: student(),
+          moderatorId: MOD,
+          now: NOW,
+        })
+      )
     ).toBe("BAD_REQUEST");
   });
 
@@ -166,8 +206,8 @@ describe("StudentAccount.liftSuspension", () => {
           student: student({ studentStatus: "removed" }),
           moderatorId: MOD,
           now: NOW,
-        }),
-      ),
+        })
+      )
     ).toBe("BAD_REQUEST");
   });
 });
@@ -182,7 +222,10 @@ describe("StudentAccount.remove", () => {
     });
     expect(transition.noop).toBe(false);
     expect(transition.status).toBe("removed");
-    expect(transition.resolveFlag).toEqual({ flagId: "f-1", outcome: "removed" });
+    expect(transition.resolveFlag).toEqual({
+      flagId: "f-1",
+      outcome: "removed",
+    });
     expect(transition.events).toHaveLength(1);
     expect(transition.events[0]!.name).toBe("StudentRemoved");
     expect(transition.events[0]!.payload).toEqual({
@@ -233,8 +276,13 @@ describe("StudentAccount.remove", () => {
   it("rejects a missing flag with NOT_FOUND", () => {
     expect(
       codeOf(() =>
-        StudentAccount.remove({ student: student(), flag: null, moderatorId: MOD, now: NOW }),
-      ),
+        StudentAccount.remove({
+          student: student(),
+          flag: null,
+          moderatorId: MOD,
+          now: NOW,
+        })
+      )
     ).toBe("NOT_FOUND");
   });
 
@@ -246,16 +294,21 @@ describe("StudentAccount.remove", () => {
           flag: openFlag({ status: "resolved" }),
           moderatorId: MOD,
           now: NOW,
-        }),
-      ),
+        })
+      )
     ).toBe("CONFLICT");
   });
 
   it("rejects a missing student with NOT_FOUND", () => {
     expect(
       codeOf(() =>
-        StudentAccount.remove({ student: null, flag: openFlag(), moderatorId: MOD, now: NOW }),
-      ),
+        StudentAccount.remove({
+          student: null,
+          flag: openFlag(),
+          moderatorId: MOD,
+          now: NOW,
+        })
+      )
     ).toBe("NOT_FOUND");
   });
 });

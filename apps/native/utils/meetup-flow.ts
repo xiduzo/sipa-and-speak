@@ -33,7 +33,12 @@ export const ALL_SLOTS = Array.from({ length: 25 }, (_, i) => {
 });
 
 /** A pre-baked "suggested time" card: a device-local day + wall-clock time. */
-export type Suggestion = { date: string; time: string; weekday: string; hint?: string };
+export interface Suggestion {
+  date: string;
+  hint?: string;
+  time: string;
+  weekday: string;
+}
 
 /**
  * Result of resolving + guarding a chosen date/time. Mirrors the
@@ -54,7 +59,7 @@ export function timeFromDate(d: Date): string {
  * SHAPE only, not range — `combineLocal` is what rejects impossible values.
  */
 export function isValidTimeFormat(time: string): boolean {
-  return /^\d{2}:\d{2}$/.test(time);
+  return /^\d{2}:\d{2}$/u.test(time);
 }
 
 /** The three default suggested slots: +1/+2/+4 days at 10:30/14:00/15:00. */
@@ -79,9 +84,14 @@ export function buildSuggestions(now: Date = new Date()): Suggestion[] {
  * `date` (local) that don't collide. Used to render the slot picker. Unparseable
  * blocked entries are ignored.
  */
-export function freeSlotsFor(date: string, blocked: Array<Date | string>): string[] {
+export function freeSlotsFor(
+  date: string,
+  blocked: Array<Date | string>
+): string[] {
   const blockedMs = new Set(
-    blocked.map((b) => toDate(b)?.getTime()).filter((n): n is number => typeof n === "number"),
+    blocked
+      .map((b) => toDate(b)?.getTime())
+      .filter((n): n is number => typeof n === "number")
   );
   return ALL_SLOTS.filter((slot) => {
     const at = combineLocal(date, slot);
@@ -93,13 +103,13 @@ export function freeSlotsFor(date: string, blocked: Array<Date | string>): strin
  * The propose-flow date/time selection — exactly the state the modal's
  * "Plan a sip" screen holds when the user submits.
  */
-export type ProposeSelection = {
-  customMode: boolean;
+export interface ProposeSelection {
   customDateIso: string;
+  customMode: boolean;
   customTime: string;
   selectedSuggestionIdx: number | null;
   suggestions: Suggestion[];
-};
+}
 
 /**
  * Resolve the instant a propose-flow submission would use, or null when the
@@ -108,10 +118,14 @@ export type ProposeSelection = {
  */
 export function pickProposedScheduledAt(sel: ProposeSelection): Date | null {
   if (sel.customMode) {
-    if (!sel.customDateIso || !isValidTimeFormat(sel.customTime)) return null;
+    if (!(sel.customDateIso && isValidTimeFormat(sel.customTime))) {
+      return null;
+    }
     return combineLocal(sel.customDateIso, sel.customTime);
   }
-  if (sel.selectedSuggestionIdx === null) return null;
+  if (sel.selectedSuggestionIdx === null) {
+    return null;
+  }
   const s = sel.suggestions[sel.selectedSuggestionIdx];
   return s ? combineLocal(s.date, s.time) : null;
 }
@@ -123,7 +137,7 @@ export function pickProposedScheduledAt(sel: ProposeSelection): Date | null {
  */
 export function validateProposedScheduledAt(
   sel: ProposeSelection,
-  now: Date = new Date(),
+  now: Date = new Date()
 ): ScheduleValidation {
   const dt = pickProposedScheduledAt(sel);
   if (!dt) {
@@ -135,7 +149,10 @@ export function validateProposedScheduledAt(
     };
   }
   if (!isFuture(dt, now)) {
-    return { ok: false, error: "The selected date and time must be in the future" };
+    return {
+      ok: false,
+      error: "The selected date and time must be in the future",
+    };
   }
   return { ok: true, scheduledAt: dt };
 }
@@ -148,10 +165,12 @@ export function validateProposedScheduledAt(
 export function validateScheduledAt(
   date: string,
   time: string,
-  now: Date = new Date(),
+  now: Date = new Date()
 ): ScheduleValidation {
   const proposed = combineLocal(date, time);
-  if (!proposed) return { ok: false, error: "Enter a valid date and time" };
+  if (!proposed) {
+    return { ok: false, error: "Enter a valid date and time" };
+  }
   if (!isFuture(proposed, now)) {
     return { ok: false, error: "Date and time must be in the future" };
   }

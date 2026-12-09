@@ -4,11 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite dev",
     "build": "vite build",
+    "check-types": "vite build && tsc --noEmit",
+    "dev": "vite dev",
     "serve": "vite preview",
     "start": "vite",
-    "check-types": "vite build && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest"
   },

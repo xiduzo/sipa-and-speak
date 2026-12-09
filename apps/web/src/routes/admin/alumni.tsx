@@ -45,7 +45,7 @@ function AdminAlumniScreen() {
         invalidate();
       },
       onError: (err) => setError(err.message),
-    }),
+    })
   );
 
   const removeMutation = useMutation(
@@ -55,14 +55,14 @@ function AdminAlumniScreen() {
         invalidate();
       },
       onError: (err) => toast.error(err.message),
-    }),
+    })
   );
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     const trimmed = email.trim();
-    if (!trimmed || !trimmed.includes("@")) {
+    if (!trimmed?.includes("@")) {
       setError("Enter a valid email address.");
       return;
     }
@@ -72,36 +72,39 @@ function AdminAlumniScreen() {
   return (
     <div className="mx-auto max-w-3xl space-y-6 p-6 sm:p-8">
       <PageHeader
+        description="Emails here may register even without a TU/e institutional address."
         eyebrow="back of house"
         title="Alumni registry"
-        description="Emails here may register even without a TU/e institutional address."
       />
 
-      <form onSubmit={handleSubmit} className="flex items-end gap-2">
-        <div className="flex flex-col gap-1 flex-1">
+      <form className="flex items-end gap-2" onSubmit={handleSubmit}>
+        <div className="flex flex-1 flex-col gap-1">
           <Label htmlFor="alumni-email">Add email</Label>
           <Input
-            id="alumni-email"
             data-testid="alumni-email-input"
-            type="email"
-            value={email}
+            disabled={addMutation.isPending}
+            id="alumni-email"
             onChange={(e) => {
               setEmail(e.target.value);
               setError(null);
             }}
             placeholder="alumnus@gmail.com"
-            disabled={addMutation.isPending}
+            type="email"
+            value={email}
           />
           {error && (
-            <p data-testid="alumni-email-error" className="text-destructive text-sm">
+            <p
+              className="text-destructive text-sm"
+              data-testid="alumni-email-error"
+            >
               {error}
             </p>
           )}
         </div>
         <Button
-          type="submit"
           data-testid="alumni-add-btn"
           disabled={addMutation.isPending}
+          type="submit"
         >
           Add
         </Button>
@@ -109,33 +112,33 @@ function AdminAlumniScreen() {
 
       {alumniQuery.isPending ? (
         <div className="flex items-center justify-center py-16">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+          <div className="border-primary h-8 w-8 animate-spin rounded-full border-b-2" />
         </div>
       ) : entries.length === 0 ? (
         <p
+          className="text-muted-foreground py-16 text-center"
           data-testid="empty-alumni"
-          className="text-muted-foreground text-center py-16"
         >
           No alumni emails yet. Add the first one.
         </p>
       ) : (
         <ul
+          className="divide-border divide-y rounded-lg border"
           data-testid="alumni-list"
-          className="divide-y divide-border rounded-lg border"
         >
           {entries.map((entry) => (
             <li
-              key={entry.id}
-              data-testid="alumni-row"
               className="flex items-center justify-between gap-4 p-4"
+              data-testid="alumni-row"
+              key={entry.id}
             >
               <span className="text-foreground truncate">{entry.email}</span>
               <Button
-                variant="outline"
-                size="sm"
                 data-testid="alumni-remove-btn"
                 disabled={removeMutation.isPending}
                 onClick={() => removeMutation.mutate({ id: entry.id })}
+                size="sm"
+                variant="outline"
               >
                 Remove
               </Button>

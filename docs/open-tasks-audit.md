@@ -26,7 +26,7 @@ Source: `~/Downloads/Documentation S&S.xlsx` (sheet "Overview", 36 items + Charl
    ✅ **Fixed 2026-06-06:** the `awaiting_attendance` phase now renders real "We met up" / "We didn't" buttons that call `meetup.reportAttendance` ({meetupId, attended}) and invalidate listEntries + getConfirmed. `[meetupId].tsx`. (Re-schedule on "We didn't" is still the separate task #27.)
 
 4. **`BUG` No chats badge to suggest keep-in-touch.** (Charlotte, 16 May)
-   Badge counts only unread messages in open conversations; ignores locked entries awaiting *your* opt-in.
+   Badge counts only unread messages in open conversations; ignores locked entries awaiting _your_ opt-in.
    `apps/native/app/(tabs)/_layout.tsx:33-35`. Fix: also count `kind === "locked" && phase === "awaiting_my_optin"`.
    ✅ **Fixed 2026-06-06:** chats badge now counts open-unread **plus** locked entries in `awaiting_my_optin`. `(tabs)/_layout.tsx:33-37`.
 
@@ -50,22 +50,22 @@ Source: `~/Downloads/Documentation S&S.xlsx` (sheet "Overview", 36 items + Charl
    ✅ **Done 2026-06-06:** restructured into **Invitations sent** (withdraw), **Invitations received** (relabelled, accept/decline), and **Matches** with a "Schedule a new moment" CTA → discover deck. `matches.tsx` (+ new `matches-sections.test.tsx`).
 
 10. **`NOT` Send-proposal + unmatch buttons on the partner profile reached from matches.** `apps/native/app/partner/[id].tsx` has only back + report/safety buttons. The "nothing-queued" gating logic exists server-side (`matching.ts:512-535`) and a propose CTA exists — but on **Home** (`hero-matchfound.tsx:56-62`), not the profile.
-   ✅ **Done 2026-06-06:** partner profile now shows a context-aware footer — when matched (`getMatchRequestStatus === "accepted"`), a "Propose a meet-up" button (→ `/propose-meetup`) + "Unmatch". Suppressed in the incoming-request context. `partner/[id].tsx` (+ `partner-profile.test.tsx` #10 block).
+    ✅ **Done 2026-06-06:** partner profile now shows a context-aware footer — when matched (`getMatchRequestStatus === "accepted"`), a "Propose a meet-up" button (→ `/propose-meetup`) + "Unmatch". Suppressed in the incoming-request context. `partner/[id].tsx` (+ `partner-profile.test.tsx` #10 block).
 
 11. **`NOT` Tap partner photo → open profile (from match deck).** (Charlotte, 16 May) The card `Image` is bare, no `onPress`. `partner/[id].tsx` exists but is unreachable from the deck (the wiring lives only in dead `candidate-card.tsx`). `apps/native/components/match-card.tsx:90-101`.
-   ✅ **Done 2026-06-06:** the deck card photo + name are now `Pressable` → `router.push("/partner/[id]")`. `match-card.tsx`.
+    ✅ **Done 2026-06-06:** the deck card photo + name are now `Pressable` → `router.push("/partner/[id]")`. `match-card.tsx`.
 
 12. **`NOT` (real) Matching percentage.** `score` is only ever `1.0` (zeros filtered out), so every card shows **100%**. `match-card.tsx:56,243-250` · `matching-utils.ts:10-29,91`. Either compute a gradient or drop the "%". (Charlotte asked "based on what?")
-   ✅ **Done 2026-06-06 (decided: drop):** removed the `{matchPct}%` chip from the "MATCHING IN" band; the band keeps the overlapping-languages chips. `match-card.tsx`.
+    ✅ **Done 2026-06-06 (decided: drop):** removed the `{matchPct}%` chip from the "MATCHING IN" band; the band keeps the overlapping-languages chips. `match-card.tsx`.
 
 13. **`NOT` Swipe gestures on the discover deck.** Deck advances by buttons only (×/←/"Say hoi"); zero gesture code in the app. `apps/native/app/match.tsx:204-210`. (Spec says "swipe through people like cards" — confirm whether buttons are acceptable.)
-   ✅ **Done 2026-06-06 (decided: swipe-only):** card is now drag-to-skip / drag-to-say-hoi via `PanResponder` (RN core — no new native deps) with LIKE/SKIP overlays + rotation; removed the ×/← buttons, kept the "Say hoi" confirm. Added `accessibilityActions` (skip/invite) for screen-reader users. `match-card.tsx` · `match.tsx` (+ rewritten `match-deck-navigation.test.tsx`).
+    ✅ **Done 2026-06-06 (decided: swipe-only):** card is now drag-to-skip / drag-to-say-hoi via `PanResponder` (RN core — no new native deps) with LIKE/SKIP overlays + rotation; removed the ×/← buttons, kept the "Say hoi" confirm. Added `accessibilityActions` (skip/invite) for screen-reader users. `match-card.tsx` · `match.tsx` (+ rewritten `match-deck-navigation.test.tsx`).
 
-26. **`NOT` (decided) Rename "partner" → "buddy" in all user-facing copy.** Sweep visible strings across `apps/native` (e.g. `match-card.tsx` "waiting for your partner", `hero-matchfound.tsx`, propose/unmatch dialogs, "awaiting a response from your partner"). Keep code identifiers (`/partner/[id]` route, `getPartnerProfile`) unchanged.
-   ✅ **Done 2026-06-06:** swept 8 user-facing strings across 7 files ("Find/Pick a buddy", "Browse buddies", "waiting on buddy", "sent to your buddy", "So your buddy can spot you…", propose fallback). Code identifiers + `{partnerName}` interpolations left intact. `hero-nomeetup.tsx` · `secondary-card.tsx` · `onboarding-modal.tsx` · `index.tsx` · `meetup-flow-modal.tsx` · `locked/[meetupId].tsx` · `propose-meetup.tsx`.
+14. **`NOT` (decided) Rename "partner" → "buddy" in all user-facing copy.** Sweep visible strings across `apps/native` (e.g. `match-card.tsx` "waiting for your partner", `hero-matchfound.tsx`, propose/unmatch dialogs, "awaiting a response from your partner"). Keep code identifiers (`/partner/[id]` route, `getPartnerProfile`) unchanged.
+    ✅ **Done 2026-06-06:** swept 8 user-facing strings across 7 files ("Find/Pick a buddy", "Browse buddies", "waiting on buddy", "sent to your buddy", "So your buddy can spot you…", propose fallback). Code identifiers + `{partnerName}` interpolations left intact. `hero-nomeetup.tsx` · `secondary-card.tsx` · `onboarding-modal.tsx` · `index.tsx` · `meetup-flow-modal.tsx` · `locked/[meetupId].tsx` · `propose-meetup.tsx`.
 
-27. **`NOT` (decided) "Didn't meet" → re-schedule flow.** Today "We didn't" just sets `not_attended` (`confirmed-meetups.tsx:463`, `meetup.reportAttendance`). New: after reporting not-met, prompt the user to propose a meetup again (re-open the propose-meetup modal). Server already permits re-propose once a meetup is not `pending` (`meetup.ts:124-135`). Apply on all three report surfaces: meet-ups tab, Home card (#14), and the locked-chat report path (#A3).
-   ✅ **Done 2026-06-06:** after a "We didn't" report, all three surfaces now prompt "Want to set up another moment with {name}?" → re-opens the propose flow (Meet-ups tab + Home via `setMeetupModal`; locked chat via `/propose-meetup`). No server change (re-propose already allowed once a meetup isn't `pending`). `confirmed-meetups.tsx` · `hero-post.tsx` + `home.tsx` · `locked/[meetupId].tsx`.
+15. **`NOT` (decided) "Didn't meet" → re-schedule flow.** Today "We didn't" just sets `not_attended` (`confirmed-meetups.tsx:463`, `meetup.reportAttendance`). New: after reporting not-met, prompt the user to propose a meetup again (re-open the propose-meetup modal). Server already permits re-propose once a meetup is not `pending` (`meetup.ts:124-135`). Apply on all three report surfaces: meet-ups tab, Home card (#14), and the locked-chat report path (#A3).
+    ✅ **Done 2026-06-06:** after a "We didn't" report, all three surfaces now prompt "Want to set up another moment with {name}?" → re-opens the propose flow (Meet-ups tab + Home via `setMeetupModal`; locked chat via `/propose-meetup`). No server change (re-propose already allowed once a meetup isn't `pending`). `confirmed-meetups.tsx` · `hero-post.tsx` + `home.tsx` · `locked/[meetupId].tsx`.
 
 ---
 
@@ -87,7 +87,7 @@ Source: `~/Downloads/Documentation S&S.xlsx` (sheet "Overview", 36 items + Charl
 
 ## D. Product questions — decide before building
 
-20. **`DECIDED — leave as is`** Matching algorithm stays unchanged: pairs you with anyone who *speaks* your learning language at any level (proficiency ignored), not native-only. No code change. `matching-utils.ts:10-29`.
+20. **`DECIDED — leave as is`** Matching algorithm stays unchanged: pairs you with anyone who _speaks_ your learning language at any level (proficiency ignored), not native-only. No code change. `matching-utils.ts:10-29`.
 
 21. **`DONE (decided + applied)` Venue list = List A only.** Kept `seed/venues.ts` (the 4 spec venues, auto-seeded on `migrate.ts:27`): Atlas - Brownies & Downies (TU/e) · Metaforum - Cafeteria (TU/e) · Auditorium - Cafeteria (TU/e) · Neuron - Terrace Cafeteria (TU/e). **Deleted** `seed/tue-locations.ts` and removed the `db:seed:tue-locations` script from `packages/db/package.json` — removes the conflicting near-duplicate venues. ⚠️ Any DB where the manual script already ran may hold the 3 stray rows (Metaforum Cantine / Atlas Brownies&Downies / Atlas Coffee&Co). Run the one-off cleanup to purge them: `bun run db:cleanup:stray-venues` (in `packages/db`). It's idempotent and skips any stray still referenced by a meetup (`meetup.venueId` is a RESTRICT FK). Script: `packages/db/src/seed/cleanup-stray-venues.ts`.
 

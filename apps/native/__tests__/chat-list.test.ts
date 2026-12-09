@@ -1,34 +1,31 @@
-import {
-  type ChatEntry,
-  chatListCounts,
-  conversationSubtitle,
-} from "@/utils/chat-list";
+import type { ChatEntry } from "@/utils/chat-list";
+import { chatListCounts, conversationSubtitle } from "@/utils/chat-list";
 
 describe("conversationSubtitle", () => {
   it("covers all six phases", () => {
     expect(conversationSubtitle("scheduled", "Bob de Boer")).toBe(
-      "unlocks after you first meet up",
+      "unlocks after you first meet up"
     );
     expect(conversationSubtitle("awaiting_attendance", "Bob de Boer")).toBe(
-      "did you meet?",
+      "did you meet?"
     );
     expect(
-      conversationSubtitle("awaiting_partner_attendance", "Bob de Boer"),
+      conversationSubtitle("awaiting_partner_attendance", "Bob de Boer")
     ).toBe("waiting for Bob to confirm you met");
     expect(conversationSubtitle("awaiting_my_optin", "Bob de Boer")).toBe(
-      "tap to keep in touch",
+      "tap to keep in touch"
     );
     expect(conversationSubtitle("awaiting_partner_optin", "Bob de Boer")).toBe(
-      "waiting for Bob to enable chatting",
+      "waiting for Bob to enable chatting"
     );
     expect(conversationSubtitle("declined", "Bob de Boer")).toBe(
-      "chat won't open",
+      "chat won't open"
     );
   });
 
   it("uses the partner's first name only", () => {
     expect(
-      conversationSubtitle("awaiting_partner_optin", "Anna Maria van Dijk"),
+      conversationSubtitle("awaiting_partner_optin", "Anna Maria van Dijk")
     ).toBe("waiting for Anna to enable chatting");
   });
 });

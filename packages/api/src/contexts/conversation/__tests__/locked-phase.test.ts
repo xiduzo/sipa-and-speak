@@ -3,7 +3,7 @@
  * Inputs are denormalised (status + datetime + opt-in state) so callers can build it
  * from any data source without re-deriving.
  */
-import { describe, it, expect } from "bun:test";
+import { describe, expect, it } from "bun:test";
 
 import { deriveLockedPhase } from "../messaging-utils";
 
@@ -21,7 +21,7 @@ describe("deriveLockedPhase", () => {
         hasMyAttendanceReport: false,
         myOptIn: null,
         partnerOptIn: null,
-      }),
+      })
     ).toBe("scheduled");
   });
 
@@ -34,7 +34,7 @@ describe("deriveLockedPhase", () => {
         hasMyAttendanceReport: false,
         myOptIn: null,
         partnerOptIn: null,
-      }),
+      })
     ).toBe("awaiting_attendance");
   });
 
@@ -66,7 +66,7 @@ describe("deriveLockedPhase", () => {
         hasMyAttendanceReport: true,
         myOptIn: null,
         partnerOptIn: null,
-      }),
+      })
     ).toBe("awaiting_my_optin");
   });
 
@@ -79,7 +79,7 @@ describe("deriveLockedPhase", () => {
         hasMyAttendanceReport: true,
         myOptIn: null,
         partnerOptIn: "accept",
-      }),
+      })
     ).toBe("awaiting_my_optin");
   });
 
@@ -92,7 +92,7 @@ describe("deriveLockedPhase", () => {
         hasMyAttendanceReport: true,
         myOptIn: "accept",
         partnerOptIn: null,
-      }),
+      })
     ).toBe("awaiting_partner_optin");
   });
 
@@ -105,7 +105,7 @@ describe("deriveLockedPhase", () => {
         hasMyAttendanceReport: true,
         myOptIn: "decline",
         partnerOptIn: null,
-      }),
+      })
     ).toBe("declined");
   });
 
@@ -118,7 +118,7 @@ describe("deriveLockedPhase", () => {
         hasMyAttendanceReport: true,
         myOptIn: "accept",
         partnerOptIn: "decline",
-      }),
+      })
     ).toBe("declined");
   });
 
@@ -131,7 +131,7 @@ describe("deriveLockedPhase", () => {
         hasMyAttendanceReport: true,
         myOptIn: null,
         partnerOptIn: null,
-      }),
+      })
     ).toBe("declined");
   });
 });

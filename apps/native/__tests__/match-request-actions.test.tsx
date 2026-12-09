@@ -15,8 +15,13 @@
  * asserting against the components that now own each behavior.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import React from "react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
+import type React from "react";
 
 // ───────────────────────────────────────────────────────────────────────────
 // Shared mocks
@@ -30,7 +35,9 @@ jest.mock("expo-router", () => ({
 jest.mock("@/components/container", () => {
   const { View } = require("react-native");
   return {
-    Container: ({ children }: { children: React.ReactNode }) => <View>{children}</View>,
+    Container: ({ children }: { children: React.ReactNode }) => (
+      <View>{children}</View>
+    ),
   };
 });
 
@@ -82,13 +89,22 @@ jest.mock("@/utils/trpc", () => ({
         }),
       },
       acceptMatchRequest: {
-        mutationOptions: (o?: Record<string, unknown>) => ({ mutationFn: mockAccept, ...(o ?? {}) }),
+        mutationOptions: (o?: Record<string, unknown>) => ({
+          mutationFn: mockAccept,
+          ...(o ?? {}),
+        }),
       },
       declineMatchRequest: {
-        mutationOptions: (o?: Record<string, unknown>) => ({ mutationFn: mockDecline, ...(o ?? {}) }),
+        mutationOptions: (o?: Record<string, unknown>) => ({
+          mutationFn: mockDecline,
+          ...(o ?? {}),
+        }),
       },
       withdrawMatchRequest: {
-        mutationOptions: (o?: Record<string, unknown>) => ({ mutationFn: jest.fn(), ...(o ?? {}) }),
+        mutationOptions: (o?: Record<string, unknown>) => ({
+          mutationFn: jest.fn(),
+          ...(o ?? {}),
+        }),
       },
     },
   },
@@ -100,11 +116,11 @@ function makeClient() {
   });
 }
 
+// eslint-disable-next-line import/first
+import MatchesScreen from "../app/(tabs)/matches";
 // Import components after the mocks are registered.
 // eslint-disable-next-line import/first
 import { CandidateCard } from "../components/candidate-card";
-// eslint-disable-next-line import/first
-import MatchesScreen from "../app/(tabs)/matches";
 
 const candidateProps = {
   userId: "candidate-123",
@@ -120,7 +136,7 @@ function renderCard() {
   return render(
     <QueryClientProvider client={client}>
       <CandidateCard {...candidateProps} />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
 }
 
@@ -129,7 +145,7 @@ function renderMatches() {
   return render(
     <QueryClientProvider client={client}>
       <MatchesScreen />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
 }
 
@@ -145,8 +161,13 @@ const incoming = (id: string, name: string) => ({
 
 beforeEach(() => {
   mockPush.mockClear();
-  mockSendMatchRequest.mockReset().mockResolvedValue({ matchRequestId: "req-1", status: "pending" });
-  mockAccept.mockClear().mockResolvedValue({ status: "accepted", matchedWithUserId: "requester-1" });
+  mockSendMatchRequest
+    .mockReset()
+    .mockResolvedValue({ matchRequestId: "req-1", status: "pending" });
+  mockAccept.mockClear().mockResolvedValue({
+    status: "accepted",
+    matchedWithUserId: "requester-1",
+  });
   mockDecline.mockClear().mockResolvedValue({ status: "declined" });
   mockInvalidate.mockClear();
   mockGetMyMatches.mockReset().mockResolvedValue([]);
@@ -177,7 +198,9 @@ describe("#122 / #120 — Send Request action (CandidateCard)", () => {
     await waitFor(() => {
       expect(mockSendMatchRequest).toHaveBeenCalledTimes(1);
     });
-    expect(mockSendMatchRequest.mock.calls[0][0]).toEqual({ receiverId: "candidate-123" });
+    expect(mockSendMatchRequest.mock.calls[0][0]).toEqual({
+      receiverId: "candidate-123",
+    });
   });
 
   it("flips to a 'Request Sent' state after the request succeeds", async () => {
@@ -255,7 +278,9 @@ describe("#127 — Accept/Decline actions on an incoming request (Matches tab)",
 
     renderMatches();
 
-    await waitFor(() => expect(screen.getByTestId("incoming-request-card")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByTestId("incoming-request-card")).toBeTruthy()
+    );
     expect(screen.getByTestId("accept-match-request")).toBeTruthy();
     expect(screen.getByTestId("decline-match-request")).toBeTruthy();
   });
@@ -270,7 +295,7 @@ describe("#127 — Accept/Decline actions on an incoming request (Matches tab)",
     fireEvent.press(screen.getByText("Cara"));
 
     expect(mockPush).toHaveBeenCalledWith(
-      "/partner/req-req-abc?matchRequestId=req-abc",
+      "/partner/req-req-abc?matchRequestId=req-abc"
     );
   });
 
@@ -279,7 +304,9 @@ describe("#127 — Accept/Decline actions on an incoming request (Matches tab)",
 
     renderMatches();
 
-    await waitFor(() => expect(screen.getByText(/No matches yet/i)).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByText(/No matches yet/iu)).toBeTruthy()
+    );
     expect(screen.queryByTestId("incoming-request-card")).toBeNull();
     expect(screen.queryByTestId("accept-match-request")).toBeNull();
   });
@@ -293,14 +320,18 @@ describe("#128 — Accept action transitioning both Students to Matched (Matches
 
     renderMatches();
 
-    await waitFor(() => expect(screen.getByTestId("accept-match-request")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByTestId("accept-match-request")).toBeTruthy()
+    );
     fireEvent.press(screen.getByTestId("accept-match-request"));
 
     await waitFor(() => {
       expect(mockAccept).toHaveBeenCalledTimes(1);
     });
     // TanStack Query v5 calls mutationFn(variables, context) — assert variables only.
-    expect(mockAccept.mock.calls[0]?.[0]).toEqual({ matchRequestId: "req-abc" });
+    expect(mockAccept.mock.calls[0]?.[0]).toEqual({
+      matchRequestId: "req-abc",
+    });
   });
 
   it("invalidates the incoming requests query after accepting", async () => {
@@ -308,12 +339,14 @@ describe("#128 — Accept action transitioning both Students to Matched (Matches
 
     renderMatches();
 
-    await waitFor(() => expect(screen.getByTestId("accept-match-request")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByTestId("accept-match-request")).toBeTruthy()
+    );
     fireEvent.press(screen.getByTestId("accept-match-request"));
 
     await waitFor(() => {
       expect(mockInvalidate).toHaveBeenCalledWith(
-        expect.objectContaining({ queryKey: ["matching.getIncomingRequests"] }),
+        expect.objectContaining({ queryKey: ["matching.getIncomingRequests"] })
       );
     });
   });
@@ -331,13 +364,17 @@ describe("#129 — Decline action removing the request (Matches tab)", () => {
 
     renderMatches();
 
-    await waitFor(() => expect(screen.getByTestId("decline-match-request")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByTestId("decline-match-request")).toBeTruthy()
+    );
     fireEvent.press(screen.getByTestId("decline-match-request"));
 
     await waitFor(() => {
       expect(mockDecline).toHaveBeenCalledTimes(1);
     });
-    expect(mockDecline.mock.calls[0]?.[0]).toEqual({ matchRequestId: "req-abc" });
+    expect(mockDecline.mock.calls[0]?.[0]).toEqual({
+      matchRequestId: "req-abc",
+    });
   });
 
   it("invalidates the incoming requests query after declining (removes the request)", async () => {
@@ -345,12 +382,14 @@ describe("#129 — Decline action removing the request (Matches tab)", () => {
 
     renderMatches();
 
-    await waitFor(() => expect(screen.getByTestId("decline-match-request")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByTestId("decline-match-request")).toBeTruthy()
+    );
     fireEvent.press(screen.getByTestId("decline-match-request"));
 
     await waitFor(() => {
       expect(mockInvalidate).toHaveBeenCalledWith(
-        expect.objectContaining({ queryKey: ["matching.getIncomingRequests"] }),
+        expect.objectContaining({ queryKey: ["matching.getIncomingRequests"] })
       );
     });
   });

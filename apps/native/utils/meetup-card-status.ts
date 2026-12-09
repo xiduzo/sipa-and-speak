@@ -4,27 +4,28 @@
 
 export type PillTone = "gold" | "mint" | "muted" | "rose";
 
-export type MeetupCardStatusInput = {
-  isPast: boolean;
+export interface MeetupCardStatusInput {
   hasReported: boolean;
+  isPast: boolean;
   myAttendance: boolean | null;
-  reschedulePending: boolean;
   rescheduleIsFromMe: boolean;
-};
+  reschedulePending: boolean;
+}
 
-export type MeetupCardStatus = {
-  pillLabel: string;
-  pillTone: PillTone;
-  /** Label of the reschedule button (future meetups only). */
-  rescheduleLabel: string;
-  /** My own reschedule is still unanswered — button disabled. */
-  rescheduleDisabled: boolean;
+export interface MeetupCardStatus {
   /** Partner proposed a new time — I need to answer. */
   partnerProposedReschedule: boolean;
-};
+  pillLabel: string;
+  pillTone: PillTone;
+  /** My own reschedule is still unanswered — button disabled. */
+  rescheduleDisabled: boolean;
+  /** Label of the reschedule button (future meetups only). */
+  rescheduleLabel: string;
+}
 
 export function meetupCardStatus(m: MeetupCardStatusInput): MeetupCardStatus {
-  const partnerProposedReschedule = m.reschedulePending && !m.rescheduleIsFromMe;
+  const partnerProposedReschedule =
+    m.reschedulePending && !m.rescheduleIsFromMe;
 
   let pillLabel: string;
   let pillTone: PillTone;

@@ -4,13 +4,12 @@
  * infrastructure rather than on the aggregate tests.
  */
 import "../harness";
-import { describe, it, expect, beforeEach } from "bun:test";
-import { eq } from "drizzle-orm";
-
+import { beforeEach, describe, expect, it } from "bun:test";
 import { db } from "@sip-and-speak/db";
 import { user } from "@sip-and-speak/db/schema/auth";
-import { resetDb, captureEvents } from "../harness";
+import { eq } from "drizzle-orm";
 import { domainEvents } from "../../domain-events";
+import { captureEvents, resetDb } from "../harness";
 
 describe("harness smoke", () => {
   beforeEach(() => {

@@ -6,8 +6,13 @@
  *   - Tapping a locked teaser navigates to /chat/locked/:meetupId
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import React from "react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
+import type React from "react";
 
 jest.mock("react-native", () => {
   const RN = jest.requireActual("react-native");
@@ -20,7 +25,7 @@ jest.mock("react-native", () => {
     return React.createElement(
       RN.View,
       { testID },
-      data.map((item: any, index: number) => renderItem({ item, index })),
+      data.map((item: any, index: number) => renderItem({ item, index }))
     );
   };
   return RN;

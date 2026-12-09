@@ -12,11 +12,11 @@ No test suite exists yet. This document establishes the standards to build towar
 
 Target stack once tests are introduced:
 
-| Level | Type | Tool | Purpose |
-| --- | --- | --- | --- |
-| Unit | Pure functions, tRPC input validators | Vitest | Validate business logic in isolation — matching rules, profile validators, Zod schemas |
-| Integration | tRPC router + Drizzle + real DB | Vitest + real PostgreSQL | Validate that API procedures produce correct DB state |
-| E2E | Critical user flows | Playwright (web) / Detox (native, future) | Validate full flows: onboarding → matching → meetup scheduling |
+| Level       | Type                                  | Tool                                      | Purpose                                                                                |
+| ----------- | ------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------- |
+| Unit        | Pure functions, tRPC input validators | Vitest                                    | Validate business logic in isolation — matching rules, profile validators, Zod schemas |
+| Integration | tRPC router + Drizzle + real DB       | Vitest + real PostgreSQL                  | Validate that API procedures produce correct DB state                                  |
+| E2E         | Critical user flows                   | Playwright (web) / Detox (native, future) | Validate full flows: onboarding → matching → meetup scheduling                         |
 
 **Rationale for Vitest:** native ESM support, Bun-compatible, zero-config for TypeScript monorepos.
 
@@ -61,11 +61,11 @@ A task is ready to merge when:
 
 ## Test Environments
 
-| Environment | Purpose | Access |
-| --- | --- | --- |
-| Local | Development testing against real DB | `bun db:start` then `bun dev`; DB at `localhost:5432` |
-| CI | Automated gate on PR | Not yet configured — GitHub Actions to be added |
-| Staging | Pre-production verification | Not yet established |
+| Environment | Purpose                             | Access                                                |
+| ----------- | ----------------------------------- | ----------------------------------------------------- |
+| Local       | Development testing against real DB | `bun db:start` then `bun dev`; DB at `localhost:5432` |
+| CI          | Automated gate on PR                | Not yet configured — GitHub Actions to be added       |
+| Staging     | Pre-production verification         | Not yet established                                   |
 
 ## Known Flaky Areas
 

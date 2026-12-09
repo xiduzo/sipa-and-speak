@@ -16,7 +16,9 @@ export const env = createEnv({
     // procedures (venue catalog, moderation actions). Interim authorization
     // until a role field is added to the user schema.
     MODERATOR_EMAILS: z.string().default(""),
-    NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
+    NODE_ENV: z
+      .enum(["development", "production", "test"])
+      .default("development"),
   },
   runtimeEnv: process.env,
   emptyStringAsUndefined: true,

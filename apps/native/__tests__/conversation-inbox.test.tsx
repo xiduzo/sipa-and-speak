@@ -7,7 +7,7 @@
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react-native";
-import React from "react";
+import type React from "react";
 
 jest.mock("react-native", () => {
   const RN = jest.requireActual("react-native");
@@ -20,7 +20,7 @@ jest.mock("react-native", () => {
     return React.createElement(
       RN.View,
       { testID },
-      data.map((item: any, index: number) => renderItem({ item, index })),
+      data.map((item: any, index: number) => renderItem({ item, index }))
     );
   };
   return RN;
@@ -52,9 +52,7 @@ import ChatsScreen from "../app/(tabs)/chats";
 
 function renderWithClient(ui: React.ReactElement) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={qc}>{ui}</QueryClientProvider>,
-  );
+  return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
 }
 
 beforeEach(() => {
@@ -110,7 +108,9 @@ describe("#157 — Conversation inbox", () => {
 
     await waitFor(() => {
       expect(screen.getByText("Alice")).toBeTruthy();
-      expect(screen.queryByTestId("conversation-entry-conv-suspended")).toBeNull();
+      expect(
+        screen.queryByTestId("conversation-entry-conv-suspended")
+      ).toBeNull();
     });
   });
 });

@@ -59,7 +59,10 @@ describe("#155 — Notification tap deep-links to conversation view", () => {
 
     await act(async () => {
       tapListener?.(
-        makeNotificationResponse({ type: "message_received", conversationId: "conv-123" }),
+        makeNotificationResponse({
+          type: "message_received",
+          conversationId: "conv-123",
+        })
       );
     });
 
@@ -68,7 +71,10 @@ describe("#155 — Notification tap deep-links to conversation view", () => {
 
   it("navigates to /chat/:conversationId on cold-start tap", async () => {
     mockGetLastNotificationResponseAsync.mockResolvedValue(
-      makeNotificationResponse({ type: "message_received", conversationId: "conv-cold" }),
+      makeNotificationResponse({
+        type: "message_received",
+        conversationId: "conv-cold",
+      })
     );
 
     renderHook(() => useNotificationTapHandler());

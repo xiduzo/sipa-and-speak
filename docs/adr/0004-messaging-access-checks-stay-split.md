@@ -15,15 +15,15 @@ refactor:
   `CONVERSATION_NOT_OPEN`. The router maps these to different tRPC codes
   (`NOT_FOUND` vs `FORBIDDEN`).
 - `checkReadAccess(conv, readerId)` — gate for **reading** messages. Deliberately
-  collapses *every* failure (missing conversation, non-participant, suspended)
+  collapses _every_ failure (missing conversation, non-participant, suspended)
   to a single `NOT_A_PARTICIPANT`, so a reader cannot probe whether a
   conversation exists (#151).
 - The inline suspended/removed-sender guard in `messaging.ts` (`sendMessage`),
   a single-callsite check.
 
-`messaging-utils.ts` already states the governing rule: *"only deep helpers
+`messaging-utils.ts` already states the governing rule: _"only deep helpers
 worth extracting live here; shallow predicates have been inlined at their
-callsites."*
+callsites."_
 
 ## Decision
 
@@ -34,7 +34,7 @@ keep the suspended-sender guard inline. Do **not** merge them into a single
 The two checks share shape but not semantics: write-access surfaces precise
 errors so the client can distinguish "gone" from "forbidden"; read-access
 intentionally obscures existence as a privacy property. A unified entry point
-would need a mode flag to reproduce both behaviours — that is *more* complex
+would need a mode flag to reproduce both behaviours — that is _more_ complex
 than the two six-line functions, and one slip would leak existence on the read
 path. The suspended-sender guard has one caller, so extracting it concentrates
 nothing.
@@ -48,5 +48,5 @@ nothing.
   to DRY them up. This ADR is the answer: the divergence is load-bearing (the
   `NOT_A_PARTICIPANT`-for-everything collapse is a security choice, not an
   oversight).
-- If a third access path appears that genuinely shares the *write* semantics,
+- If a third access path appears that genuinely shares the _write_ semantics,
   revisit — two adapters make a real seam; one does not.

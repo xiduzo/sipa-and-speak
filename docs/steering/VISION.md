@@ -10,11 +10,11 @@ Sip&Speak exists to turn the language gap between TU/e's international and Dutch
 
 ## Target Users
 
-| Actor | Context | Primary goals |
-| --- | --- | --- |
-| International student | Newly arrived in Eindhoven, enrolled at or alumni of TU/e; speaks a language a Dutch peer wants to learn | Practice Dutch in a low-pressure setting; connect with local students; feel at home in the city |
-| Dutch student / alumnus | Enrolled at or graduated from TU/e; wants to improve in a language an international peer speaks natively | Find a conversation partner around a shared interest; build a sustainable practice habit |
-| Venue partner | Local Eindhoven café or retailer hosting S&S meetups | Receive student foot traffic; get engagement reports from the platform |
+| Actor                   | Context                                                                                                  | Primary goals                                                                                   |
+| ----------------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| International student   | Newly arrived in Eindhoven, enrolled at or alumni of TU/e; speaks a language a Dutch peer wants to learn | Practice Dutch in a low-pressure setting; connect with local students; feel at home in the city |
+| Dutch student / alumnus | Enrolled at or graduated from TU/e; wants to improve in a language an international peer speaks natively | Find a conversation partner around a shared interest; build a sustainable practice habit        |
+| Venue partner           | Local Eindhoven café or retailer hosting S&S meetups                                                     | Receive student foot traffic; get engagement reports from the platform                          |
 
 ## Core Principles
 
@@ -31,13 +31,13 @@ Sip&Speak exists to turn the language gap between TU/e's international and Dutch
 
 ## Bounded Contexts
 
-| Context | Responsibility | Key domain objects |
-| --- | --- | --- |
-| Identity & Onboarding | TU/e-scoped registration via institutional email; alumni verified against a separate registered email database; language profile and interest setup | `user`, `languageProfile`, `userLanguage`, `userInterest` |
-| Matching | Pairing students by language compatibility and shared interests | `matchRequest`, user progression states (Registering → Matched) |
-| Meetup Scheduling | Proposing, negotiating, and confirming S&S moments at venues | `meetup`, `venue`, availability slots |
-| Conversation | Post-meetup messaging between matched pairs | `conversation`, `message`, `messageReadStatus` |
-| Trust & Moderation | Flagging, review, and removal of disruptive participants | flag records, moderator actions, user state transitions |
+| Context               | Responsibility                                                                                                                                      | Key domain objects                                              |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Identity & Onboarding | TU/e-scoped registration via institutional email; alumni verified against a separate registered email database; language profile and interest setup | `user`, `languageProfile`, `userLanguage`, `userInterest`       |
+| Matching              | Pairing students by language compatibility and shared interests                                                                                     | `matchRequest`, user progression states (Registering → Matched) |
+| Meetup Scheduling     | Proposing, negotiating, and confirming S&S moments at venues                                                                                        | `meetup`, `venue`, availability slots                           |
+| Conversation          | Post-meetup messaging between matched pairs                                                                                                         | `conversation`, `message`, `messageReadStatus`                  |
+| Trust & Moderation    | Flagging, review, and removal of disruptive participants                                                                                            | flag records, moderator actions, user state transitions         |
 
 ## Out of Scope
 

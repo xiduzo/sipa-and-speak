@@ -60,21 +60,25 @@ as the confirmation that the deletion executed.
 ## Edge cases
 
 ### Request matches no account
+
 If the From-address (or any identifier provided) matches **no** account, there is
 nothing to delete. Reply stating that no account is associated with that address
 and take **no** destructive action.
 
 ### Unverifiable requester
+
 If you cannot confirm the request comes from the account owner (mismatched
 address, forwarded mail, third-party request), **do not delete**. Ask the member
 to email from the address linked to their account. Identity verification is a
 hard precondition for deletion.
 
 ### Requester later wants their data back
+
 There is **no recovery**. Once deleted, the account and its data cannot be
 restored. State this plainly; do not imply any possibility of restoration.
 
 ### Owner unavailable
+
 If the Owner is away, the backup/escalation contact above assumes responsibility
 for monitoring the inbox so the 30-day window is still met.
 

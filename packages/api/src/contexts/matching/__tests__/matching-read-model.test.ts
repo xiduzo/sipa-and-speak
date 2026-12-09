@@ -6,25 +6,27 @@
  */
 import "../../../__test-support__/harness";
 
-import { describe, it, expect, beforeEach } from "bun:test";
+import { beforeEach, describe, expect, it } from "bun:test";
 
 import { db } from "@sip-and-speak/db";
 import { user } from "@sip-and-speak/db/schema/auth";
-import { languageProfile, userLanguage } from "@sip-and-speak/db/schema/identity";
-
-import { getRankedCandidates } from "../matching-read-model";
+import {
+  languageProfile,
+  userLanguage,
+} from "@sip-and-speak/db/schema/identity";
 import { resetDb } from "../../../__test-support__/harness";
+import { getRankedCandidates } from "../matching-read-model";
 
 // Caller speaks Dutch, learns English — the perspective every case ranks against.
 const ME = "u-me";
 
-type SeedOpts = {
-  spoken: string[];
+interface SeedOpts {
+  deletedAt?: Date | null;
   learning: string[];
   onboardingComplete?: boolean;
+  spoken: string[];
   studentStatus?: "active" | "suspended" | "removed";
-  deletedAt?: Date | null;
-};
+}
 
 async function seedStudent(id: string, opts: SeedOpts): Promise<void> {
   await db.insert(user).values({
@@ -42,8 +44,16 @@ async function seedStudent(id: string, opts: SeedOpts): Promise<void> {
     onboardingComplete: opts.onboardingComplete ?? true,
   });
   const langs = [
-    ...opts.spoken.map((language) => ({ userId: id, language, type: "spoken" as const })),
-    ...opts.learning.map((language) => ({ userId: id, language, type: "learning" as const })),
+    ...opts.spoken.map((language) => ({
+      userId: id,
+      language,
+      type: "spoken" as const,
+    })),
+    ...opts.learning.map((language) => ({
+      userId: id,
+      language,
+      type: "learning" as const,
+    })),
   ];
   if (langs.length > 0) {
     await db.insert(userLanguage).values(langs);
@@ -78,7 +88,9 @@ describe("matching read model — getRankedCandidates", () => {
       onboardingComplete: false,
     });
 
-    const { partners, nextCursor } = await getRankedCandidates(ME, { limit: 20 });
+    const { partners, nextCursor } = await getRankedCandidates(ME, {
+      limit: 20,
+    });
 
     expect(partners).toHaveLength(0);
     expect(nextCursor).toBeUndefined();
@@ -86,8 +98,16 @@ describe("matching read model — getRankedCandidates", () => {
 
   it("excludes suspended and soft-deleted students even when complementary", async () => {
     await seedMe();
-    await seedStudent("u-susp", { spoken: ["en"], learning: ["nl"], studentStatus: "suspended" });
-    await seedStudent("u-del", { spoken: ["en"], learning: ["nl"], deletedAt: new Date() });
+    await seedStudent("u-susp", {
+      spoken: ["en"],
+      learning: ["nl"],
+      studentStatus: "suspended",
+    });
+    await seedStudent("u-del", {
+      spoken: ["en"],
+      learning: ["nl"],
+      deletedAt: new Date(),
+    });
     await seedStudent("u-ok", { spoken: ["en"], learning: ["nl"] });
 
     const { partners } = await getRankedCandidates(ME, { limit: 20 });
@@ -104,7 +124,10 @@ describe("matching read model — getRankedCandidates", () => {
     expect(page1.partners).toHaveLength(1);
     expect(page1.nextCursor).toBe("1");
 
-    const page2 = await getRankedCandidates(ME, { limit: 1, cursor: page1.nextCursor });
+    const page2 = await getRankedCandidates(ME, {
+      limit: 1,
+      cursor: page1.nextCursor,
+    });
     expect(page2.partners).toHaveLength(1);
     expect(page2.nextCursor).toBeUndefined();
 

@@ -10,7 +10,7 @@
  *
  * See docs/account-data-deletion-audit.md for the authoritative breakdown.
  */
-import { describe, it, expect } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import { is } from "drizzle-orm";
 import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 
@@ -28,20 +28,30 @@ const INTENTIONAL_NON_CASCADE = new Set<string>([
   "meetup.reschedule_proposer_id", // soft pointer; row already cascade-deleted via proposer/receiver
 ]);
 
-type UserReference = { key: string; onDelete: string | undefined };
+interface UserReference {
+  key: string;
+  onDelete: string | undefined;
+}
 
 function collectUserReferences(): UserReference[] {
   const refs: UserReference[] = [];
   for (const value of Object.values(schema)) {
-    if (!is(value, PgTable)) continue;
+    if (!is(value, PgTable)) {
+      continue;
+    }
     const config = getTableConfig(value);
     for (const fk of config.foreignKeys) {
       const reference = fk.reference();
       const foreignTable = getTableConfig(reference.foreignTable).name;
       const foreignColumns = reference.foreignColumns.map((col) => col.name);
-      if (foreignTable !== "user" || !foreignColumns.includes("id")) continue;
+      if (foreignTable !== "user" || !foreignColumns.includes("id")) {
+        continue;
+      }
       const localColumns = reference.columns.map((col) => col.name).join(",");
-      refs.push({ key: `${config.name}.${localColumns}`, onDelete: fk.onDelete });
+      refs.push({
+        key: `${config.name}.${localColumns}`,
+        onDelete: fk.onDelete,
+      });
     }
   }
   return refs;
@@ -56,7 +66,7 @@ describe("member-data cascade-on-delete guard (#426)", () => {
     const violations = collectUserReferences()
       .filter(
         (ref) =>
-          ref.onDelete !== "cascade" && !INTENTIONAL_NON_CASCADE.has(ref.key),
+          ref.onDelete !== "cascade" && !INTENTIONAL_NON_CASCADE.has(ref.key)
       )
       .map((ref) => `${ref.key} → onDelete=${ref.onDelete ?? "(none)"}`);
 
@@ -69,7 +79,7 @@ describe("member-data cascade-on-delete guard (#426)", () => {
 
   it("each allowlisted reference still exists and is set null", () => {
     const byKey = new Map(
-      collectUserReferences().map((ref) => [ref.key, ref.onDelete]),
+      collectUserReferences().map((ref) => [ref.key, ref.onDelete])
     );
     for (const key of INTENTIONAL_NON_CASCADE) {
       expect(byKey.get(key)).toBe("set null");

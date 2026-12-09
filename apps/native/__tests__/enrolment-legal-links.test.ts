@@ -40,7 +40,7 @@ describe("openLegal", () => {
 
       expect(mockOpenURL).toHaveBeenCalledTimes(1);
       expect(mockOpenURL).toHaveBeenCalledWith(expected);
-    },
+    }
   );
 
   it("does not throw when the open is rejected (offline / no browser / no link handler)", async () => {

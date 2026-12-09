@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sip&amp;Speak target architecture</title>
+<meta name="claude:search" content="An architecture proposal for a TypeScript monorepo with a mobile app, a web app and an API server. It shows the current system and the target system as diagrams: a modular monolith with a transactional outbox, a background worker and a shared contracts package. It is a technical decision document with a roadmap, a dependency matrix and a list of rejected options.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an engineering decision document, dense and calm
+   IDEA a system plate: one large drawing of the target, then one drawing per change
+   PICTURE the target system — clients, api role, worker role, Postgres with outbox and jobs
+   COLOUR black and white plus one mint field; mint marks what is new
+   TYPE Space Grotesk 700 + Inter
+   LAYOUT title and verdict on top, the big plate full width, then numbered moves each with its own figure */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c0d0e);--ink:light-dark(#0b0b0c,#f1f2f2);--mut:light-dark(#5d6166,#9aa0a6);--rule:light-dark(#e3e5e8,#26292c);--soft:light-dark(#f4f5f6,#16181a);--mint:#b8f5d0;--mintink:#0b0b0c;--hi:light-dark(#0b0b0c,#b8f5d0)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,5vw,50px);text-wrap:balance;max-width:20ch}
+h2{font-size:clamp(24px,3vw,32px);text-wrap:balance;max-width:28ch;margin-bottom:12px}
+h3{font-size:19px;margin-bottom:6px}
+p{margin:0 0 12px;max-width:68ch}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--mint);color:var(--mintink)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:32px;align-items:end}
+.lead{font-size:18px;max-width:46ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:1px;background:rgba(0,0,0,.18);border:1px solid rgba(0,0,0,.18)}
+.kpis div{background:var(--mint);padding:12px 14px}
+.kpis b{display:block;font:700 30px/1 "Space Grotesk",sans-serif}
+.kpis span{font-size:13px}
+nav.scroll{display:flex;gap:6px;white-space:nowrap;padding:10px max(5vw,16px);border-bottom:1px solid var(--rule);background:var(--bg)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:2}}
+nav a{color:var(--ink);text-decoration:none;font-size:14px;padding:8px 12px;border-radius:99px;border:1px solid var(--rule)}
+nav a:hover,nav a:focus-visible{background:var(--soft);outline:2px solid var(--hi);outline-offset:1px}
+.scroll{overflow-x:auto}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--mut);margin-top:8px;max-width:80ch}
+.plate{border:1px solid var(--rule);background:var(--soft);padding:12px}
+.plate svg{display:block;width:100%;height:auto;min-width:760px;color:var(--ink)}
+.small svg{min-width:520px}
+svg text{font-family:Inter,sans-serif;font-size:13px;fill:currentColor}
+svg .t{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:14px}
+svg .m{fill:var(--mut);font-size:12px}
+svg .box{fill:var(--bg);stroke:currentColor;stroke-width:1.2}
+svg .new{fill:var(--mint);stroke:var(--mintink);stroke-width:1.2}
+svg .new+text,svg text.on{fill:var(--mintink)}
+svg .zone{fill:none;stroke:currentColor;stroke-width:1;stroke-dasharray:3 4}
+svg .ln{stroke:currentColor;stroke-width:1.4;fill:none}
+svg .dash{stroke-dasharray:5 5;stroke:var(--mut)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.move{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:32px;padding-block:36px;border-top:1px solid var(--rule)}
+.move .n{font:700 15px "Space Grotesk",sans-serif;display:inline-block;background:var(--mint);color:var(--mintink);padding:2px 10px;border-radius:99px;margin-bottom:10px}
+ul.fx{padding-left:18px;margin:0 0 12px}
+ul.fx li{margin-bottom:4px}
+.tag{font-size:13px;color:var(--mut)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+th{font-weight:600}
+.mx td,.mx th{text-align:center;width:16%}
+.mx th:first-child,.mx td:first-child{text-align:left}
+.mx .r{color:var(--mut)}
+.mx .w{background:var(--ink);color:var(--bg);font-weight:600}
+.mx .self{background:var(--soft)}
+.tree{font:13px/1.5 ui-monospace,Menlo,monospace;background:var(--soft);border:1px solid var(--rule);padding:14px;white-space:pre;overflow-x:auto;margin:0}
+.tree b{background:var(--mint);color:var(--mintink);font-weight:600}
+.tl{list-style:none;padding:0;margin:0}
+.tl li{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:14px;padding:10px 0;border-bottom:1px solid var(--rule)}
+.tl time{font:700 18px "Space Grotesk",sans-serif;white-space:nowrap}
+.tl small{display:block;color:var(--mut);font-size:13px}
+.road{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--rule)}
+.road>div{padding:16px;border-right:1px solid var(--rule)}
+.road>div:last-child{border-right:0}
+.road>div:first-child{background:var(--mint);color:var(--mintink)}
+.road ol{padding-left:18px;margin:8px 0 0;font-size:14px}
+.road li{margin-bottom:6px}
+.road .w{font-size:13px;opacity:.75}
+.no td:first-child{font-weight:600;white-space:nowrap}
+@media(max-width:900px){.hero .wrap,.move{grid-template-columns:minmax(0,1fr)}.road{grid-template-columns:repeat(2,minmax(0,1fr))}.road>div:nth-child(2){border-right:0}.road>div:nth-child(-n+2){border-bottom:1px solid var(--rule)}}
+@media(max-width:600px){.two,.road{grid-template-columns:minmax(0,1fr)}.road>div{border-right:0;border-bottom:1px solid var(--rule)}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mut)}}
+@media(prefers-reduced-motion:no-preference){.flow{stroke-dasharray:6 6;animation:f 1.4s linear infinite}@keyframes f{to{stroke-dashoffset:-12}}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Keep the monolith. Give it a durable event spine and a worker.</h1>
+   <p class="lead" style="margin-top:16px">The domain core is in good condition after four rounds of refactors. The weak parts are now what happens after a commit, what happens over time, and where the clients get their types. Seven moves fix these. No new infrastructure is necessary: Postgres does the work.</p>
+  </div>
+  <div class="kpis" aria-label="Key figures from the code survey">
+   <div><b>14</b><span>event types sent outside a transaction</span></div>
+   <div><b>0</b><span>schedulers, cron jobs or queues</span></div>
+   <div><b>10</b><span>events with no subscriber</span></div>
+   <div><b>~40</b><span>manual cache invalidations in native</span></div>
+   <div><b>9</b><span>cross-context table reads and writes</span></div>
+   <div><b>4</b><span>client screens over 500 lines</span></div>
+  </div>
+ </div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+ <a href="#target">Target</a><a href="#today">Today vs target</a><a href="#moves">Seven moves</a><a href="#rejected">Rejected options</a><a href="#roadmap">Roadmap</a><a href="#risks">Risks</a>
+</nav>
+
+<main>
+<section class="band" id="target"><div class="wrap">
+ <h2>The target: one image, two roles, one database</h2>
+ <figure>
+  <div class="plate scroll">
+   <svg viewBox="0 0 1000 520" role="img" aria-label="Target architecture. Native and web clients call the api role over tRPC. The api role writes domain rows and outbox rows in one transaction. A worker role claims outbox rows and scheduled jobs from Postgres and sends push and email.">
+    <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+    <!-- contracts band -->
+    <rect class="new" x="20" y="14" width="640" height="30" rx="4"/>
+    <text class="on t" x="34" y="34">packages/contracts</text>
+    <text class="on" x="200" y="34">enums, labels, event names, DTO types — no env, no db</text>
+    <!-- clients -->
+    <text class="m" x="20" y="76">CLIENTS</text>
+    <rect class="box" x="20" y="88" width="170" height="64" rx="6"/><text class="t" x="34" y="114">Native app</text><text class="m" x="34" y="136">features/* slices</text>
+    <rect class="box" x="20" y="166" width="170" height="64" rx="6"/><text class="t" x="34" y="192">Web: public site</text><text class="m" x="34" y="214">landing + legal</text>
+    <rect class="box" x="20" y="244" width="170" height="64" rx="6"/><text class="t" x="34" y="270">Web: admin</text><text class="m" x="34" y="292">moderator console</text>
+    <line class="ln" x1="190" y1="120" x2="238" y2="140" marker-end="url(#a)"/>
+    <line class="ln" x1="190" y1="198" x2="238" y2="198" marker-end="url(#a)"/>
+    <line class="ln" x1="190" y1="276" x2="238" y2="256" marker-end="url(#a)"/>
+    <text class="m" x="196" y="236">tRPC</text>
+    <!-- api role -->
+    <rect class="zone" x="240" y="62" width="420" height="270" rx="8"/>
+    <text class="t" x="256" y="86">api role</text><text class="m" x="326" y="86">Hono + tRPC · composition root</text>
+    <g id="ctx">
+     <rect class="box" x="256" y="102" width="124" height="44" rx="4"/><text x="268" y="129">Identity</text>
+     <rect class="box" x="390" y="102" width="124" height="44" rx="4"/><text x="402" y="129">Matching</text>
+     <rect class="box" x="524" y="102" width="124" height="44" rx="4"/><text x="536" y="129">Scheduling</text>
+     <rect class="box" x="256" y="156" width="124" height="44" rx="4"/><text x="268" y="183">Conversation</text>
+     <rect class="box" x="390" y="156" width="124" height="44" rx="4"/><text x="402" y="183">Moderation</text>
+     <rect class="box" x="524" y="156" width="124" height="44" rx="4"/><text x="536" y="183">Practice</text>
+    </g>
+    <text class="m" x="256" y="224">each context: public index.ts · owns its tables · aggregate + read model</text>
+    <rect class="new" x="256" y="240" width="392" height="40" rx="4"/>
+    <text class="on t" x="270" y="265">commitAndEmit</text><text class="on" x="390" y="265">every write · one tx</text>
+    <text class="m" x="256" y="314">sessions, roles from DB, rate limits</text>
+    <!-- postgres -->
+    <rect class="box" x="740" y="62" width="160" height="440" rx="10"/>
+    <text class="t" x="756" y="88">Postgres</text>
+    <rect class="box" x="756" y="104" width="128" height="74" rx="4"/><text x="768" y="132">domain tables</text><text class="m" x="768" y="154">22, one schema</text>
+    <rect class="new" x="756" y="230" width="128" height="60" rx="4"/><text class="on t" x="768" y="256">outbox</text><text class="on" x="768" y="276">event rows</text>
+    <rect class="new" x="756" y="400" width="128" height="60" rx="4"/><text class="on t" x="768" y="426">jobs</text><text class="on" x="768" y="446">pg-boss tables</text>
+    <line class="ln" x1="648" y1="252" x2="754" y2="150" marker-end="url(#a)"/>
+    <line class="ln flow" x1="648" y1="264" x2="754" y2="258"/>
+    <polygon points="754,258 746,254 746,262" fill="currentColor"/>
+    <text class="m" x="664" y="200">rows</text><text class="m" x="664" y="284">+ event rows</text>
+    <!-- worker role -->
+    <rect class="zone" x="240" y="360" width="420" height="142" rx="8"/>
+    <text class="t" x="256" y="384">worker role</text><text class="m" x="346" y="384">same image · ROLE=worker</text>
+    <rect class="new" x="256" y="400" width="124" height="48" rx="4"/><text class="on" x="266" y="429">Outbox relay</text>
+    <rect class="new" x="390" y="400" width="124" height="48" rx="4"/><text class="on" x="400" y="429">Job runner</text>
+    <rect class="box" x="524" y="400" width="124" height="48" rx="4"/><text x="534" y="429">Handlers</text>
+    <text class="m" x="256" y="476">notify · cascade · remind · expire · retention purge</text>
+    <line class="ln" x1="380" y1="424" x2="388" y2="424"/>
+    <line class="ln" x1="514" y1="424" x2="522" y2="424" marker-end="url(#a)"/>
+    <path class="ln" d="M754 270 C700 300 700 370 660 400" marker-end="url(#a)"/>
+    <text class="m" x="686" y="340">claim, ack</text>
+    <path class="ln" d="M754 430 C710 430 700 430 662 430" marker-end="url(#a)"/>
+    <path class="ln" d="M600 400 C640 370 700 440 754 450" marker-start="url(#a)"/>
+    <text class="m" x="670" y="474">schedule</text>
+    <!-- externals -->
+    <text class="m" x="20" y="358">EXTERNAL</text>
+    <rect class="box" x="20" y="370" width="170" height="44" rx="6"/><text x="34" y="397">Expo push</text>
+    <rect class="box" x="20" y="426" width="170" height="44" rx="6"/><text x="34" y="453">Resend email</text>
+    <line class="ln" x1="254" y1="424" x2="192" y2="392" marker-end="url(#a)"/>
+    <line class="ln" x1="254" y1="436" x2="192" y2="448" marker-end="url(#a)"/>
+   </svg>
+  </div>
+  <figcaption>Mint marks what is new. Everything else exists today. The api role answers requests and never sends push or email itself. The worker role does all work that happens after a commit or at a time.</figcaption>
+ </figure>
+</div></section>
+
+<section class="band" id="today" style="background:var(--soft)"><div class="wrap">
+ <h2>The main change: events survive a crash</h2>
+ <p>Today a commit puts events on an in-memory <code>EventEmitter</code>. If the process stops after the commit, the events are lost. A user does not get the push, and a moderation cascade does not run. Fourteen event types do not go through <code>commitAndEmit</code> at all.</p>
+ <div class="two">
+  <figure>
+   <div class="plate small scroll" style="background:var(--bg)">
+    <svg viewBox="0 0 520 250" role="img" aria-label="Today: the router commits, then emits on an in-memory emitter. Listeners run fire-and-forget. A crash loses the events.">
+     <defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+     <text class="t" x="10" y="22">Today</text>
+     <rect class="box" x="10" y="44" width="110" height="46" rx="4"/><text x="22" y="72">Router</text>
+     <rect class="box" x="10" y="160" width="110" height="46" rx="4"/><text x="22" y="188">Postgres</text>
+     <line class="ln" x1="65" y1="90" x2="65" y2="158" marker-end="url(#b)"/><text class="m" x="72" y="130">commit</text>
+     <rect class="box" x="190" y="44" width="150" height="46" rx="4" style="stroke-dasharray:4 3"/><text x="202" y="66">EventEmitter</text><text class="m" x="202" y="82">in memory</text>
+     <line class="ln" x1="120" y1="67" x2="188" y2="67" marker-end="url(#b)"/><text class="m" x="128" y="60">emit</text>
+     <rect class="box" x="400" y="20" width="110" height="40" rx="4"/><text x="412" y="45">push</text>
+     <rect class="box" x="400" y="76" width="110" height="40" rx="4"/><text x="412" y="101">cascade</text>
+     <line class="ln dash" x1="340" y1="60" x2="398" y2="40" marker-end="url(#b)"/>
+     <line class="ln dash" x1="340" y1="74" x2="398" y2="96" marker-end="url(#b)"/>
+     <text class="m" x="400" y="136">void · no retry</text>
+     <path class="ln" d="M230 120 l24 24 m0 -24 l-24 24" style="stroke-width:3"/>
+     <text x="264" y="130">process stops</text><text class="m" x="264" y="148">= events lost</text>
+     <text class="m" x="190" y="196">14 event types skip the tx:</text>
+     <text class="m" x="190" y="214">profile, messaging, warn, flag</text>
+    </svg>
+   </div>
+   <figcaption>The dashed path has no persistence. The handlers in moderation also write with the ambient db, outside any transaction.</figcaption>
+  </figure>
+  <figure>
+   <div class="plate small scroll" style="background:var(--bg)">
+    <svg viewBox="0 0 520 250" role="img" aria-label="Target: the router writes rows and an outbox row in one transaction. The worker claims the outbox row, runs the handler, and retries on failure.">
+     <defs><marker id="c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+     <text class="t" x="10" y="22">Target</text>
+     <rect class="box" x="10" y="44" width="110" height="46" rx="4"/><text x="22" y="72">Router</text>
+     <rect class="zone" x="10" y="130" width="250" height="90" rx="6"/><text class="m" x="20" y="148">one transaction</text>
+     <rect class="box" x="20" y="158" width="100" height="46" rx="4"/><text x="32" y="186">rows</text>
+     <rect class="new" x="140" y="158" width="110" height="46" rx="4"/><text class="on" x="152" y="186">outbox row</text>
+     <line class="ln" x1="65" y1="90" x2="65" y2="156" marker-end="url(#c)"/>
+     <line class="ln" x1="100" y1="90" x2="180" y2="156" marker-end="url(#c)"/>
+     <rect class="new" x="310" y="158" width="100" height="46" rx="4"/><text class="on" x="322" y="186">worker</text>
+     <line class="ln flow" x1="250" y1="181" x2="308" y2="181"/><polygon points="308,181 300,177 300,185" fill="currentColor"/>
+     <text class="m" x="262" y="172">claim</text>
+     <rect class="box" x="420" y="70" width="90" height="40" rx="4"/><text x="430" y="95">handler</text>
+     <line class="ln" x1="380" y1="158" x2="440" y2="112" marker-end="url(#c)"/>
+     <path class="ln" d="M470 110 C500 160 470 200 412 192" marker-end="url(#c)"/>
+     <text class="m" x="440" y="160">fail →</text><text class="m" x="440" y="176">retry w/ backoff</text>
+     <text class="m" x="300" y="236">at-least-once · handlers idempotent</text>
+    </svg>
+   </div>
+   <figcaption>The outbox row commits with the state, or not at all. The worker marks it done only after the handler succeeds. Handlers must accept the same event two times.</figcaption>
+  </figure>
+ </div>
+</div></section>
+
+<section class="band" id="moves"><div class="wrap">
+ <h2>Seven moves</h2>
+ <p>Each move is small enough for one or two pull requests. Each move keeps the patterns that ADR-0001 to ADR-0004 accepted.</p>
+
+ <article class="move">
+  <div>
+   <span class="n">Move 1</span>
+   <h3>Add a contracts package with no side effects</h3>
+   <p>The clients copy server shapes by hand. Native and web have two copies of the interest labels. Notification type strings exist in three places. The native layout gets a partner name from a push body with a string replace.</p>
+   <ul class="fx">
+    <li>Put enums, labels, language codes, event names and push payload types in <code>packages/contracts</code>.</li>
+    <li>Do not import <code>env</code> or <code>db</code> there. Then any client can import it at runtime.</li>
+    <li>Replace hand-written DTOs with <code>inferRouterOutputs&lt;AppRouter&gt;</code>.</li>
+    <li>Move the event types out of <code>packages/api</code>. Then <code>notifications</code> no longer depends on <code>api</code>.</li>
+   </ul>
+   <p class="tag">Removes: interest-labels duplicate, notification string drift, body parsing.</p>
+  </div>
+  <figure>
+   <div class="plate small scroll">
+    <svg viewBox="0 0 520 230" role="img" aria-label="Package graph. Native, web, api and notifications all depend on contracts. Notifications no longer depends on api.">
+     <defs><marker id="d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+     <rect class="box" x="20" y="20" width="100" height="40" rx="4"/><text x="34" y="45">native</text>
+     <rect class="box" x="140" y="20" width="100" height="40" rx="4"/><text x="154" y="45">web</text>
+     <rect class="box" x="280" y="20" width="100" height="40" rx="4"/><text x="294" y="45">api</text>
+     <rect class="box" x="400" y="20" width="110" height="40" rx="4"/><text x="412" y="45">notifications</text>
+     <rect class="new" x="140" y="160" width="240" height="46" rx="4"/><text class="on t" x="156" y="188">contracts</text><text class="on" x="250" y="188">pure TS</text>
+     <line class="ln" x1="70" y1="60" x2="180" y2="158" marker-end="url(#d)"/>
+     <line class="ln" x1="190" y1="60" x2="220" y2="158" marker-end="url(#d)"/>
+     <line class="ln" x1="330" y1="60" x2="300" y2="158" marker-end="url(#d)"/>
+     <line class="ln" x1="455" y1="60" x2="350" y2="158" marker-end="url(#d)"/>
+     <line class="ln dash" x1="400" y1="40" x2="382" y2="40"/>
+     <path class="ln" d="M386 30 l10 20 m0 -20 l-10 20" style="stroke-width:2"/>
+     <text class="m" x="392" y="84">no longer imports api</text>
+     <text class="m" x="20" y="110">type-only today: AppRouter</text>
+    </svg>
+   </div>
+   <figcaption>The arrow from notifications to api disappears. All four packages meet at one pure package.</figcaption>
+  </figure>
+ </article>
+
+ <article class="move">
+  <div>
+   <span class="n">Move 2</span>
+   <h3>Make context boundaries a lint rule, not a habit</h3>
+   <p>Each context has a schema file. Nothing stops a context from writing another context's tables. Identity writes meetups and conversations during account deletion. Moderation handlers write the same tables.</p>
+   <ul class="fx">
+    <li>A context reads another context only through that context's <code>index.ts</code> query functions.</li>
+    <li>A context changes another context's data only through an event and a handler that the owner writes.</li>
+    <li>Use <code>dependency-cruiser</code> in CI to block other imports.</li>
+   </ul>
+   <p class="tag">The bulk cascade update stays a bulk update. Round 4 decided this. Only its owner changes: Scheduling writes it.</p>
+  </div>
+  <figure>
+   <div class="scroll">
+    <table class="mx" aria-label="Cross-context table access today">
+     <thead><tr><th>reader → owner</th><th>Identity</th><th>Matching</th><th>Scheduling</th><th>Conversation</th><th>Moderation</th></tr></thead>
+     <tbody>
+      <tr><th>Identity</th><td class="self"></td><td></td><td class="w">W</td><td class="w">W</td><td class="r">R</td></tr>
+      <tr><th>Matching</th><td class="r">R</td><td class="self"></td><td class="r">R</td><td></td><td></td></tr>
+      <tr><th>Scheduling</th><td></td><td class="w">W</td><td class="self"></td><td class="r">api</td><td></td></tr>
+      <tr><th>Conversation</th><td></td><td></td><td class="r">R</td><td class="self"></td><td></td></tr>
+      <tr><th>Moderation</th><td></td><td></td><td class="w">W</td><td class="w">W</td><td class="self"></td></tr>
+     </tbody>
+    </table>
+   </div>
+   <figcaption>Black cells are direct writes into another context's tables. They become events. Grey R cells become calls to a public query. "api" is the one access that already uses a public function. Every context also reads <code>user</code> from auth, which stays shared.</figcaption>
+  </figure>
+ </article>
+
+ <article class="move">
+  <div>
+   <span class="n">Move 3</span>
+   <h3>Put a transactional outbox behind <code>commitAndEmit</code></h3>
+   <p>The unit of work already has one seam for "write, then emit". Its own comment names the outbox as the next step. The callers do not change.</p>
+   <ul class="fx">
+    <li>Add an <code>outbox</code> table: id, name, payload, created_at, attempts, done_at.</li>
+    <li><code>commitAndEmit</code> inserts the buffered events in the same transaction.</li>
+    <li>Send all 14 direct <code>domainEvents.emit</code> calls through <code>commitAndEmit</code>. Start with <code>softDeleteAccount</code> and <code>respondToOptIn</code>, which do many writes.</li>
+    <li>Delete the 10 events that have no subscriber, or give each a reason to exist.</li>
+   </ul>
+   <p class="tag">Tests: the pg-mem harness reads the outbox table. This is easier to assert than an emitter.</p>
+  </div>
+  <figure>
+<pre class="tree">commitAndEmit(work)
+  BEGIN
+    work(tx)            → rows
+    insert outbox       → <b>event rows</b>
+  COMMIT
+
+worker loop
+  SELECT … FROM outbox
+    WHERE done_at IS NULL
+    FOR UPDATE SKIP LOCKED
+    LIMIT 50
+  run handler(name, payload)
+  ok   → done_at = now()
+  fail → attempts++, retry later
+  attempts &gt; 8 → dead, log to Sentry</pre>
+   <figcaption><code>SKIP LOCKED</code> lets two workers run without a lock conflict. One worker is enough today.</figcaption>
+  </figure>
+ </article>
+
+ <article class="move">
+  <div>
+   <span class="n">Move 4</span>
+   <h3>Add a job runner for everything that happens at a time</h3>
+   <p>No code runs unless a user makes a request. Reminders do not exist. Stale requests stay pending forever. The SPEC retention rules (1 year, 2 years, 60 days) have no code.</p>
+   <ul class="fx">
+    <li>Use <code>pg-boss</code>. It stores jobs in Postgres, so you add no Redis.</li>
+    <li>Handlers schedule jobs from events. Example: <code>MeetupConfirmed</code> schedules a reminder.</li>
+    <li>A cancel event deletes the job, or the job checks the state when it runs.</li>
+    <li>Nightly cron jobs do retention and purge.</li>
+   </ul>
+  </div>
+  <figure>
+   <ol class="tl" aria-label="Life of one meetup with timed jobs">
+    <li><time>T − 24 h</time><div>Reminder push to both students<small>scheduled by MeetupConfirmed</small></div></li>
+    <li><time>T</time><div>Meetup at the venue</div></li>
+    <li><time>T + 2 h</time><div>Attendance prompt push<small>today the client finds <code>isPast</code> when it reads</small></div></li>
+    <li><time>T + 7 d</time><div>No report → mark as not reported, close it</div></li>
+    <li><time>+ 72 h</time><div>Pending proposal expires<small>proposed value</small></div></li>
+    <li><time>+ 14 d</time><div>Pending match request expires<small>proposed value</small></div></li>
+    <li><time>nightly</time><div>Retention: inactive 1 y, purge ≤ 60 d after deletion<small>SPEC.md "Data Retention"</small></div></li>
+   </ol>
+  </figure>
+ </article>
+
+ <article class="move">
+  <div>
+   <span class="n">Move 5</span>
+   <h3>Run the same image in two roles</h3>
+   <p>Today one process answers requests and runs listeners. It also runs migrations at boot. A slow push send shares the event loop with user requests.</p>
+   <ul class="fx">
+    <li>Use one Docker image. <code>ROLE=api</code> starts Hono. <code>ROLE=worker</code> starts the relay and pg-boss.</li>
+    <li>Run migrations as a one-shot Dokploy step before both roles start.</li>
+    <li>Make <code>apps/server</code> the only place that reads env and builds the db client. Packages get them as arguments. This removes the lazy-import trick in <code>DbTokenStore</code>.</li>
+    <li>Move the moderator list from <code>MODERATOR_EMAILS</code> to a <code>role</code> column.</li>
+   </ul>
+  </div>
+  <figure>
+<pre class="tree">apps/server/src/
+  main.ts          reads ROLE
+  <b>compose.ts</b>       env → db → contexts → handlers
+  api.ts           Hono, auth gate, tRPC
+  <b>worker.ts</b>        outbox relay + pg-boss
+  migrate.ts       one-shot
+
+Dokploy
+  migrate  (run once per deploy)
+  api      ROLE=api     · 1+ replicas
+  <b>worker   ROLE=worker  · 1 replica</b></pre>
+   <figcaption>A composition root removes the import-time env problem. Pure packages become simple to test.</figcaption>
+  </figure>
+ </article>
+
+ <article class="move">
+  <div>
+   <span class="n">Move 6</span>
+   <h3>Slice the native app by feature and own the cache keys</h3>
+   <p>The native app groups code by type. About 40 call sites invalidate queries by hand. Each mutation must remember which lists it changes. Four screens are over 500 lines.</p>
+   <ul class="fx">
+    <li>One folder per feature: screens, components, hooks, view-model, <code>keys.ts</code>.</li>
+    <li>Each feature exports one <code>invalidate&lt;Feature&gt;()</code> function. Mutations call it.</li>
+    <li>A push in the foreground calls the same function. Then the screen updates.</li>
+    <li>Keep <code>app/</code> as thin route files that import a feature screen.</li>
+   </ul>
+  </div>
+  <figure>
+<pre class="tree">apps/native/
+  app/                 thin expo-router files
+  features/
+    <b>onboarding/</b>   wizard, use-onboarding-flow
+    <b>matching/</b>     matches, match-card, keys.ts
+    <b>meetups/</b>      meetup-flow, cards, keys.ts
+    <b>chat/</b>         list, thread, keys.ts
+    <b>profile/</b>      profile-modal → 3 parts
+    <b>practice/</b>     conversation starters
+  shared/              ui, trpc, auth, dates
+  push/                tap router uses contracts</pre>
+   <figcaption>The feature names match the server contexts. One word means one thing in both places.</figcaption>
+  </figure>
+ </article>
+
+ <article class="move">
+  <div>
+   <span class="n">Move 7</span>
+   <h3>Give the web app one job per route tree</h3>
+   <p>The web app holds a public site, an admin console and old student pages. The student pages (<code>/dashboard</code>, <code>/suggestions</code>, <code>/partner/$id</code>) copy what the native app does.</p>
+   <ul class="fx">
+    <li>Delete the student pages, or confirm that a user needs them.</li>
+    <li>Keep two route trees: <code>/</code> public and <code>/admin</code> behind the role guard.</li>
+    <li>Split into two apps only if the admin console needs its own deploy or domain.</li>
+   </ul>
+  </div>
+  <figure>
+<pre class="tree">apps/web/src/routes/
+  index, privacy, terms, community-code,
+  child-safety, delete-account
+  <b>admin/</b>   users, locations, alumni,
+           reports, flags, flags/$flagId
+  <s>dashboard, suggestions, partner/$id</s></pre>
+   <figcaption>The moderator routes move under <code>admin/</code>. Struck-through routes go away.</figcaption>
+  </figure>
+ </article>
+</div></section>
+
+<section class="band" id="rejected" style="background:var(--soft)"><div class="wrap">
+ <h2>Options I looked at and rejected</h2>
+ <p>The target size is 100+ active users in one university community. A small team builds it. Each option below adds operations work that this size does not need.</p>
+ <div class="scroll">
+ <table class="stack no">
+  <thead><tr><th>Option</th><th>Why not now</th><th>When to look again</th></tr></thead>
+  <tbody>
+   <tr><td>Microservices</td><td>The contexts share one transaction in many flows, for example meetup completion promotes a match. Network calls break that.</td><td>A context needs its own scale or team.</td></tr>
+   <tr><td>Kafka, Redis, SQS</td><td>Postgres <code>SKIP LOCKED</code> and pg-boss do the same job at this volume with no new service.</td><td>Many thousands of events per second.</td></tr>
+   <tr><td>Event sourcing</td><td>The aggregates already return events. Current-state tables plus an outbox give the audit you need.</td><td>Moderation needs a full legal history.</td></tr>
+   <tr><td>WebSockets for chat</td><td>Messaging opens only after a meetup. Chat volume is low. A 5 s poll on an open thread is acceptable.</td><td>Users report lag, or chat becomes central. Then use SSE fed by the outbox.</td></tr>
+   <tr><td>Separate read database</td><td>The read models are already separate modules on the same database. That is enough CQRS.</td><td>Read queries slow down writes.</td></tr>
+   <tr><td>Replace tRPC</td><td>Both clients are TypeScript. tRPC gives types with no code generation.</td><td>A third-party client needs a public API.</td></tr>
+  </tbody>
+ </table>
+ </div>
+</div></section>
+
+<section class="band" id="roadmap"><div class="wrap">
+ <h2>Roadmap: four phases, each one safe to stop after</h2>
+ <div class="road">
+  <div><h3>Phase 1 · Contracts</h3><span class="w">about 1 week</span>
+   <ol><li>Create <code>packages/contracts</code></li><li>Move labels, enums, event names</li><li>Use <code>inferRouterOutputs</code> in clients</li><li>Add dependency-cruiser to CI</li></ol></div>
+  <div><h3>Phase 2 · Outbox</h3><span class="w">about 1–2 weeks</span>
+   <ol><li>Outbox table + relay in-process</li><li>Send the 14 direct emits through <code>commitAndEmit</code></li><li>Make handlers idempotent</li><li>Cross-context writes become events</li></ol></div>
+  <div><h3>Phase 3 · Worker + jobs</h3><span class="w">about 2 weeks</span>
+   <ol><li>Composition root, <code>ROLE</code> switch</li><li>pg-boss spike on Bun</li><li>Reminder, expiry, attendance jobs</li><li>Retention purge + role column</li></ol></div>
+  <div><h3>Phase 4 · Clients</h3><span class="w">about 2 weeks</span>
+   <ol><li>Native <code>features/</code> folders</li><li>Per-feature keys + invalidate</li><li>Push in foreground invalidates</li><li>Web route trees, delete student pages</li></ol></div>
+ </div>
+ <p style="margin-top:14px" class="tag">Phase 1 has no dependency and gives the most value for each hour. Phase 2 must come before Phase 3, because jobs start from events. Phase 4 can run next to Phases 2 and 3.</p>
+</div></section>
+
+<section class="band" id="risks" style="background:var(--soft)"><div class="wrap">
+ <h2>Risks and open questions</h2>
+ <div class="scroll">
+ <table class="stack">
+  <thead><tr><th>Item</th><th>Effect</th><th>Action</th></tr></thead>
+  <tbody>
+   <tr><td>pg-boss on Bun</td><td>pg-boss is written for Node and <code>pg</code>. It is not tested on Bun here.</td><td>Do a one-day spike first. Fallback: a 60-line <code>SKIP LOCKED</code> poller.</td></tr>
+   <tr><td>pg-mem has no rollback</td><td>Tests cannot prove that the outbox row and the state roll back together (ADR-0002).</td><td>Add one test against real Postgres in CI for <code>commitAndEmit</code>.</td></tr>
+   <tr><td>At-least-once delivery</td><td>A handler can run two times. A student can get two pushes.</td><td>Store the outbox id with each push, and skip a known id.</td></tr>
+   <tr><td>Expiry periods</td><td>72 h and 14 d are my proposals. They change the product.</td><td>Decide with the product owner before Phase 3.</td></tr>
+   <tr><td>Web student pages</td><td>Someone can use them today.</td><td>Check the access logs before you delete them.</td></tr>
+  </tbody>
+ </table>
+ </div>
+ <p style="margin-top:14px" class="tag">Source: a read-only survey of the repository on 2026-12-09, after the round-4 refactors (PRs #487–#490). Numbers are counts from the code, not estimates.</p>
+</div></section>
+</main>
+</body>
+</html>

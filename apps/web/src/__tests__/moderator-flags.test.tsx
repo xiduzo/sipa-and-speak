@@ -7,7 +7,7 @@
  *   - Detail view removed-Student notice (delegated to moderator-flag-detail.test.tsx)
  */
 import { render, screen } from "@testing-library/react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => () => null,
@@ -38,7 +38,7 @@ vi.mock("@/utils/trpc", () => ({
   },
 }));
 
-import React from "react";
+import type React from "react";
 
 // Pure view component mirroring the queue screen logic
 function FlagQueueView({
@@ -65,7 +65,7 @@ function FlagQueueView({
       ) : (
         <ul>
           {flags.map((flag) => (
-            <li key={flag.flagId} data-testid={`flag-entry-${flag.flagId}`}>
+            <li data-testid={`flag-entry-${flag.flagId}`} key={flag.flagId}>
               <a href={`/moderator/flags/${flag.flagId}`}>
                 <span data-testid="student-name">
                   {flag.flaggedStudent.name ?? "Removed student"}
@@ -89,13 +89,13 @@ describe("#84 — Empty queue and edge states", () => {
     render(<FlagQueueView flags={[]} isLoading={false} />);
 
     expect(screen.getByTestId("empty-queue")).toHaveTextContent(
-      "No open flags. All caught up!",
+      "No open flags. All caught up!"
     );
   });
 
   it("renders without error when queue returns empty array", () => {
     expect(() =>
-      render(<FlagQueueView flags={[]} isLoading={false} />),
+      render(<FlagQueueView flags={[]} isLoading={false} />)
     ).not.toThrow();
   });
 
@@ -128,7 +128,7 @@ describe("#84 — Empty queue and edge states", () => {
     render(<FlagQueueView flags={flags} isLoading={false} />);
 
     expect(screen.getByTestId("student-name")).toHaveTextContent(
-      "Removed student",
+      "Removed student"
     );
   });
 });

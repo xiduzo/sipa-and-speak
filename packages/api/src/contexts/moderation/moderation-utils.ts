@@ -5,7 +5,10 @@
 
 // #67 — Validation message map for flag-submission errors
 
-export const FLAG_VALIDATION_MESSAGES: Record<"SELF_FLAG" | "DUPLICATE_OPEN_FLAG", string> = {
+export const FLAG_VALIDATION_MESSAGES: Record<
+  "SELF_FLAG" | "DUPLICATE_OPEN_FLAG",
+  string
+> = {
   SELF_FLAG: "You cannot flag yourself.",
   DUPLICATE_OPEN_FLAG: "A report against this Student is already under review.",
 };
@@ -26,16 +29,16 @@ export function normalizeEmail(email: string): string {
 // #78 — Moderator flag-queue projection
 
 export interface FlagQueueRow {
+  createdAt: Date;
   id: string;
+  reason: string;
   targetId: string;
   targetName: string | null;
-  reason: string;
-  createdAt: Date;
 }
 
 export interface FlagQueueEntry {
-  flagId: string;
   flaggedStudent: { id: string; name: string | null };
+  flagId: string;
   reason: string;
   submittedAt: string;
 }
@@ -55,29 +58,38 @@ export function buildFlagQueueEntry(row: FlagQueueRow): FlagQueueEntry {
 // #80 — Moderator flag-detail projection
 
 export interface FlagDetailRow {
+  createdAt: Date;
+  detail: string | null;
   id: string;
+  reason: string;
   targetId: string;
   targetName: string | null;
   targetStatus: string | null; // #100 — studentStatus from user table
-  reason: string;
-  detail: string | null;
-  createdAt: Date;
 }
 
 export interface PriorFlagRow {
-  reason: string;
-  outcome: string | null;
   createdAt: Date;
+  outcome: string | null;
+  reason: string;
   resolvedAt?: Date | null; // #90 — actual resolution timestamp; falls back to createdAt for legacy rows
 }
 
 export interface FlagDetailEntry {
-  flagId: string;
-  flaggedStudent: { id: string; name: string | null; removed: boolean; suspended: boolean };
-  reason: string;
   detail: string | null;
+  flaggedStudent: {
+    id: string;
+    name: string | null;
+    removed: boolean;
+    suspended: boolean;
+  };
+  flagId: string;
+  priorFlags: Array<{
+    reason: string;
+    outcome: string | null;
+    resolvedAt: string;
+  }>;
+  reason: string;
   submittedAt: string;
-  priorFlags: Array<{ reason: string; outcome: string | null; resolvedAt: string }>;
 }
 
 /**
@@ -87,7 +99,7 @@ export interface FlagDetailEntry {
  */
 export function buildFlagDetail(
   flag: FlagDetailRow,
-  priorFlags: PriorFlagRow[],
+  priorFlags: PriorFlagRow[]
 ): FlagDetailEntry {
   return {
     flagId: flag.id,

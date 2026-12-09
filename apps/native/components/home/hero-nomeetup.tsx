@@ -1,27 +1,34 @@
 import { Pressable, Text, View } from "react-native";
 
 import { getLanguageCode } from "@/utils/language-flags";
-import { CARD, GOLD } from "./tokens";
 import type { DiscoverPartner } from "./home-state";
+import { CARD, GOLD } from "./tokens";
 
 function uniqueLanguageCodes(partners: DiscoverPartner[]): string[] {
   const set = new Set<string>();
   for (const p of partners) {
     const native = p.spokenLanguages.find((l) => l.proficiency === "native");
     const lang = native?.language ?? p.spokenLanguages[0]?.language;
-    if (lang) set.add(getLanguageCode(lang));
+    if (lang) {
+      set.add(getLanguageCode(lang));
+    }
   }
   return Array.from(set);
 }
 
-type Props = {
-  matchCount: number;
-  partners: DiscoverPartner[];
+interface Props {
   daysIdle?: number | null;
+  matchCount: number;
   onFindPartner: () => void;
-};
+  partners: DiscoverPartner[];
+}
 
-export function HeroNoMeetup({ matchCount, partners, daysIdle, onFindPartner }: Props) {
+export function HeroNoMeetup({
+  matchCount,
+  partners,
+  daysIdle,
+  onFindPartner,
+}: Props) {
   const langCodes = uniqueLanguageCodes(partners).slice(0, 4);
   const subline =
     daysIdle && daysIdle >= 7
@@ -46,9 +53,9 @@ export function HeroNoMeetup({ matchCount, partners, daysIdle, onFindPartner }: 
       </Text>
 
       <View
-        testID="find-partner-card"
-        className="rounded-3xl mt-8 p-5"
+        className="mt-8 rounded-3xl p-5"
         style={{ backgroundColor: CARD }}
+        testID="find-partner-card"
       >
         <View className="flex-row items-center gap-4">
           <View
@@ -79,18 +86,18 @@ export function HeroNoMeetup({ matchCount, partners, daysIdle, onFindPartner }: 
           </View>
         </View>
         <Pressable
-          testID="find-partner-button"
-          onPress={onFindPartner}
+          className="mt-4 items-center justify-center rounded-full"
           disabled={matchCount === 0}
-          className="items-center justify-center rounded-full mt-4"
+          onPress={onFindPartner}
           style={{
             height: 52,
             backgroundColor: GOLD,
             opacity: matchCount === 0 ? 0.5 : 1,
           }}
+          testID="find-partner-button"
         >
           <Text className="font-manrope-bold" style={{ fontSize: 16 }}>
-            Find a buddy  →
+            Find a buddy →
           </Text>
         </Pressable>
       </View>

@@ -12,15 +12,18 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { domainEvents } from "@sip-and-speak/api/domain-events";
 import { InMemoryDelivery, setDelivery } from "../delivery";
+import {
+  registerNotificationHandlers,
+  settleNotifications,
+} from "../dispatcher";
 import { InMemoryTokenStore, setTokenStore } from "../recipe";
-import { registerNotificationHandlers } from "../dispatcher";
 
 const ORIGINAL_PROPOSER_ID = "orig-proposer-123"; // becomes newReceiverId after counter
 
 const delivery = new InMemoryDelivery();
 const tokens = new InMemoryTokenStore();
 
-const flush = () => new Promise((r) => setTimeout(r, 10));
+const flush = settleNotifications;
 
 describe("handleMeetupCounterProposed", () => {
   beforeEach(() => {
@@ -32,12 +35,15 @@ describe("handleMeetupCounterProposed", () => {
     registerNotificationHandlers();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await settleNotifications();
     domainEvents.removeAllListeners();
   });
 
   it("notifies the original proposer (new receiver) of the counter-proposal", async () => {
-    tokens.set(ORIGINAL_PROPOSER_ID, [{ id: "token-1", token: "ExponentPushToken[orig-proposer]" }]);
+    tokens.set(ORIGINAL_PROPOSER_ID, [
+      { id: "token-1", token: "ExponentPushToken[orig-proposer]" },
+    ]);
 
     domainEvents.emit("MeetupCounterProposed", {
       meetupId: "meetup-1",

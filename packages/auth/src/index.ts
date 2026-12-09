@@ -1,5 +1,5 @@
 import { expo } from "@better-auth/expo";
-import { polar, checkout, portal } from "@polar-sh/better-auth";
+import { checkout, polar, portal } from "@polar-sh/better-auth";
 import { createDb } from "@sip-and-speak/db";
 import * as schema from "@sip-and-speak/db/schema/auth";
 import { env } from "@sip-and-speak/env/server";
@@ -21,7 +21,7 @@ export function createAuth() {
     database: drizzleAdapter(db, {
       provider: "pg",
 
-      schema: schema,
+      schema,
     }),
     databaseHooks: {
       session: {
@@ -48,9 +48,16 @@ export function createAuth() {
               // Privacy Statement because it runs in sandbox (not production member
               // data). It MUST be added as a sub-processor (US, SCCs, GDPR Art. 46)
               // on /privacy before Polar is enabled in production.
-              await polarClient.customers.create({ email: user.email, name: user.name ?? undefined });
+              await polarClient.customers.create({
+                email: user.email,
+                name: user.name ?? undefined,
+              });
             } catch (e) {
-              console.error("[polar] customer creation failed for", user.email, e instanceof Error ? e.message : e);
+              console.error(
+                "[polar] customer creation failed for",
+                user.email,
+                e instanceof Error ? e.message : e
+              );
             }
           },
         },
@@ -61,7 +68,12 @@ export function createAuth() {
       "sip-and-speak://",
       "exp://*",
       ...(env.NODE_ENV === "development"
-        ? ["exp://", "exp://**", "exp://192.168.*.*:*/**", "http://localhost:8081"]
+        ? [
+            "exp://",
+            "exp://**",
+            "exp://192.168.*.*:*/**",
+            "http://localhost:8081",
+          ]
         : []),
     ],
     emailAndPassword: {
@@ -104,7 +116,7 @@ export function createAuth() {
             console.log(`[OTP] ${type} → ${email}: ${otp}`);
           }
 
-          if (!resend || !env.RESEND_FROM) {
+          if (!(resend && env.RESEND_FROM)) {
             return;
           }
 
@@ -118,7 +130,11 @@ export function createAuth() {
               text: rendered.text,
             });
           } catch (e) {
-            console.error("[resend] OTP send failed for", email, e instanceof Error ? e.message : e);
+            console.error(
+              "[resend] OTP send failed for",
+              email,
+              e instanceof Error ? e.message : e
+            );
           }
         },
       }),

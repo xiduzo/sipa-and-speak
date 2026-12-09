@@ -3,7 +3,6 @@
  * "agree" (Terms of Use, Community Code) from "acknowledge" (Privacy Statement).
  */
 import { render, screen } from "@testing-library/react-native";
-import React from "react";
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({ replace: jest.fn(), push: jest.fn() }),
@@ -30,19 +29,19 @@ describe("#457 — enrolment consent wording", () => {
     // verb can drift onto the wrong document.
     expect(
       screen.getByText(
-        "By joining you agree to our Terms of Use and Community Code, and acknowledge our Privacy Statement.",
-      ),
+        "By joining you agree to our Terms of Use and Community Code, and acknowledge our Privacy Statement."
+      )
     ).toBeTruthy();
   });
 
   it("uses 'agree to' for the contractual documents", () => {
     render(<EnrolmentScreen />);
-    expect(screen.getByText(/agree to our/)).toBeTruthy();
+    expect(screen.getByText(/agree to our/u)).toBeTruthy();
   });
 
   it("uses 'acknowledge' only for the Privacy Statement", () => {
     render(<EnrolmentScreen />);
-    expect(screen.getByText(/, and acknowledge our/)).toBeTruthy();
+    expect(screen.getByText(/, and acknowledge our/u)).toBeTruthy();
   });
 
   it("keeps Terms of Use, Community Code, and Privacy Statement as discrete named documents", () => {

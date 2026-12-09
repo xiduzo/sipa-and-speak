@@ -11,14 +11,18 @@
  */
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { domainEvents } from "@sip-and-speak/api/domain-events";
-import { InMemoryDelivery, setDelivery, type NotificationDelivery } from "../delivery";
+import type { NotificationDelivery } from "../delivery";
+import { InMemoryDelivery, setDelivery } from "../delivery";
+import {
+  registerNotificationHandlers,
+  settleNotifications,
+} from "../dispatcher";
 import { InMemoryTokenStore, setTokenStore } from "../recipe";
-import { registerNotificationHandlers } from "../dispatcher";
 
 const delivery = new InMemoryDelivery();
 const tokens = new InMemoryTokenStore();
 
-const flush = () => new Promise((r) => setTimeout(r, 10));
+const flush = settleNotifications;
 
 describe("handleStudentRemovedNotify (#112)", () => {
   beforeEach(() => {
@@ -30,35 +34,61 @@ describe("handleStudentRemovedNotify (#112)", () => {
     registerNotificationHandlers();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await settleNotifications();
     domainEvents.removeAllListeners();
   });
 
   it("sends push notification to removed Student", async () => {
-    tokens.set("student-1", [{ id: "tok-removed", token: "ExponentPushToken[removed-student]" }]);
-    domainEvents.emit("StudentRemoved", { flagId: "flag-1", targetId: "student-1", moderatorId: "mod-1", removedAt: new Date() });
+    tokens.set("student-1", [
+      { id: "tok-removed", token: "ExponentPushToken[removed-student]" },
+    ]);
+    domainEvents.emit("StudentRemoved", {
+      flagId: "flag-1",
+      targetId: "student-1",
+      moderatorId: "mod-1",
+      removedAt: new Date(),
+    });
     await flush();
-    const batch = delivery.sent.find((b) => b[0]?.title === "Your account has been removed");
+    const batch = delivery.sent.find(
+      (b) => b[0]?.title === "Your account has been removed"
+    );
     expect(batch).toBeDefined();
     expect(batch![0]!.to).toBe("ExponentPushToken[removed-student]");
   });
 
   it("no notification sent when Student has no device token", async () => {
-    domainEvents.emit("StudentRemoved", { flagId: "flag-2", targetId: "student-2", moderatorId: "mod-1", removedAt: new Date() });
+    domainEvents.emit("StudentRemoved", {
+      flagId: "flag-2",
+      targetId: "student-2",
+      moderatorId: "mod-1",
+      removedAt: new Date(),
+    });
     await flush();
-    const batch = delivery.sent.find((b) => b[0]?.title === "Your account has been removed");
+    const batch = delivery.sent.find(
+      (b) => b[0]?.title === "Your account has been removed"
+    );
     expect(batch).toBeUndefined();
   });
 
   it("notification failure does not throw — removal stands", async () => {
-    const errorSpy = spyOn(console, "error").mockImplementation(() => undefined);
+    const errorSpy = spyOn(console, "error").mockImplementation(
+      () => undefined
+    );
     const failing: NotificationDelivery = {
       send: () => Promise.reject(new Error("Expo push failed")),
     };
     setDelivery(failing);
-    tokens.set("student-3", [{ id: "tok-3", token: "ExponentPushToken[student-3]" }]);
+    tokens.set("student-3", [
+      { id: "tok-3", token: "ExponentPushToken[student-3]" },
+    ]);
     // Should not throw / produce an unhandled rejection
-    domainEvents.emit("StudentRemoved", { flagId: "flag-3", targetId: "student-3", moderatorId: "mod-1", removedAt: new Date() });
+    domainEvents.emit("StudentRemoved", {
+      flagId: "flag-3",
+      targetId: "student-3",
+      moderatorId: "mod-1",
+      removedAt: new Date(),
+    });
     await flush();
     expect(errorSpy).toHaveBeenCalled();
     errorSpy.mockRestore();

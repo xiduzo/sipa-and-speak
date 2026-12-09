@@ -24,7 +24,7 @@ Existing data already encodes phase implicitly:
 returns one of `Registering | IdentitySet | Submitted` by inspecting the
 snapshot fields directly. No new `user.onboardingPhase` column.
 
-Persistence of *eligibility* is kept on `languageProfile.onboardingComplete`
+Persistence of _eligibility_ is kept on `languageProfile.onboardingComplete`
 to preserve the existing read path used elsewhere (no client-visible
 behavior change).
 
@@ -34,7 +34,7 @@ Rejected:
   drift surface between the column and the underlying data; transitions
   would need to be written in two places.
 - **Persisted progression markers + computed phase** — adds complexity for
-  no current benefit; we don't yet need to remember *when* a Student moved
+  no current benefit; we don't yet need to remember _when_ a Student moved
   between phases.
 
 ## Consequences

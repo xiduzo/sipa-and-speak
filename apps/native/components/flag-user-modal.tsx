@@ -1,6 +1,14 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { Modal, Pressable, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { trpc } from "@/utils/trpc";
@@ -14,23 +22,40 @@ const BG = "#F5EFE8";
 const DETAIL_MAX = 450;
 
 const REASONS = [
-  { key: "OFFENSIVE_LANGUAGE" as const, label: "They didn't show up", emoji: "⏰" },
-  { key: "INAPPROPRIATE_BEHAVIOR" as const, label: "Behaviour made me uncomfortable", emoji: "⚠️" },
+  {
+    key: "OFFENSIVE_LANGUAGE" as const,
+    label: "They didn't show up",
+    emoji: "⏰",
+  },
+  {
+    key: "INAPPROPRIATE_BEHAVIOR" as const,
+    label: "Behaviour made me uncomfortable",
+    emoji: "⚠️",
+  },
   { key: "SPAM" as const, label: "Profile seems fake", emoji: "🎭" },
-  { key: "HARASSMENT" as const, label: "Pushed beyond language exchange", emoji: "✋" },
+  {
+    key: "HARASSMENT" as const,
+    label: "Pushed beyond language exchange",
+    emoji: "✋",
+  },
   { key: "OTHER" as const, label: "Something else", isText: true },
 ] as const;
 
 type FlagReason = (typeof REASONS)[number]["key"];
 
 interface Props {
-  visible: boolean;
+  onDismiss: () => void;
   targetId: string;
   targetName: string;
-  onDismiss: () => void;
+  visible: boolean;
 }
 
-export function FlagUserModal({ visible, targetId, targetName, onDismiss }: Props) {
+export function FlagUserModal({
+  visible,
+  targetId,
+  targetName,
+  onDismiss,
+}: Props) {
   const insets = useSafeAreaInsets();
   const [selectedReason, setSelectedReason] = useState<FlagReason | null>(null);
   const [detail, setDetail] = useState("");
@@ -44,7 +69,7 @@ export function FlagUserModal({ visible, targetId, targetName, onDismiss }: Prop
     trpc.moderation.flagStudent.mutationOptions({
       onSuccess: () => setSubmitted(true),
       onError: (err) => setSubmitError(err.message),
-    }),
+    })
   );
 
   function handleReset() {
@@ -77,22 +102,48 @@ export function FlagUserModal({ visible, targetId, targetName, onDismiss }: Prop
 
   return (
     <Modal
-      visible={visible}
       animationType="slide"
-      presentationStyle="pageSheet"
       onRequestClose={handleDismiss}
+      presentationStyle="pageSheet"
+      visible={visible}
     >
       <View style={{ flex: 1, backgroundColor: BG }}>
         {submitted ? (
-          <View testID="flag-confirmation" style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 32, paddingBottom: insets.bottom }}>
-            <Text style={{ fontFamily: "Caveat_700Bold", fontSize: 36, color: WARM_BROWN, textAlign: "center", marginBottom: 12 }}>
+          <View
+            style={{
+              flex: 1,
+              alignItems: "center",
+              justifyContent: "center",
+              paddingHorizontal: 32,
+              paddingBottom: insets.bottom,
+            }}
+            testID="flag-confirmation"
+          >
+            <Text
+              style={{
+                fontFamily: "Caveat_700Bold",
+                fontSize: 36,
+                color: WARM_BROWN,
+                textAlign: "center",
+                marginBottom: 12,
+              }}
+            >
               Report submitted
             </Text>
-            <Text style={{ fontFamily: "Manrope_400Regular", fontSize: 15, color: MUTED, textAlign: "center", lineHeight: 22, marginBottom: 40 }}>
-              A Moderator will review your report within 24h. They won't know you reported.
+            <Text
+              style={{
+                fontFamily: "Manrope_400Regular",
+                fontSize: 15,
+                color: MUTED,
+                textAlign: "center",
+                lineHeight: 22,
+                marginBottom: 40,
+              }}
+            >
+              A Moderator will review your report within 24h. They won't know
+              you reported.
             </Text>
             <Pressable
-              testID="flag-confirmation-done"
               onPress={handleDismiss}
               style={({ pressed }) => ({
                 backgroundColor: pressed ? "#3d2318" : WARM_BROWN,
@@ -100,34 +151,85 @@ export function FlagUserModal({ visible, targetId, targetName, onDismiss }: Prop
                 paddingVertical: 16,
                 paddingHorizontal: 48,
               })}
+              testID="flag-confirmation-done"
             >
-              <Text style={{ fontFamily: "Manrope_700Bold", fontSize: 16, color: BG, letterSpacing: 0.3 }}>
+              <Text
+                style={{
+                  fontFamily: "Manrope_700Bold",
+                  fontSize: 16,
+                  color: BG,
+                  letterSpacing: 0.3,
+                }}
+              >
                 Done
               </Text>
             </Pressable>
           </View>
         ) : (
           <ScrollView
-            contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 16, paddingBottom: insets.bottom + 24 }}
+            contentContainerStyle={{
+              paddingHorizontal: 24,
+              paddingTop: 16,
+              paddingBottom: insets.bottom + 24,
+            }}
             showsVerticalScrollIndicator={false}
           >
             {/* Header label */}
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
-              <Text style={{ fontFamily: "Manrope_500Medium", fontSize: 12, color: MUTED, letterSpacing: 1.5, textTransform: "uppercase" }}>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                marginBottom: 20,
+              }}
+            >
+              <Text
+                style={{
+                  fontFamily: "Manrope_500Medium",
+                  fontSize: 12,
+                  color: MUTED,
+                  letterSpacing: 1.5,
+                  textTransform: "uppercase",
+                }}
+              >
                 Report · {targetName}
               </Text>
-              <TouchableOpacity onPress={handleDismiss} hitSlop={12}>
-                <Text style={{ fontFamily: "Manrope_400Regular", fontSize: 18, color: MUTED }}>✕</Text>
+              <TouchableOpacity hitSlop={12} onPress={handleDismiss}>
+                <Text
+                  style={{
+                    fontFamily: "Manrope_400Regular",
+                    fontSize: 18,
+                    color: MUTED,
+                  }}
+                >
+                  ✕
+                </Text>
               </TouchableOpacity>
             </View>
 
             {/* Title */}
-            <Text style={{ fontFamily: "Caveat_700Bold", fontSize: 38, color: WARM_BROWN, lineHeight: 42, marginBottom: 8 }}>
+            <Text
+              style={{
+                fontFamily: "Caveat_700Bold",
+                fontSize: 38,
+                color: WARM_BROWN,
+                lineHeight: 42,
+                marginBottom: 8,
+              }}
+            >
               What happened?
             </Text>
 
             {/* Subtitle */}
-            <Text style={{ fontFamily: "Manrope_400Regular", fontSize: 14, color: MUTED, lineHeight: 21, marginBottom: 32 }}>
+            <Text
+              style={{
+                fontFamily: "Manrope_400Regular",
+                fontSize: 14,
+                color: MUTED,
+                lineHeight: 21,
+                marginBottom: 32,
+              }}
+            >
               Reports are private. Our moderators review within 24h.
             </Text>
 
@@ -137,9 +239,8 @@ export function FlagUserModal({ visible, targetId, targetName, onDismiss }: Prop
                 const selected = selectedReason === reason.key;
                 return (
                   <TouchableOpacity
-                    key={reason.key}
-                    testID={`reason-${reason.key}`}
                     activeOpacity={0.75}
+                    key={reason.key}
                     onPress={() => {
                       setSelectedReason(reason.key);
                       setNoReasonError(false);
@@ -155,18 +256,29 @@ export function FlagUserModal({ visible, targetId, targetName, onDismiss }: Prop
                       borderColor: selected ? WARM_BROWN : BORDER,
                       backgroundColor: selected ? "#EAE0D4" : CARD_BG,
                     }}
+                    testID={`reason-${reason.key}`}
                   >
-                    <Text style={{
-                      fontFamily: "Manrope_500Medium",
-                      fontSize: 15,
-                      color: selected ? WARM_BROWN : "#5A4A42",
-                      flex: 1,
-                      paddingRight: 12,
-                    }}>
+                    <Text
+                      style={{
+                        fontFamily: "Manrope_500Medium",
+                        fontSize: 15,
+                        color: selected ? WARM_BROWN : "#5A4A42",
+                        flex: 1,
+                        paddingRight: 12,
+                      }}
+                    >
                       {reason.label}
                     </Text>
                     {"isText" in reason ? (
-                      <Text style={{ fontFamily: "Manrope_400Regular", fontSize: 16, color: MUTED }}>···</Text>
+                      <Text
+                        style={{
+                          fontFamily: "Manrope_400Regular",
+                          fontSize: 16,
+                          color: MUTED,
+                        }}
+                      >
+                        ···
+                      </Text>
                     ) : (
                       <Text style={{ fontSize: 20 }}>{reason.emoji}</Text>
                     )}
@@ -176,20 +288,27 @@ export function FlagUserModal({ visible, targetId, targetName, onDismiss }: Prop
             </View>
 
             {noReasonError && (
-              <Text testID="no-reason-error" style={{ fontFamily: "Manrope_400Regular", fontSize: 13, color: "#C0392B", marginBottom: 12 }}>
+              <Text
+                style={{
+                  fontFamily: "Manrope_400Regular",
+                  fontSize: 13,
+                  color: "#C0392B",
+                  marginBottom: 12,
+                }}
+                testID="no-reason-error"
+              >
                 Please select a reason to continue.
               </Text>
             )}
 
             {/* Optional detail */}
             <TextInput
-              testID="flag-detail-input"
-              value={detail}
-              onChangeText={setDetail}
-              placeholder="Add more detail (optional)…"
+              maxLength={DETAIL_MAX + 10}
               multiline
               numberOfLines={3}
-              maxLength={DETAIL_MAX + 10}
+              onChangeText={setDetail}
+              placeholder="Add more detail (optional)…"
+              placeholderTextColor={MUTED}
               style={{
                 borderWidth: 1.5,
                 borderColor: BORDER,
@@ -204,10 +323,10 @@ export function FlagUserModal({ visible, targetId, targetName, onDismiss }: Prop
                 minHeight: 72,
                 textAlignVertical: "top",
               }}
-              placeholderTextColor={MUTED}
+              testID="flag-detail-input"
+              value={detail}
             />
             <Text
-              testID={detailTooLong ? "char-count-warning" : "char-count"}
               style={{
                 fontFamily: "Manrope_400Regular",
                 fontSize: 12,
@@ -215,37 +334,66 @@ export function FlagUserModal({ visible, targetId, targetName, onDismiss }: Prop
                 textAlign: "right",
                 marginBottom: 24,
               }}
+              testID={detailTooLong ? "char-count-warning" : "char-count"}
             >
-              {detail.length}/{DETAIL_MAX}{detailTooLong ? " — too long" : ""}
+              {detail.length}/{DETAIL_MAX}
+              {detailTooLong ? " — too long" : ""}
             </Text>
 
             {submitError && (
-              <Text testID="flag-submit-error" style={{ fontFamily: "Manrope_400Regular", fontSize: 13, color: "#C0392B", marginBottom: 16 }}>
+              <Text
+                style={{
+                  fontFamily: "Manrope_400Regular",
+                  fontSize: 13,
+                  color: "#C0392B",
+                  marginBottom: 16,
+                }}
+                testID="flag-submit-error"
+              >
                 {submitError}
               </Text>
             )}
 
             {/* Continue button */}
             <Pressable
-              testID="flag-submit-btn"
-              onPress={handleContinue}
-              disabled={isDisabled}
               accessibilityState={{ disabled: isDisabled }}
+              disabled={isDisabled}
+              onPress={handleContinue}
               style={({ pressed }) => ({
-                backgroundColor: isDisabled ? "#8A7570" : pressed ? "#3d2318" : WARM_BROWN,
+                backgroundColor: isDisabled
+                  ? "#8A7570"
+                  : pressed
+                    ? "#3d2318"
+                    : WARM_BROWN,
                 borderRadius: 100,
                 paddingVertical: 18,
                 alignItems: "center",
                 marginBottom: 16,
               })}
+              testID="flag-submit-btn"
             >
-              <Text style={{ fontFamily: "Manrope_700Bold", fontSize: 16, color: BG, letterSpacing: 0.3 }}>
+              <Text
+                style={{
+                  fontFamily: "Manrope_700Bold",
+                  fontSize: 16,
+                  color: BG,
+                  letterSpacing: 0.3,
+                }}
+              >
                 {flagMutation.isPending ? "Submitting…" : "Continue"}
               </Text>
             </Pressable>
 
             {/* Footer note */}
-            <Text style={{ fontFamily: "Manrope_400Regular", fontSize: 13, color: MUTED, textAlign: "center", lineHeight: 20 }}>
+            <Text
+              style={{
+                fontFamily: "Manrope_400Regular",
+                fontSize: 13,
+                color: MUTED,
+                textAlign: "center",
+                lineHeight: 20,
+              }}
+            >
               They won't know you reported.
             </Text>
           </ScrollView>

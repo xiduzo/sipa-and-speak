@@ -11,32 +11,32 @@ export type ConversationPhase =
   | "awaiting_partner_optin"
   | "declined";
 
-export type OpenChatEntry = {
-  kind: "open";
-  id: string;
+export interface OpenChatEntry {
   conversationId: string;
+  hasUnread: boolean;
+  id: string;
+  kind: "open";
+  lastMessage: { content: string; createdAt: string | Date } | null;
   meetupId: string | null;
   partner: { id: string; name: string; image: string | null } | null;
-  lastMessage: { content: string; createdAt: string | Date } | null;
-  hasUnread: boolean;
-};
+}
 
-export type LockedChatEntry = {
-  kind: "locked";
+export interface LockedChatEntry {
   id: string;
+  kind: "locked";
+  meetupAt: string;
   meetupId: string;
   partner: { id: string; name: string; image: string | null };
-  venue: { id: string; name: string; photoUrl: string | null };
-  meetupAt: string;
   phase: ConversationPhase;
-};
+  venue: { id: string; name: string; photoUrl: string | null };
+}
 
 export type ChatEntry = OpenChatEntry | LockedChatEntry;
 
 /** Subtitle shown under a locked conversation, per phase. */
 export function conversationSubtitle(
   phase: ConversationPhase,
-  partnerName: string,
+  partnerName: string
 ): string {
   const firstName = partnerName.split(" ")[0];
   switch (phase) {

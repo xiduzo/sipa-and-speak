@@ -1,9 +1,9 @@
-import {
-  meetupCardStatus,
-  type MeetupCardStatusInput,
-} from "@/utils/meetup-card-status";
+import type { MeetupCardStatusInput } from "@/utils/meetup-card-status";
+import { meetupCardStatus } from "@/utils/meetup-card-status";
 
-function input(overrides: Partial<MeetupCardStatusInput> = {}): MeetupCardStatusInput {
+function input(
+  overrides: Partial<MeetupCardStatusInput> = {}
+): MeetupCardStatusInput {
   return {
     isPast: false,
     hasReported: false,
@@ -16,13 +16,17 @@ function input(overrides: Partial<MeetupCardStatusInput> = {}): MeetupCardStatus
 
 describe("meetupCardStatus — pill", () => {
   it("past + reported + attended → Met up (mint)", () => {
-    const s = meetupCardStatus(input({ isPast: true, hasReported: true, myAttendance: true }));
+    const s = meetupCardStatus(
+      input({ isPast: true, hasReported: true, myAttendance: true })
+    );
     expect(s.pillLabel).toBe("Met up");
     expect(s.pillTone).toBe("mint");
   });
 
   it("past + reported + not attended → Missed (muted)", () => {
-    const s = meetupCardStatus(input({ isPast: true, hasReported: true, myAttendance: false }));
+    const s = meetupCardStatus(
+      input({ isPast: true, hasReported: true, myAttendance: false })
+    );
     expect(s.pillLabel).toBe("Missed");
     expect(s.pillTone).toBe("muted");
   });
@@ -34,13 +38,17 @@ describe("meetupCardStatus — pill", () => {
   });
 
   it("partner proposed a reschedule → New time (mint)", () => {
-    const s = meetupCardStatus(input({ reschedulePending: true, rescheduleIsFromMe: false }));
+    const s = meetupCardStatus(
+      input({ reschedulePending: true, rescheduleIsFromMe: false })
+    );
     expect(s.pillLabel).toBe("New time");
     expect(s.pillTone).toBe("mint");
   });
 
   it("my reschedule pending → Pending (muted)", () => {
-    const s = meetupCardStatus(input({ reschedulePending: true, rescheduleIsFromMe: true }));
+    const s = meetupCardStatus(
+      input({ reschedulePending: true, rescheduleIsFromMe: true })
+    );
     expect(s.pillLabel).toBe("Pending");
     expect(s.pillTone).toBe("muted");
   });
@@ -53,7 +61,11 @@ describe("meetupCardStatus — pill", () => {
 
   it("past wins over a pending reschedule", () => {
     const s = meetupCardStatus(
-      input({ isPast: true, reschedulePending: true, rescheduleIsFromMe: false }),
+      input({
+        isPast: true,
+        reschedulePending: true,
+        rescheduleIsFromMe: false,
+      })
     );
     expect(s.pillLabel).toBe("Just now");
   });
@@ -68,14 +80,18 @@ describe("meetupCardStatus — reschedule affordances", () => {
   });
 
   it("my reschedule pending → Reschedule pending…, disabled", () => {
-    const s = meetupCardStatus(input({ reschedulePending: true, rescheduleIsFromMe: true }));
+    const s = meetupCardStatus(
+      input({ reschedulePending: true, rescheduleIsFromMe: true })
+    );
     expect(s.rescheduleLabel).toBe("Reschedule pending…");
     expect(s.rescheduleDisabled).toBe(true);
     expect(s.partnerProposedReschedule).toBe(false);
   });
 
   it("partner reschedule pending → Answer, enabled, flagged", () => {
-    const s = meetupCardStatus(input({ reschedulePending: true, rescheduleIsFromMe: false }));
+    const s = meetupCardStatus(
+      input({ reschedulePending: true, rescheduleIsFromMe: false })
+    );
     expect(s.rescheduleLabel).toBe("Answer");
     expect(s.rescheduleDisabled).toBe(false);
     expect(s.partnerProposedReschedule).toBe(true);

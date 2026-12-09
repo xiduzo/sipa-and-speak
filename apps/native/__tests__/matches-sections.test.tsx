@@ -5,8 +5,13 @@
  *   - "Schedule a new moment" action in the matches section
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import React from "react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
+import type React from "react";
 
 const mockPush = jest.fn();
 jest.mock("expo-router", () => ({
@@ -16,7 +21,9 @@ jest.mock("expo-router", () => ({
 jest.mock("@/components/container", () => {
   const { View } = require("react-native");
   return {
-    Container: ({ children }: { children: React.ReactNode }) => <View>{children}</View>,
+    Container: ({ children }: { children: React.ReactNode }) => (
+      <View>{children}</View>
+    ),
   };
 });
 
@@ -55,13 +62,22 @@ jest.mock("@/utils/trpc", () => ({
         }),
       },
       acceptMatchRequest: {
-        mutationOptions: (o?: Record<string, unknown>) => ({ mutationFn: mockAccept, ...(o ?? {}) }),
+        mutationOptions: (o?: Record<string, unknown>) => ({
+          mutationFn: mockAccept,
+          ...(o ?? {}),
+        }),
       },
       declineMatchRequest: {
-        mutationOptions: (o?: Record<string, unknown>) => ({ mutationFn: mockDecline, ...(o ?? {}) }),
+        mutationOptions: (o?: Record<string, unknown>) => ({
+          mutationFn: mockDecline,
+          ...(o ?? {}),
+        }),
       },
       withdrawMatchRequest: {
-        mutationOptions: (o?: Record<string, unknown>) => ({ mutationFn: mockWithdraw, ...(o ?? {}) }),
+        mutationOptions: (o?: Record<string, unknown>) => ({
+          mutationFn: mockWithdraw,
+          ...(o ?? {}),
+        }),
       },
     },
   },
@@ -80,7 +96,7 @@ function renderScreen() {
   return render(
     <QueryClientProvider client={client}>
       <MatchesScreen />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
 }
 
@@ -129,7 +145,9 @@ describe("#9 — Invitations sent section", () => {
 
     renderScreen();
 
-    await waitFor(() => expect(screen.getByText("INVITATIONS SENT")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByText("INVITATIONS SENT")).toBeTruthy()
+    );
     expect(screen.getByTestId("outgoing-request-card")).toBeTruthy();
     expect(screen.getByText("Bob")).toBeTruthy();
 
@@ -147,7 +165,9 @@ describe("#9 — Invitations received section", () => {
 
     renderScreen();
 
-    await waitFor(() => expect(screen.getByText("INVITATIONS RECEIVED")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByText("INVITATIONS RECEIVED")).toBeTruthy()
+    );
     expect(screen.getByText("Cara")).toBeTruthy();
   });
 });
@@ -158,7 +178,9 @@ describe("#9 — Schedule a new moment", () => {
 
     renderScreen();
 
-    await waitFor(() => expect(screen.getByTestId("schedule-new-moment")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByTestId("schedule-new-moment")).toBeTruthy()
+    );
 
     // The existing matches listing is rendered on the same screen.
     expect(screen.getByTestId("matched-partner-card")).toBeTruthy();
@@ -176,7 +198,9 @@ describe("#9 — Schedule a new moment", () => {
 
     renderScreen();
 
-    await waitFor(() => expect(screen.getByTestId("matched-partner-card")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByTestId("matched-partner-card")).toBeTruthy()
+    );
 
     fireEvent.press(screen.getByTestId("matched-partner-card"));
     expect(mockPush).toHaveBeenCalledWith({
@@ -190,7 +214,9 @@ describe("#9 — Schedule a new moment", () => {
 
     renderScreen();
 
-    await waitFor(() => expect(screen.getByText("INVITATIONS SENT")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByText("INVITATIONS SENT")).toBeTruthy()
+    );
     expect(screen.queryByTestId("schedule-new-moment")).toBeNull();
   });
 });
@@ -199,6 +225,8 @@ describe("#9 — empty state", () => {
   it("shows the empty state when nothing is present", async () => {
     renderScreen();
 
-    await waitFor(() => expect(screen.getByText(/No matches yet/i)).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByText(/No matches yet/iu)).toBeTruthy()
+    );
   });
 });

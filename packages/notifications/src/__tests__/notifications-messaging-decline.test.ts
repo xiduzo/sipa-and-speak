@@ -6,8 +6,8 @@
  */
 import { beforeEach, describe, expect, it } from "bun:test";
 import { InMemoryDelivery, setDelivery } from "../delivery";
-import { InMemoryTokenStore, setTokenStore } from "../recipe";
 import { handleMessagingDeclineOutcome } from "../dispatcher";
+import { InMemoryTokenStore, setTokenStore } from "../recipe";
 
 const STUDENT_A_ID = "student-a-id";
 const STUDENT_B_ID = "student-b-id";
@@ -24,10 +24,18 @@ beforeEach(() => {
 
 describe("#142 — Notify both Students on decline outcome", () => {
   it("sends decline notification to both Students", async () => {
-    tokens.set(STUDENT_A_ID, [{ id: "tok-a", token: "ExponentPushToken[alice]" }]);
-    tokens.set(STUDENT_B_ID, [{ id: "tok-b", token: "ExponentPushToken[bob]" }]);
+    tokens.set(STUDENT_A_ID, [
+      { id: "tok-a", token: "ExponentPushToken[alice]" },
+    ]);
+    tokens.set(STUDENT_B_ID, [
+      { id: "tok-b", token: "ExponentPushToken[bob]" },
+    ]);
 
-    await handleMessagingDeclineOutcome({ meetupId: "meetup-1", studentAId: STUDENT_A_ID, studentBId: STUDENT_B_ID });
+    await handleMessagingDeclineOutcome({
+      meetupId: "meetup-1",
+      studentAId: STUDENT_A_ID,
+      studentBId: STUDENT_B_ID,
+    });
 
     expect(delivery.sent).toHaveLength(1);
     const messages = delivery.sent[0]!;
@@ -42,7 +50,11 @@ describe("#142 — Notify both Students on decline outcome", () => {
   });
 
   it("sends no notification when neither Student has a device token", async () => {
-    await handleMessagingDeclineOutcome({ meetupId: "meetup-1", studentAId: STUDENT_A_ID, studentBId: STUDENT_B_ID });
+    await handleMessagingDeclineOutcome({
+      meetupId: "meetup-1",
+      studentAId: STUDENT_A_ID,
+      studentBId: STUDENT_B_ID,
+    });
     expect(delivery.sent).toHaveLength(0);
   });
 });

@@ -13,7 +13,7 @@
  * deliberately split per ADR-0004.
  */
 export function isMutuallyOptedIn(
-  responses: ReadonlyArray<"accept" | "decline" | null>,
+  responses: ReadonlyArray<"accept" | "decline" | null>
 ): boolean {
   return responses.length === 2 && responses.every((r) => r === "accept");
 }
@@ -24,7 +24,7 @@ export function isMutuallyOptedIn(
  * exactly one of the two predicates holds.
  */
 export function isOptInDeclineOutcome(
-  responses: ReadonlyArray<"accept" | "decline" | null>,
+  responses: ReadonlyArray<"accept" | "decline" | null>
 ): boolean {
   return responses.length === 2 && !isMutuallyOptedIn(responses);
 }
@@ -33,8 +33,13 @@ export function isOptInDeclineOutcome(
  * #149 — Computes the new lastReadAt timestamp for a mark-as-read operation.
  * lastReadAt can only move forward — returns the later of existing and now.
  */
-export function computeMarkReadAt(existingLastReadAt: Date | null, now: Date): Date {
-  if (existingLastReadAt === null) return now;
+export function computeMarkReadAt(
+  existingLastReadAt: Date | null,
+  now: Date
+): Date {
+  if (existingLastReadAt === null) {
+    return now;
+  }
   return now > existingLastReadAt ? now : existingLastReadAt;
 }
 
@@ -43,13 +48,33 @@ export function computeMarkReadAt(existingLastReadAt: Date | null, now: Date): D
  * Returns `{ allowed: true }` or `{ allowed: false, error }`.
  */
 export function checkConversationAccess(
-  conv: { user1Id: string; user2Id: string; status: "open" | "suspended" | "closed" } | undefined,
-  senderId: string,
-): { allowed: true } | { allowed: false; error: "CONVERSATION_NOT_FOUND" | "NOT_A_PARTICIPANT" | "CONVERSATION_NOT_OPEN" } {
-  if (!conv) return { allowed: false, error: "CONVERSATION_NOT_FOUND" };
+  conv:
+    | {
+        user1Id: string;
+        user2Id: string;
+        status: "open" | "suspended" | "closed";
+      }
+    | undefined,
+  senderId: string
+):
+  | { allowed: true }
+  | {
+      allowed: false;
+      error:
+        | "CONVERSATION_NOT_FOUND"
+        | "NOT_A_PARTICIPANT"
+        | "CONVERSATION_NOT_OPEN";
+    } {
+  if (!conv) {
+    return { allowed: false, error: "CONVERSATION_NOT_FOUND" };
+  }
   const isParticipant = conv.user1Id === senderId || conv.user2Id === senderId;
-  if (!isParticipant) return { allowed: false, error: "NOT_A_PARTICIPANT" };
-  if (conv.status !== "open") return { allowed: false, error: "CONVERSATION_NOT_OPEN" };
+  if (!isParticipant) {
+    return { allowed: false, error: "NOT_A_PARTICIPANT" };
+  }
+  if (conv.status !== "open") {
+    return { allowed: false, error: "CONVERSATION_NOT_OPEN" };
+  }
   return { allowed: true };
 }
 
@@ -58,11 +83,17 @@ export function checkConversationAccess(
  * Returns `{ valid: true, trimmed }` on success or `{ valid: false, error }` on failure.
  */
 export function validateMessageContent(
-  content: string,
-): { valid: true; trimmed: string } | { valid: false; error: "EMPTY_CONTENT" | "TOO_LONG" } {
+  content: string
+):
+  | { valid: true; trimmed: string }
+  | { valid: false; error: "EMPTY_CONTENT" | "TOO_LONG" } {
   const trimmed = content.trim();
-  if (!trimmed) return { valid: false, error: "EMPTY_CONTENT" };
-  if (trimmed.length > 2000) return { valid: false, error: "TOO_LONG" };
+  if (!trimmed) {
+    return { valid: false, error: "EMPTY_CONTENT" };
+  }
+  if (trimmed.length > 2000) {
+    return { valid: false, error: "TOO_LONG" };
+  }
   return { valid: true, trimmed };
 }
 
@@ -74,10 +105,14 @@ export function validateMessageContent(
 export function computeIsUnread(
   message: { senderId: string; createdAt: Date },
   viewerId: string,
-  lastReadAt: Date | null,
+  lastReadAt: Date | null
 ): boolean {
-  if (message.senderId === viewerId) return false; // own messages always read
-  if (lastReadAt === null) return true; // no read record → all partner messages unread
+  if (message.senderId === viewerId) {
+    return false; // own messages always read
+  }
+  if (lastReadAt === null) {
+    return true; // no read record → all partner messages unread
+  }
   return message.createdAt > lastReadAt;
 }
 
@@ -87,13 +122,25 @@ export function computeIsUnread(
  * avoid leaking whether the conversation exists.
  */
 export function checkReadAccess(
-  conv: { user1Id: string; user2Id: string; status: "open" | "suspended" | "closed" } | undefined,
-  readerId: string,
+  conv:
+    | {
+        user1Id: string;
+        user2Id: string;
+        status: "open" | "suspended" | "closed";
+      }
+    | undefined,
+  readerId: string
 ): { allowed: true } | { allowed: false; error: "NOT_A_PARTICIPANT" } {
-  if (!conv) return { allowed: false, error: "NOT_A_PARTICIPANT" };
+  if (!conv) {
+    return { allowed: false, error: "NOT_A_PARTICIPANT" };
+  }
   const isParticipant = conv.user1Id === readerId || conv.user2Id === readerId;
-  if (!isParticipant) return { allowed: false, error: "NOT_A_PARTICIPANT" };
-  if (conv.status !== "open") return { allowed: false, error: "NOT_A_PARTICIPANT" };
+  if (!isParticipant) {
+    return { allowed: false, error: "NOT_A_PARTICIPANT" };
+  }
+  if (conv.status !== "open") {
+    return { allowed: false, error: "NOT_A_PARTICIPANT" };
+  }
   return { allowed: true };
 }
 
@@ -120,9 +167,12 @@ export function keptEntryKeysByPartner(
     id: string;
     partner: { id: string } | null;
     sortAt: Date;
-  }>,
+  }>
 ): Set<string> {
-  const bestByPartner = new Map<string, { kind: "open" | "locked"; key: string; sortAt: Date }>();
+  const bestByPartner = new Map<
+    string,
+    { kind: "open" | "locked"; key: string; sortAt: Date }
+  >();
   const keptKeys = new Set<string>();
   for (const entry of entries) {
     const key = `${entry.kind}-${entry.id}`;
@@ -133,22 +183,36 @@ export function keptEntryKeysByPartner(
     }
     const current = bestByPartner.get(partnerId);
     if (!current) {
-      bestByPartner.set(partnerId, { kind: entry.kind, key, sortAt: entry.sortAt });
+      bestByPartner.set(partnerId, {
+        kind: entry.kind,
+        key,
+        sortAt: entry.sortAt,
+      });
       continue;
     }
     // Open always beats locked for the same partner, regardless of sortAt.
     if (entry.kind !== current.kind) {
       if (entry.kind === "open") {
-        bestByPartner.set(partnerId, { kind: entry.kind, key, sortAt: entry.sortAt });
+        bestByPartner.set(partnerId, {
+          kind: entry.kind,
+          key,
+          sortAt: entry.sortAt,
+        });
       }
       continue; // incoming is locked and current is open — keep current
     }
     // Same kind — fall back to most-recent-activity comparison.
     if (entry.sortAt.getTime() > current.sortAt.getTime()) {
-      bestByPartner.set(partnerId, { kind: entry.kind, key, sortAt: entry.sortAt });
+      bestByPartner.set(partnerId, {
+        kind: entry.kind,
+        key,
+        sortAt: entry.sortAt,
+      });
     }
   }
-  for (const { key } of bestByPartner.values()) keptKeys.add(key);
+  for (const { key } of bestByPartner.values()) {
+    keptKeys.add(key);
+  }
   return keptKeys;
 }
 
@@ -180,19 +244,31 @@ export function deriveLockedPhase(args: {
   myOptIn: "accept" | "decline" | null;
   partnerOptIn: "accept" | "decline" | null;
 }): LockedPhase {
-  if (args.meetupStatus === "not_attended") return "declined";
+  if (args.meetupStatus === "not_attended") {
+    return "declined";
+  }
   if (args.meetupStatus === "confirmed") {
-    if (args.meetupAt > args.now) return "scheduled";
-    if (!args.hasMyAttendanceReport) return "awaiting_attendance";
+    if (args.meetupAt > args.now) {
+      return "scheduled";
+    }
+    if (!args.hasMyAttendanceReport) {
+      return "awaiting_attendance";
+    }
     // #398 — I've reported but the meetup is still `confirmed`, so the partner
     // hasn't reported yet. Don't re-prompt attendance (the server rejects the
     // duplicate) and don't advance to opt-in (rejected for non-completed meetups).
     return "awaiting_partner_attendance";
   }
   // completed
-  if (args.myOptIn === "decline" || args.partnerOptIn === "decline") return "declined";
-  if (args.myOptIn !== "accept") return "awaiting_my_optin";
-  if (args.partnerOptIn !== "accept") return "awaiting_partner_optin";
+  if (args.myOptIn === "decline" || args.partnerOptIn === "decline") {
+    return "declined";
+  }
+  if (args.myOptIn !== "accept") {
+    return "awaiting_my_optin";
+  }
+  if (args.partnerOptIn !== "accept") {
+    return "awaiting_partner_optin";
+  }
   // edge: both accepted but conversation row not yet visible — surface as awaiting_partner so UI doesn't dead-end
   return "awaiting_partner_optin";
 }

@@ -11,7 +11,7 @@ export default function RespondMeetupScreen() {
 
   return (
     <View
-      className="flex-1 bg-background"
+      className="bg-background flex-1"
       style={{ paddingBottom: insets.bottom }}
     >
       <RespondContent meetupId={meetupId} onDismiss={() => router.back()} />

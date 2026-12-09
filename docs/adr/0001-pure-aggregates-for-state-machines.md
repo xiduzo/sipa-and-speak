@@ -12,7 +12,7 @@ transition guards, DB queries, persistence, and event emission.
 `meetup.ts` reached 1106 LOC across 10 mutations at a 9% test-to-prod
 ratio; `profile.ts` reached 598 LOC at a 5% ratio. Pure helpers like
 `meetup-utils.ts` and `messaging-utils.ts` had been extracted for
-testability, but bugs still hid in *how* those helpers were called
+testability, but bugs still hid in _how_ those helpers were called
 between DB queries — there was no locality for the state machine.
 
 ## Decision
@@ -46,7 +46,7 @@ infrastructure. Routers are tested end-to-end with the pg-mem harness
 helpers but are no longer the seam.
 
 **Trade-off**: routers still do the DB load + persist; they do not become
-trivial pass-throughs. The aggregate is responsible for the *decision*;
+trivial pass-throughs. The aggregate is responsible for the _decision_;
 the router stays responsible for orchestration.
 
 ## Reference

@@ -13,18 +13,23 @@
  * grouping maps, and compatible-language derivation) — and makes it testable
  * through the harness without driving the full tRPC procedure.
  */
-import { and, eq, ne, inArray, notInArray, or, isNull } from "drizzle-orm";
+
 import { db } from "@sip-and-speak/db";
-import { languageProfile, userLanguage, userInterest } from "@sip-and-speak/db/schema/identity";
-import { matchRequest } from "@sip-and-speak/db/schema/matching";
 import { user } from "@sip-and-speak/db/schema/auth";
+import {
+  languageProfile,
+  userInterest,
+  userLanguage,
+} from "@sip-and-speak/db/schema/identity";
+import { matchRequest } from "@sip-and-speak/db/schema/matching";
+import { and, eq, inArray, isNull, ne, notInArray, or } from "drizzle-orm";
 import { buildExcludedUserIds, scoreCandidates } from "./matching-utils";
 
-export type DiscoverOptions = {
-  filterLanguage?: string;
+export interface DiscoverOptions {
   cursor?: string;
+  filterLanguage?: string;
   limit: number;
-};
+}
 
 /**
  * Discoverable partners for the user, ranked by language complementarity and
@@ -35,7 +40,7 @@ export type DiscoverOptions = {
  */
 export async function getRankedCandidates(
   userId: string,
-  { filterLanguage, cursor, limit }: DiscoverOptions,
+  { filterLanguage, cursor, limit }: DiscoverOptions
 ) {
   const myLanguages = await db
     .select()
@@ -60,11 +65,11 @@ export async function getRankedCandidates(
       and(
         or(
           eq(matchRequest.requesterId, userId),
-          eq(matchRequest.receiverId, userId),
+          eq(matchRequest.receiverId, userId)
         ),
         // "voided" = an unmatch (#7) — keep that pair out of discover for good.
-        inArray(matchRequest.status, ["pending", "accepted", "voided"]),
-      ),
+        inArray(matchRequest.status, ["pending", "accepted", "voided"])
+      )
     );
 
   const excludedUserIds = buildExcludedUserIds(userId, activeRequests);
@@ -79,8 +84,8 @@ export async function getRankedCandidates(
         eq(languageProfile.onboardingComplete, true),
         excludedUserIds.length > 0
           ? notInArray(languageProfile.userId, excludedUserIds)
-          : undefined,
-      ),
+          : undefined
+      )
     );
 
   if (otherProfiles.length === 0) {
@@ -109,8 +114,8 @@ export async function getRankedCandidates(
       and(
         inArray(user.id, otherUserIds),
         notInArray(user.studentStatus, ["suspended", "removed"]),
-        isNull(user.deletedAt),
-      ),
+        isNull(user.deletedAt)
+      )
     );
 
   const userMap = new Map(allUsers.map((u) => [u.id, u]));
@@ -157,24 +162,28 @@ export async function getRankedCandidates(
   const scored = scoreCandidates(
     { spoken: mySpoken, learning: myLearning },
     candidates,
-    filterLanguage ? { language: filterLanguage } : undefined,
+    filterLanguage ? { language: filterLanguage } : undefined
   );
 
   // Cursor-based pagination (cursor = index offset as string)
-  const startIndex = cursor ? parseInt(cursor, 10) : 0;
+  const startIndex = cursor ? Number.parseInt(cursor, 10) : 0;
   const page = scored.slice(startIndex, startIndex + limit).map((candidate) => {
     const partnerSpoken = candidate.spokenLanguages.map((l) => l.language);
-    const compatibleLanguages = Array.from(new Set([
-      ...myLearning.filter((lang) => partnerSpoken.includes(lang)),
-      ...mySpoken.filter((lang) => candidate.learningLanguages.includes(lang)),
-      ...myLearning.filter((lang) => candidate.learningLanguages.includes(lang)),
-    ]));
+    const compatibleLanguages = Array.from(
+      new Set([
+        ...myLearning.filter((lang) => partnerSpoken.includes(lang)),
+        ...mySpoken.filter((lang) =>
+          candidate.learningLanguages.includes(lang)
+        ),
+        ...myLearning.filter((lang) =>
+          candidate.learningLanguages.includes(lang)
+        ),
+      ])
+    );
     return { ...candidate, compatibleLanguages };
   });
   const nextCursor =
-    startIndex + limit < scored.length
-      ? String(startIndex + limit)
-      : undefined;
+    startIndex + limit < scored.length ? String(startIndex + limit) : undefined;
 
   return { partners: page, nextCursor };
 }

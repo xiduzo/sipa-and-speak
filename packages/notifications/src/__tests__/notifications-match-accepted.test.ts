@@ -10,14 +10,19 @@
  */
 import { beforeEach, describe, expect, it } from "bun:test";
 import { InMemoryDelivery, setDelivery } from "../delivery";
-import { InMemoryTokenStore, setTokenStore } from "../recipe";
 import { handleMatchRequestAccepted } from "../dispatcher";
+import { InMemoryTokenStore, setTokenStore } from "../recipe";
 
 const delivery = new InMemoryDelivery();
 const tokens = new InMemoryTokenStore();
 
 function makeAcceptedEvent(
-  overrides: Partial<{ requesterId: string; receiverId: string; matchRequestId: string; receiverName: string }> = {},
+  overrides: Partial<{
+    requesterId: string;
+    receiverId: string;
+    matchRequestId: string;
+    receiverName: string;
+  }> = {}
 ) {
   return {
     matchRequestId: overrides.matchRequestId ?? "req-123",
@@ -37,18 +42,24 @@ beforeEach(() => {
 
 describe("#134 — Push notification on MatchRequestAccepted", () => {
   it("sends a push notification to the requester when their request is accepted", async () => {
-    tokens.set("requester-id", [{ id: "tok-1", token: "ExponentPushToken[abc]" }]);
+    tokens.set("requester-id", [
+      { id: "tok-1", token: "ExponentPushToken[abc]" },
+    ]);
 
     await handleMatchRequestAccepted(makeAcceptedEvent());
 
     expect(delivery.sent).toHaveLength(1);
 
     const messages = delivery.sent[0];
-    if (!messages) throw new Error("Expected a delivery batch");
+    if (!messages) {
+      throw new Error("Expected a delivery batch");
+    }
     expect(messages).toHaveLength(1);
 
     const msg = messages[0];
-    if (!msg) throw new Error("Expected a message");
+    if (!msg) {
+      throw new Error("Expected a message");
+    }
 
     expect(msg.to).toBe("ExponentPushToken[abc]");
     expect(msg.title).toBe("Your match request was accepted!");

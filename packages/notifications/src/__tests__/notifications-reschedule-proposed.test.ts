@@ -8,13 +8,16 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { domainEvents } from "@sip-and-speak/api/domain-events";
 import { InMemoryDelivery, setDelivery } from "../delivery";
+import {
+  registerNotificationHandlers,
+  settleNotifications,
+} from "../dispatcher";
 import { InMemoryTokenStore, setTokenStore } from "../recipe";
-import { registerNotificationHandlers } from "../dispatcher";
 
 const delivery = new InMemoryDelivery();
 const tokens = new InMemoryTokenStore();
 
-const flush = () => new Promise((r) => setTimeout(r, 10));
+const flush = settleNotifications;
 
 describe("#89 — MeetupRescheduleProposed push notification", () => {
   beforeEach(() => {
@@ -26,7 +29,8 @@ describe("#89 — MeetupRescheduleProposed push notification", () => {
     registerNotificationHandlers();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await settleNotifications();
     domainEvents.removeAllListeners();
   });
 

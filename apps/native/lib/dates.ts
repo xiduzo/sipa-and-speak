@@ -19,7 +19,9 @@ let cachedTz: string | null = null;
 /** Device timezone (IANA), resolved lazily so import never throws on a host
  *  with partial Intl support. Falls back to "UTC". */
 export function deviceTimeZone(): string {
-  if (cachedTz) return cachedTz;
+  if (cachedTz) {
+    return cachedTz;
+  }
   try {
     cachedTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   } catch {
@@ -31,8 +33,12 @@ export function deviceTimeZone(): string {
 /** Coerce any input to a Date, returning null when invalid. ISO strings are
  *  parsed via `parseISO` (matches what the server emits). */
 export function toDate(input: DateInput): Date | null {
-  if (input == null) return null;
-  if (input instanceof Date) return isValid(input) ? input : null;
+  if (input == null) {
+    return null;
+  }
+  if (input instanceof Date) {
+    return isValid(input) ? input : null;
+  }
   if (typeof input === "number") {
     const d = new Date(input);
     return isValid(d) ? d : null;
@@ -42,7 +48,11 @@ export function toDate(input: DateInput): Date | null {
 }
 
 /** Format an instant in the device's timezone. Returns `fallback` on invalid. */
-export function safeFormat(input: DateInput, pattern: string, fallback = ""): string {
+export function safeFormat(
+  input: DateInput,
+  pattern: string,
+  fallback = ""
+): string {
   const d = toDate(input);
   return d ? formatInTimeZone(d, deviceTimeZone(), pattern) : fallback;
 }
@@ -73,32 +83,63 @@ export function formatLongDayDate(input: DateInput): string {
 }
 
 /** "5 minutes ago" / "2 days ago" / "Just now". */
-export function formatRelativeTime(input: DateInput, now: Date = new Date()): string {
+export function formatRelativeTime(
+  input: DateInput,
+  now: Date = new Date()
+): string {
   const d = toDate(input);
-  if (!d) return "";
-  if (now.getTime() - d.getTime() < 60_000) return "Just now";
+  if (!d) {
+    return "";
+  }
+  if (now.getTime() - d.getTime() < 60_000) {
+    return "Just now";
+  }
   return `${formatDistanceToNow(d, { addSuffix: false })} ago`;
 }
 
 /** Conversation-row timestamp: "just now" / "HH:mm" / "Yesterday" / "EEE" / "MMM d". */
-export function formatChatTimestamp(input: DateInput, now: Date = new Date()): string {
+export function formatChatTimestamp(
+  input: DateInput,
+  now: Date = new Date()
+): string {
   const at = toDate(input);
-  if (!at) return "";
-  if (now.getTime() - at.getTime() < 60_000) return "just now";
-  if (isSameDay(at, now)) return safeFormat(at, "HH:mm");
-  if (isYesterday(at)) return "Yesterday";
-  if (differenceInCalendarDays(now, at) < 7) return safeFormat(at, "EEE");
+  if (!at) {
+    return "";
+  }
+  if (now.getTime() - at.getTime() < 60_000) {
+    return "just now";
+  }
+  if (isSameDay(at, now)) {
+    return safeFormat(at, "HH:mm");
+  }
+  if (isYesterday(at)) {
+    return "Yesterday";
+  }
+  if (differenceInCalendarDays(now, at) < 7) {
+    return safeFormat(at, "EEE");
+  }
   return safeFormat(at, "MMM d");
 }
 
 /** Section header inside a chat: "TODAY" / "YESTERDAY" / "FRIDAY" / "MAY 17". */
-export function formatChatSectionLabel(input: DateInput, now: Date = new Date()): string {
+export function formatChatSectionLabel(
+  input: DateInput,
+  now: Date = new Date()
+): string {
   const d = toDate(input);
-  if (!d) return "";
+  if (!d) {
+    return "";
+  }
   const diff = differenceInCalendarDays(now, d);
-  if (diff === 0) return "TODAY";
-  if (diff === 1) return "YESTERDAY";
-  if (diff < 7) return safeFormat(d, "EEEE").toUpperCase();
+  if (diff === 0) {
+    return "TODAY";
+  }
+  if (diff === 1) {
+    return "YESTERDAY";
+  }
+  if (diff < 7) {
+    return safeFormat(d, "EEEE").toUpperCase();
+  }
   return safeFormat(d, "MMM d").toUpperCase();
 }
 
@@ -106,14 +147,18 @@ export function formatChatSectionLabel(input: DateInput, now: Date = new Date())
 export function daysBetween(a: DateInput, b: DateInput): number {
   const da = toDate(a);
   const db = toDate(b);
-  if (!da || !db) return 0;
+  if (!(da && db)) {
+    return 0;
+  }
   return Math.abs(differenceInCalendarDays(da, db));
 }
 
 /** Start-of-day epoch ms in the device timezone. Returns NaN on invalid. */
 export function startOfDayMs(input: DateInput): number {
   const d = toDate(input);
-  if (!d) return Number.NaN;
+  if (!d) {
+    return Number.NaN;
+  }
   return fromZonedTime(startOfDay(d), deviceTimeZone()).getTime();
 }
 
@@ -132,15 +177,21 @@ export function toIsoDate(d: Date): string {
  *  Returns null when either component is malformed or the result is invalid. */
 export function combineLocal(date: string, time: string): Date | null {
   const wall = parse(`${date} ${time}`, "yyyy-MM-dd HH:mm", new Date());
-  if (!isValid(wall)) return null;
+  if (!isValid(wall)) {
+    return null;
+  }
   const utc = fromZonedTime(wall, deviceTimeZone());
   return isValid(utc) ? utc : null;
 }
 
 /** UTC bounds [start, end) covering one device-local day. */
-export function dayBoundsIso(date: string): { startIso: string; endIso: string } | null {
+export function dayBoundsIso(
+  date: string
+): { startIso: string; endIso: string } | null {
   const start = combineLocal(date, "00:00");
-  if (!start) return null;
+  if (!start) {
+    return null;
+  }
   const end = addDays(start, 1);
   return { startIso: start.toISOString(), endIso: end.toISOString() };
 }

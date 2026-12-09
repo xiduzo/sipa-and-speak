@@ -6,8 +6,9 @@
  * the API moderation context: a thin DB-backed lookup used by the sign-in gate
  * in apps/server.
  */
-import { eq } from "drizzle-orm";
+
 import { alumni } from "@sip-and-speak/db/schema/alumni";
+import { eq } from "drizzle-orm";
 
 /**
  * Normalizes an email for registry storage and lookup: lowercased + trimmed.
@@ -27,7 +28,9 @@ export function normalizeAlumniEmail(email: string): string {
  */
 export async function isAlumniEmail(email: string): Promise<boolean> {
   const lower = normalizeAlumniEmail(email);
-  if (!lower) return false;
+  if (!lower) {
+    return false;
+  }
   const { db } = await import("@sip-and-speak/db");
   const rows = await db
     .select({ id: alumni.id })

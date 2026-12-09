@@ -9,19 +9,30 @@
  *   - Submission is in-flight → Submit button disabled
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import React from "react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
+import type React from "react";
 
 // ── tRPC / query mock ─────────────────────────────────────────────────────────
 
 const mockFlagStudent = jest.fn();
-let flagStudentCallbacks: { onSuccess?: () => void; onError?: (e: Error) => void } = {};
+let flagStudentCallbacks: {
+  onSuccess?: () => void;
+  onError?: (e: Error) => void;
+} = {};
 
 jest.mock("@/utils/trpc", () => ({
   trpc: {
     moderation: {
       flagStudent: {
-        mutationOptions: (opts: { onSuccess?: () => void; onError?: (e: Error) => void }) => {
+        mutationOptions: (opts: {
+          onSuccess?: () => void;
+          onError?: (e: Error) => void;
+        }) => {
           flagStudentCallbacks = opts ?? {};
           return {
             mutationFn: mockFlagStudent,
@@ -50,12 +61,19 @@ function renderWithQuery(ui: React.ReactElement) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return render(
+    <QueryClientProvider client={client}>{ui}</QueryClientProvider>
+  );
 }
 
 function renderModal() {
   return renderWithQuery(
-    <FlagUserModal visible targetId="user-2" targetName="Alice" onDismiss={mockDismiss} />,
+    <FlagUserModal
+      onDismiss={mockDismiss}
+      targetId="user-2"
+      targetName="Alice"
+      visible
+    />
   );
 }
 
@@ -78,7 +96,7 @@ describe("#65 — Flag submission UI", () => {
     await waitFor(() => {
       expect(mockFlagStudent).toHaveBeenCalledWith(
         expect.objectContaining({ targetId: "user-2", reason: "HARASSMENT" }),
-        expect.anything(),
+        expect.anything()
       );
     });
   });
@@ -88,7 +106,10 @@ describe("#65 — Flag submission UI", () => {
     renderModal();
 
     fireEvent.press(screen.getByTestId("reason-SPAM"));
-    fireEvent.changeText(screen.getByTestId("flag-detail-input"), "They kept sending irrelevant links.");
+    fireEvent.changeText(
+      screen.getByTestId("flag-detail-input"),
+      "They kept sending irrelevant links."
+    );
     fireEvent.press(screen.getByTestId("flag-submit-btn"));
 
     await waitFor(() => {
@@ -98,7 +119,7 @@ describe("#65 — Flag submission UI", () => {
           reason: "SPAM",
           detail: "They kept sending irrelevant links.",
         }),
-        expect.anything(),
+        expect.anything()
       );
     });
   });
@@ -115,7 +136,10 @@ describe("#65 — Flag submission UI", () => {
   it("shows character count warning and disables Submit when detail exceeds 450 chars", () => {
     renderModal();
 
-    fireEvent.changeText(screen.getByTestId("flag-detail-input"), "a".repeat(451));
+    fireEvent.changeText(
+      screen.getByTestId("flag-detail-input"),
+      "a".repeat(451)
+    );
 
     expect(screen.getByTestId("char-count-warning")).toBeTruthy();
     const btn = screen.getByTestId("flag-submit-btn");

@@ -12,7 +12,7 @@
  *   - A visible "last updated" date
  */
 import { render, screen, within } from "@testing-library/react";
-import { describe, it, expect, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => () => null,
@@ -26,21 +26,21 @@ describe("#459 — privacy statement core content", () => {
 
     const headings = screen.getAllByRole("heading", { level: 1 });
     expect(headings).toHaveLength(1);
-    expect(headings[0]).toHaveTextContent(/privacy statement/i);
+    expect(headings[0]).toHaveTextContent(/privacy statement/iu);
   });
 
   it("names a natural-person controller in the Netherlands and never leaves it blank", () => {
     render(<PrivacyPage />);
 
-    expect(screen.getByText(/who is responsible/i)).toBeInTheDocument();
+    expect(screen.getByText(/who is responsible/iu)).toBeInTheDocument();
     const controller = screen.getByText(
-      /the controller of your personal data is/i,
+      /the controller of your personal data is/iu
     );
     // The controller field is an invariant: it must carry an identifier and
     // state the natural person is based in the Netherlands.
-    expect(controller).toHaveTextContent(/V\.J\.O\.C\./);
+    expect(controller).toHaveTextContent(/V\.J\.O\.C\./u);
     expect(controller).toHaveTextContent(
-      /natural\s+person based in the Netherlands/i,
+      /natural\s+person based in the Netherlands/iu
     );
   });
 
@@ -48,7 +48,7 @@ describe("#459 — privacy statement core content", () => {
     render(<PrivacyPage />);
 
     const links = screen.getAllByRole("link", {
-      name: /hello@sipandspeak\.nl/i,
+      name: /hello@sipandspeak\.nl/iu,
     });
     expect(links.length).toBeGreaterThanOrEqual(1);
     for (const link of links) {
@@ -69,19 +69,19 @@ describe("#459 — privacy statement core content", () => {
   it("states the legal basis is performance of a contract (GDPR Art. 6(1)(b))", () => {
     render(<PrivacyPage />);
 
-    expect(screen.getByText(/performance of a contract/i)).toBeInTheDocument();
-    expect(screen.getByText(/Article 6\(1\)\(b\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/performance of a contract/iu)).toBeInTheDocument();
+    expect(screen.getByText(/Article 6\(1\)\(b\)/iu)).toBeInTheDocument();
   });
 
   it("explains retention and links to delete the account", () => {
     render(<PrivacyPage />);
 
     expect(
-      screen.getByText(/we keep your data for as long as your account exists/i),
+      screen.getByText(/we keep your data for as long as your account exists/iu)
     ).toBeInTheDocument();
 
     const deleteLink = within(screen.getByRole("main")).getByRole("link", {
-      name: /delete your account/i,
+      name: /delete your account/iu,
     });
     expect(deleteLink).toHaveAttribute("href", "/delete-account");
   });
@@ -91,23 +91,23 @@ describe("#459 — privacy statement core content", () => {
 
     expect(
       screen.getByText(
-        /right to access, correct, delete, restrict,\s+or object/i,
-      ),
+        /right to access, correct, delete, restrict,\s+or object/iu
+      )
     ).toBeInTheDocument();
-    expect(screen.getByText(/data\s+portability/i)).toBeInTheDocument();
+    expect(screen.getByText(/data\s+portability/iu)).toBeInTheDocument();
 
     const apLink = screen.getByRole("link", {
-      name: /autoriteit persoonsgegevens/i,
+      name: /autoriteit persoonsgegevens/iu,
     });
     expect(apLink).toHaveAttribute(
       "href",
-      "https://autoriteitpersoonsgegevens.nl",
+      "https://autoriteitpersoonsgegevens.nl"
     );
   });
 
   it("shows a visible 'last updated' date", () => {
     render(<PrivacyPage />);
 
-    expect(screen.getByText(/last updated 25 June 2026/i)).toBeInTheDocument();
+    expect(screen.getByText(/last updated 25 June 2026/iu)).toBeInTheDocument();
   });
 });

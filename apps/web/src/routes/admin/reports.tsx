@@ -35,74 +35,79 @@ function reasonLabel(reason: string): string {
 
 function AdminReportsScreen() {
   const { data: reports = [], isLoading } = useQuery(
-    trpc.moderation.listAllFlags.queryOptions(),
+    trpc.moderation.listAllFlags.queryOptions()
   );
 
   if (isLoading) {
-    return <p className="p-6 text-muted-foreground">Loading reports…</p>;
+    return <p className="text-muted-foreground p-6">Loading reports…</p>;
   }
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-6 sm:p-8">
       <PageHeader
+        description="Every report filed against a student, open and resolved — newest first."
         eyebrow="back of house"
         title="Reports"
-        description="Every report filed against a student, open and resolved — newest first."
       />
 
       {reports.length === 0 ? (
         <p
+          className="text-muted-foreground py-16 text-center"
           data-testid="empty-reports"
-          className="text-muted-foreground text-center py-16"
         >
           No reports have been filed.
         </p>
       ) : (
-        <ul data-testid="reports-list" className="divide-y divide-border rounded-lg border">
+        <ul
+          className="divide-border divide-y rounded-lg border"
+          data-testid="reports-list"
+        >
           {reports.map((report) => {
             const isOpen = report.status === "open";
             const body = (
               <div className="flex items-start gap-4 p-4">
-                <div className="flex-1 space-y-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">
                       {report.targetName ?? "Removed student"}
                     </span>
                     <span
-                      data-testid="report-status"
-                      className={`text-xs px-2 py-0.5 rounded-full ${
+                      className={`rounded-full px-2 py-0.5 text-xs ${
                         isOpen
                           ? "bg-amber-500/10 text-amber-600"
                           : "bg-muted text-muted-foreground"
                       }`}
+                      data-testid="report-status"
                     >
-                      {isOpen ? "open" : `resolved${report.outcome ? ` · ${report.outcome}` : ""}`}
+                      {isOpen
+                        ? "open"
+                        : `resolved${report.outcome ? ` · ${report.outcome}` : ""}`}
                     </span>
                   </div>
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-muted-foreground text-sm">
                     {reasonLabel(report.reason)}
                     {" · reported by "}
                     {report.reporterName ?? "deleted user"}
                   </p>
                   {report.detail && (
-                    <p className="text-sm text-foreground/80 line-clamp-2">
+                    <p className="text-foreground/80 line-clamp-2 text-sm">
                       {report.detail}
                     </p>
                   )}
                 </div>
-                <time className="text-xs text-muted-foreground whitespace-nowrap">
+                <time className="text-muted-foreground text-xs whitespace-nowrap">
                   {new Date(report.createdAt).toLocaleString()}
                 </time>
               </div>
             );
 
             return (
-              <li key={report.id} data-testid="report-row">
+              <li data-testid="report-row" key={report.id}>
                 {isOpen ? (
                   <Link
-                    to="/moderator/flags/$flagId"
+                    className="hover:bg-muted/50 block transition-colors"
                     params={{ flagId: report.id }}
-                    className="block hover:bg-muted/50 transition-colors"
+                    to="/moderator/flags/$flagId"
                   >
                     {body}
                   </Link>

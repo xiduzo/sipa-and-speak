@@ -1,11 +1,6 @@
-import { describe, it, expect } from "bun:test";
-
-import {
-  Meetup,
-  MeetupRuleError,
-  type MeetupSnapshot,
-  type VenueSnapshot,
-} from "../meetup-aggregate";
+import { describe, expect, it } from "bun:test";
+import type { MeetupSnapshot, VenueSnapshot } from "../meetup-aggregate";
+import { Meetup, MeetupRuleError } from "../meetup-aggregate";
 
 const NOW = new Date("2030-06-01T10:00:00Z");
 const FUTURE_AT = new Date("2030-12-01T18:00:00Z");
@@ -14,8 +9,16 @@ const FUTURE_AT_ALT2 = new Date("2030-12-01T20:00:00Z");
 const FUTURE_AT_ALT3 = new Date("2030-12-01T21:00:00Z");
 const PAST_AT = new Date("2020-01-01T10:00:00Z");
 
-const activeVenue: VenueSnapshot = { id: "v-1", name: "Cafe One", isActive: true };
-const inactiveVenue: VenueSnapshot = { id: "v-2", name: "Closed Cafe", isActive: false };
+const activeVenue: VenueSnapshot = {
+  id: "v-1",
+  name: "Cafe One",
+  isActive: true,
+};
+const inactiveVenue: VenueSnapshot = {
+  id: "v-2",
+  name: "Closed Cafe",
+  isActive: false,
+};
 
 function pending(overrides: Partial<MeetupSnapshot> = {}): MeetupSnapshot {
   return {
@@ -57,45 +60,45 @@ describe("Meetup.propose", () => {
   });
 
   it("rejects self-proposal", () => {
-    expect(() =>
-      Meetup.propose({ ...baseArgs, receiverId: "u-A" }),
-    ).toThrow(MeetupRuleError);
+    expect(() => Meetup.propose({ ...baseArgs, receiverId: "u-A" })).toThrow(
+      MeetupRuleError
+    );
   });
 
   it("rejects suspended proposer", () => {
-    expect(() => Meetup.propose({ ...baseArgs, proposerSuspended: true })).toThrow(
-      /Suspended Students/,
-    );
+    expect(() =>
+      Meetup.propose({ ...baseArgs, proposerSuspended: true })
+    ).toThrow(/Suspended Students/u);
   });
 
   it("rejects when not matched", () => {
     expect(() => Meetup.propose({ ...baseArgs, isMatched: false })).toThrow(
-      /matched partner/,
+      /matched partner/u
     );
   });
 
   it("rejects duplicate pending", () => {
     expect(() =>
-      Meetup.propose({ ...baseArgs, hasDuplicatePending: true }),
-    ).toThrow(/already awaiting/);
+      Meetup.propose({ ...baseArgs, hasDuplicatePending: true })
+    ).toThrow(/already awaiting/u);
   });
 
   it("rejects unknown venue", () => {
     expect(() => Meetup.propose({ ...baseArgs, venue: null })).toThrow(
-      /Location not found/,
+      /Location not found/u
     );
   });
 
   it("rejects inactive venue", () => {
     expect(() => Meetup.propose({ ...baseArgs, venue: inactiveVenue })).toThrow(
-      /no longer available/,
+      /no longer available/u
     );
   });
 
   it("rejects past date/time", () => {
-    expect(() =>
-      Meetup.propose({ ...baseArgs, scheduledAt: PAST_AT }),
-    ).toThrow(/future/);
+    expect(() => Meetup.propose({ ...baseArgs, scheduledAt: PAST_AT })).toThrow(
+      /future/u
+    );
   });
 });
 
@@ -118,8 +121,8 @@ describe("Meetup.confirm", () => {
         venueName: "Cafe One",
         conflictsCount: 0,
         now: NOW,
-      }),
-    ).toThrow(/responder/);
+      })
+    ).toThrow(/responder/u);
   });
 
   it("rejects when meetup is not pending", () => {
@@ -129,8 +132,8 @@ describe("Meetup.confirm", () => {
         venueName: "Cafe One",
         conflictsCount: 0,
         now: NOW,
-      }),
-    ).toThrow(/already been responded/);
+      })
+    ).toThrow(/already been responded/u);
   });
 
   it("rejects on scheduling conflict", () => {
@@ -140,22 +143,25 @@ describe("Meetup.confirm", () => {
         venueName: "Cafe One",
         conflictsCount: 1,
         now: NOW,
-      }),
-    ).toThrow(/Scheduling conflict/);
+      })
+    ).toThrow(/Scheduling conflict/u);
   });
 });
 
 describe("Meetup.decline", () => {
   it("transitions pending → declined for receiver", () => {
-    const { state, events } = Meetup.decline(pending(), { actorId: "u-B", now: NOW });
+    const { state, events } = Meetup.decline(pending(), {
+      actorId: "u-B",
+      now: NOW,
+    });
     expect(state.status).toBe("declined");
     expect(events[0]!.name).toBe("MeetupDeclined");
   });
 
   it("rejects when actor is the proposer", () => {
     expect(() =>
-      Meetup.decline(pending(), { actorId: "u-A", now: NOW }),
-    ).toThrow(/responder/);
+      Meetup.decline(pending(), { actorId: "u-A", now: NOW })
+    ).toThrow(/responder/u);
   });
 });
 
@@ -180,8 +186,8 @@ describe("Meetup.counterPropose", () => {
         venue: activeVenue,
         scheduledAt: FUTURE_AT_ALT,
         now: NOW,
-      }),
-    ).toThrow(/Maximum counter-proposal rounds/);
+      })
+    ).toThrow(/Maximum counter-proposal rounds/u);
   });
 
   it("rejects no-op counter-proposal", () => {
@@ -191,14 +197,17 @@ describe("Meetup.counterPropose", () => {
         venue: activeVenue,
         scheduledAt: FUTURE_AT,
         now: NOW,
-      }),
-    ).toThrow(/at least one detail/);
+      })
+    ).toThrow(/at least one detail/u);
   });
 });
 
 describe("Meetup.cancel", () => {
   it("transitions confirmed → cancelled for either participant", () => {
-    const { state, events } = Meetup.cancel(confirmed(), { actorId: "u-A", now: NOW });
+    const { state, events } = Meetup.cancel(confirmed(), {
+      actorId: "u-A",
+      now: NOW,
+    });
     expect(state.status).toBe("cancelled");
     expect(events[0]!.name).toBe("MeetupCancelled");
     expect(events[0]!.payload.otherStudentId).toBe("u-B");
@@ -206,8 +215,8 @@ describe("Meetup.cancel", () => {
 
   it("rejects when meetup is not confirmed", () => {
     expect(() =>
-      Meetup.cancel(pending(), { actorId: "u-A", now: NOW }),
-    ).toThrow(/confirmed meetups/);
+      Meetup.cancel(pending(), { actorId: "u-A", now: NOW })
+    ).toThrow(/confirmed meetups/u);
   });
 
   it("rejects when meetup is in the past", () => {
@@ -215,14 +224,17 @@ describe("Meetup.cancel", () => {
       Meetup.cancel(confirmed({ scheduledAt: PAST_AT }), {
         actorId: "u-A",
         now: NOW,
-      }),
-    ).toThrow(/already taken place/);
+      })
+    ).toThrow(/already taken place/u);
   });
 });
 
 describe("Meetup.withdraw", () => {
   it("transitions pending → cancelled for the proposer and emits MeetupWithdrawn", () => {
-    const { state, events } = Meetup.withdraw(pending(), { actorId: "u-A", now: NOW });
+    const { state, events } = Meetup.withdraw(pending(), {
+      actorId: "u-A",
+      now: NOW,
+    });
     expect(state.status).toBe("cancelled");
     expect(events).toHaveLength(1);
     expect(events[0]!.name).toBe("MeetupWithdrawn");
@@ -233,34 +245,37 @@ describe("Meetup.withdraw", () => {
 
   it("rejects when the actor is the receiver, not the proposer", () => {
     expect(() =>
-      Meetup.withdraw(pending(), { actorId: "u-B", now: NOW }),
-    ).toThrow(/proposer/);
+      Meetup.withdraw(pending(), { actorId: "u-B", now: NOW })
+    ).toThrow(/proposer/u);
   });
 
   it("rejects when the actor is not a participant", () => {
     expect(() =>
-      Meetup.withdraw(pending(), { actorId: "u-X", now: NOW }),
+      Meetup.withdraw(pending(), { actorId: "u-X", now: NOW })
     ).toThrow(MeetupRuleError);
   });
 
   it("rejects withdrawing a confirmed meetup", () => {
     expect(() =>
-      Meetup.withdraw(confirmed(), { actorId: "u-A", now: NOW }),
-    ).toThrow(/pending/);
+      Meetup.withdraw(confirmed(), { actorId: "u-A", now: NOW })
+    ).toThrow(/pending/u);
   });
 
   it("rejects withdrawing a completed meetup", () => {
     expect(() =>
-      Meetup.withdraw(pending({ status: "completed" }), { actorId: "u-A", now: NOW }),
-    ).toThrow(/pending/);
+      Meetup.withdraw(pending({ status: "completed" }), {
+        actorId: "u-A",
+        now: NOW,
+      })
+    ).toThrow(/pending/u);
   });
 
   // After a counter-proposal the roles swap; only the *current* proposer may withdraw.
   it("rejects the original proposer once roles have swapped via counter-proposal", () => {
     const swapped = pending({ proposerId: "u-B", receiverId: "u-A", round: 2 });
     expect(() =>
-      Meetup.withdraw(swapped, { actorId: "u-A", now: NOW }),
-    ).toThrow(/proposer/);
+      Meetup.withdraw(swapped, { actorId: "u-A", now: NOW })
+    ).toThrow(/proposer/u);
   });
 });
 
@@ -290,8 +305,8 @@ describe("Meetup.proposeReschedule + accept + decline", () => {
         venue: activeVenue,
         scheduledAt: FUTURE_AT_ALT3,
         now: NOW,
-      }),
-    ).toThrow(/already pending/);
+      })
+    ).toThrow(/already pending/u);
   });
 
   it("acceptReschedule promotes reschedule fields to canonical and clears them", () => {
@@ -322,8 +337,8 @@ describe("Meetup.proposeReschedule + accept + decline", () => {
         actorId: "u-A",
         rescheduleVenueName: "Other Cafe",
         now: NOW,
-      }),
-    ).toThrow(/your own reschedule/);
+      })
+    ).toThrow(/your own reschedule/u);
   });
 
   it("declineReschedule clears reschedule fields and keeps canonical details", () => {
@@ -400,8 +415,8 @@ describe("Meetup.reportAttendance", () => {
         rating: null,
         existingReports: [{ studentId: "u-A", attended: true }],
         now: NOW,
-      }),
-    ).toThrow(/already reported/);
+      })
+    ).toThrow(/already reported/u);
   });
 
   it("rejects rating-with-non-attendance", () => {
@@ -412,8 +427,8 @@ describe("Meetup.reportAttendance", () => {
         rating: 5,
         existingReports: [],
         now: NOW,
-      }),
-    ).toThrow(/Rating can only be provided/);
+      })
+    ).toThrow(/Rating can only be provided/u);
   });
 
   it("rejects reporting before the meetup time has passed", () => {
@@ -424,7 +439,7 @@ describe("Meetup.reportAttendance", () => {
         rating: null,
         existingReports: [],
         now: NOW,
-      }),
-    ).toThrow(/after the meetup's scheduled time/);
+      })
+    ).toThrow(/after the meetup's scheduled time/u);
   });
 });

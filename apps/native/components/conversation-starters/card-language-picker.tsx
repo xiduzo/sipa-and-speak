@@ -2,10 +2,10 @@ import { Pressable, Text, View } from "react-native";
 
 import { getLanguageFlag, getNativeName } from "@/utils/language-flags";
 
-export type ProfileLanguage = {
+export interface ProfileLanguage {
   language: string;
   type: "spoken" | "learning";
-};
+}
 
 /**
  * De-duplicate the buddy's profile languages into the picker's option list.
@@ -26,14 +26,14 @@ export function dedupeLanguages(languages: ProfileLanguage[]): string[] {
   return result;
 }
 
-type CardLanguagePickerProps = {
-  /** The buddy's profile languages (spoken + learning, possibly overlapping). */
-  languages: ProfileLanguage[];
+interface CardLanguagePickerProps {
   /** The currently active card language, or null when nothing is selected yet. */
   activeLanguage: string | null;
+  /** The buddy's profile languages (spoken + learning, possibly overlapping). */
+  languages: ProfileLanguage[];
   /** Called with the chosen language when the buddy taps an option. */
   onSelect: (language: string) => void;
-};
+}
 
 /**
  * Lets a buddy pick which of *their own* profile languages to browse cards in.
@@ -50,8 +50,8 @@ export function CardLanguagePicker({
   const options = dedupeLanguages(languages);
 
   return (
-    <View testID="card-language-picker" accessibilityRole="radiogroup">
-      <Text className="mb-3 text-center text-sm font-semibold text-foreground">
+    <View accessibilityRole="radiogroup" testID="card-language-picker">
+      <Text className="text-foreground mb-3 text-center text-sm font-semibold">
         Pick a language to practise
       </Text>
       <View className="gap-2">
@@ -59,14 +59,14 @@ export function CardLanguagePicker({
           const isActive = language === activeLanguage;
           return (
             <Pressable
-              key={language}
-              testID={`card-language-option-${language}`}
               accessibilityRole="button"
               accessibilityState={{ selected: isActive }}
-              onPress={() => onSelect(language)}
               className={`flex-row items-center gap-3 rounded-2xl px-4 py-3 ${
                 isActive ? "bg-primary" : "bg-brand-gold"
               }`}
+              key={language}
+              onPress={() => onSelect(language)}
+              testID={`card-language-option-${language}`}
             >
               <Text style={{ fontSize: 24 }}>{getLanguageFlag(language)}</Text>
               <Text

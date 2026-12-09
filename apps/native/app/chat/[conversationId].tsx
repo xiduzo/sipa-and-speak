@@ -1,6 +1,6 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useFocusEffect } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AppState,
@@ -13,21 +13,20 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { authClient } from "@/lib/auth-client";
 import { formatChatSectionLabel, formatTime, startOfDayMs } from "@/lib/dates";
 import { trpc } from "@/utils/trpc";
 
-type Message = {
-  id: string;
-  conversationId: string;
-  senderId: string;
+interface Message {
   content: string;
+  conversationId: string;
   createdAt: Date | string;
+  id: string;
   isUnread: boolean;
-};
+  senderId: string;
+}
 
 type Row =
   | { kind: "divider"; id: string; label: string }
@@ -43,7 +42,11 @@ function buildRows(messages: Message[]): Row[] {
       continue;
     }
     if (day !== lastDay) {
-      rows.push({ kind: "divider", id: `div-${day}`, label: formatChatSectionLabel(m.createdAt) });
+      rows.push({
+        kind: "divider",
+        id: `div-${day}`,
+        label: formatChatSectionLabel(m.createdAt),
+      });
       lastDay = day;
     }
     rows.push({ kind: "message", id: m.id, message: m });
@@ -74,7 +77,8 @@ export default function ChatScreen() {
         {
           onSuccess: () => {
             void queryClient.invalidateQueries({
-              queryKey: trpc.chat.getMessages.queryOptions({ conversationId }).queryKey,
+              queryKey: trpc.chat.getMessages.queryOptions({ conversationId })
+                .queryKey,
             });
             // #422 — listEntries drives the chat-list yellow dot and the Chats
             // tab badge; without this the unread indicators linger until the
@@ -83,7 +87,7 @@ export default function ChatScreen() {
               queryKey: trpc.chat.listEntries.queryOptions().queryKey,
             });
           },
-        },
+        }
       );
 
       setPresence.mutate({ conversationId, active: true });
@@ -100,22 +104,24 @@ export default function ChatScreen() {
         setPresence.mutate({ conversationId, active: false });
         appStateSub.remove();
       };
-    }, [conversationId]),
+    }, [conversationId])
   );
 
   const { data } = useQuery(
     trpc.chat.getMessages.queryOptions(
       { conversationId },
-      { refetchInterval: 5000 },
-    ),
+      { refetchInterval: 5000 }
+    )
   );
 
   const { data: entries } = useQuery(trpc.chat.listEntries.queryOptions());
   const partner = useMemo(() => {
     const entry = entries?.find(
-      (e) => e.kind === "open" && e.id === conversationId,
+      (e) => e.kind === "open" && e.id === conversationId
     );
-    if (entry && entry.kind === "open") return entry.partner;
+    if (entry && entry.kind === "open") {
+      return entry.partner;
+    }
     return null;
   }, [entries, conversationId]);
 
@@ -147,7 +153,9 @@ export default function ChatScreen() {
           isUnread: false,
         };
         queryClient.setQueryData(messagesKey, (old) => {
-          if (!old) return old;
+          if (!old) {
+            return old;
+          }
           return {
             ...old,
             messages: [
@@ -177,7 +185,7 @@ export default function ChatScreen() {
           }).queryKey,
         });
       },
-    }),
+    })
   );
 
   function handleSend() {
@@ -192,28 +200,33 @@ export default function ChatScreen() {
 
   function handleChangeText(text: string) {
     setContent(text);
-    if (text.trim()) setShowEmptyHint(false);
+    if (text.trim()) {
+      setShowEmptyHint(false);
+    }
   }
 
   const isPending = sendMessage.isPending;
   const partnerInitial = (partner?.name?.trim()?.[0] ?? "?").toUpperCase();
 
   return (
-    <View className="flex-1 bg-brand-background" style={{ paddingTop: insets.top }}>
-      <View className="flex-row items-center px-4 py-3 gap-3">
+    <View
+      className="bg-brand-background flex-1"
+      style={{ paddingTop: insets.top }}
+    >
+      <View className="flex-row items-center gap-3 px-4 py-3">
         <TouchableOpacity
-          testID="chat-back-btn"
           accessibilityLabel="Back"
-          onPress={() => router.back()}
           hitSlop={12}
+          onPress={() => router.back()}
+          testID="chat-back-btn"
         >
-          <Ionicons name="arrow-back" size={24} color="#2C1810" />
+          <Ionicons color="#2C1810" name="arrow-back" size={24} />
         </TouchableOpacity>
-        <View className="w-11 h-11 rounded-full bg-brand-muted items-center justify-center overflow-hidden">
+        <View className="bg-brand-muted h-11 w-11 items-center justify-center overflow-hidden rounded-full">
           {partner?.image ? (
             <Image
+              className="h-11 w-11 rounded-full"
               source={{ uri: partner.image }}
-              className="w-11 h-11 rounded-full"
             />
           ) : (
             <Text className="text-brand-foreground font-manrope-bold text-lg">
@@ -225,61 +238,66 @@ export default function ChatScreen() {
           <Text className="text-brand-foreground font-manrope-bold text-base">
             {partner?.name ?? "Chat"}
           </Text>
-          <View className="flex-row items-center gap-1.5 mt-0.5">
-            <View className="w-1.5 h-1.5 rounded-full bg-brand-green" />
+          <View className="mt-0.5 flex-row items-center gap-1.5">
+            <View className="bg-brand-green h-1.5 w-1.5 rounded-full" />
             <Text className="text-brand-muted-foreground font-manrope text-xs">
               open chat
             </Text>
           </View>
         </View>
         <TouchableOpacity
-          testID="chat-info-btn"
           accessibilityLabel="Conversation info"
+          disabled={!partner}
           hitSlop={12}
           // #443 — open the partner's profile (languages, interests, photo)
           // via the existing /partner/[id] details screen.
           onPress={() => {
-            if (!partner) return;
+            if (!partner) {
+              return;
+            }
             router.push({
               pathname: "/partner/[id]",
               params: { id: partner.id },
             });
           }}
-          disabled={!partner}
+          testID="chat-info-btn"
         >
-          <Ionicons name="information-circle-outline" size={24} color="#6F605B" />
+          <Ionicons
+            color="#6F605B"
+            name="information-circle-outline"
+            size={24}
+          />
         </TouchableOpacity>
       </View>
 
       <KeyboardAvoidingView
-        className="flex-1"
         behavior={Platform.OS === "ios" ? "padding" : undefined}
+        className="flex-1"
         keyboardVerticalOffset={Platform.OS === "ios" ? insets.top + 8 : 0}
       >
         <FlatList
-          ref={listRef}
-          testID="message-list"
+          contentContainerStyle={{ paddingVertical: 8 }}
           data={rows}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={{ paddingVertical: 8 }}
-          onContentSizeChange={() =>
-            listRef.current?.scrollToEnd({ animated: false })
-          }
           ListEmptyComponent={
             <View
+              className="flex-1 items-center justify-center px-8 py-16"
               testID="empty-conversation-state"
-              className="flex-1 items-center justify-center py-16 px-8"
             >
               <Text className="text-brand-muted-foreground font-manrope text-center text-base">
                 No messages yet. Say hi to start the conversation!
               </Text>
             </View>
           }
+          onContentSizeChange={() =>
+            listRef.current?.scrollToEnd({ animated: false })
+          }
+          ref={listRef}
           renderItem={({ item }) => {
             if (item.kind === "divider") {
               return (
-                <View className="items-center my-3">
-                  <Text className="text-brand-muted-foreground font-manrope-semi tracking-widest text-[11px]">
+                <View className="my-3 items-center">
+                  <Text className="text-brand-muted-foreground font-manrope-semi text-[11px] tracking-widest">
                     {item.label}
                   </Text>
                 </View>
@@ -289,17 +307,17 @@ export default function ChatScreen() {
             const isMine = msg.senderId === currentUserId;
             return (
               <View
-                testID="message-bubble"
                 className={`mx-4 my-1 max-w-[78%] rounded-3xl px-4 py-2.5 ${
                   isMine
-                    ? "self-end bg-brand-gold"
-                    : "self-start bg-brand-muted"
+                    ? "bg-brand-gold self-end"
+                    : "bg-brand-muted self-start"
                 }`}
+                testID="message-bubble"
               >
                 {!isMine && (
                   <Text
+                    className="text-brand-muted-foreground font-manrope mb-0.5 text-[11px]"
                     testID="message-sender"
-                    className="text-brand-muted-foreground font-manrope text-[11px] mb-0.5"
                   >
                     {partner?.name ?? "Match"}
                   </Text>
@@ -311,16 +329,16 @@ export default function ChatScreen() {
                 >
                   {msg.content}
                 </Text>
-                <View className="flex-row items-center justify-end gap-1 mt-0.5">
+                <View className="mt-0.5 flex-row items-center justify-end gap-1">
                   {msg.isUnread && !isMine && (
                     <View
+                      className="bg-brand-primary h-1.5 w-1.5 rounded-full"
                       testID="unread-indicator"
-                      className="w-1.5 h-1.5 rounded-full bg-brand-primary"
                     />
                   )}
                   <Text
-                    testID="message-timestamp"
                     className="text-brand-foreground/50 font-manrope text-[10px]"
+                    testID="message-timestamp"
                   >
                     {formatTime(msg.createdAt)}
                   </Text>
@@ -328,46 +346,52 @@ export default function ChatScreen() {
               </View>
             );
           }}
+          testID="message-list"
         />
 
         <View
-          className="px-4 pt-2 gap-2"
+          className="gap-2 px-4 pt-2"
           style={{ paddingBottom: insets.bottom + 8 }}
         >
           {showEmptyHint && (
-            <Text testID="empty-hint" className="text-red-500 font-manrope text-sm">
+            <Text
+              className="font-manrope text-sm text-red-500"
+              testID="empty-hint"
+            >
               Message cannot be empty.
             </Text>
           )}
           {sendError && (
-            <Text className="text-red-500 font-manrope text-sm">{sendError}</Text>
+            <Text className="font-manrope text-sm text-red-500">
+              {sendError}
+            </Text>
           )}
           <View className="flex-row items-center gap-2">
-            <View className="flex-1 rounded-full bg-white border border-brand-border px-5 py-1">
+            <View className="border-brand-border flex-1 rounded-full border bg-white px-5 py-1">
               <TextInput
-                testID="message-input"
-                className="text-brand-foreground font-manrope text-base py-2"
+                accessibilityLabel="Message input"
+                className="text-brand-foreground font-manrope py-2 text-base"
+                editable={!isPending}
+                multiline
+                onChangeText={handleChangeText}
+                placeholder="Type a message…"
+                placeholderTextColor="#6F605B"
                 // #442 — cap the height so long/pasted messages scroll inside
                 // the textbox instead of growing past the screen.
                 style={{ maxHeight: 120 }}
-                placeholder="Type a message…"
-                placeholderTextColor="#6F605B"
-                multiline
+                testID="message-input"
                 value={content}
-                onChangeText={handleChangeText}
-                editable={!isPending}
-                accessibilityLabel="Message input"
               />
             </View>
             <TouchableOpacity
-              testID="send-btn"
-              onPress={handleSend}
-              disabled={isPending}
-              accessibilityState={{ disabled: isPending }}
               accessibilityLabel="Send message"
-              className="w-12 h-12 rounded-full bg-brand-gold items-center justify-center"
+              accessibilityState={{ disabled: isPending }}
+              className="bg-brand-gold h-12 w-12 items-center justify-center rounded-full"
+              disabled={isPending}
+              onPress={handleSend}
+              testID="send-btn"
             >
-              <Ionicons name="arrow-up" size={22} color="#2C1810" />
+              <Ionicons color="#2C1810" name="arrow-up" size={22} />
             </TouchableOpacity>
           </View>
         </View>

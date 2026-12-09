@@ -2,8 +2,12 @@
  * Tests for task #316 — backwards navigation in the candidate deck
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import React from "react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
 
 const mockBack = jest.fn();
 const mockReplace = jest.fn();
@@ -21,7 +25,9 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-const mockSendMatchRequest = jest.fn().mockResolvedValue({ matchRequestId: "r", status: "pending" });
+const mockSendMatchRequest = jest
+  .fn()
+  .mockResolvedValue({ matchRequestId: "r", status: "pending" });
 const mockDiscoverFn = jest.fn();
 const mockGetMyProfile = jest.fn();
 
@@ -84,14 +90,16 @@ function renderScreen() {
   return render(
     <QueryClientProvider client={client}>
       <MatchModalScreen />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
 }
 
 beforeEach(() => {
   mockBack.mockClear();
   mockReplace.mockClear();
-  mockSendMatchRequest.mockReset().mockResolvedValue({ matchRequestId: "r", status: "pending" });
+  mockSendMatchRequest
+    .mockReset()
+    .mockResolvedValue({ matchRequestId: "r", status: "pending" });
   mockGetMyProfile.mockReset().mockResolvedValue({
     languages: [{ language: "English", type: "spoken", proficiency: "native" }],
   });
@@ -149,7 +157,11 @@ describe("#316 — Navigate back to previously seen candidate", () => {
 describe("#316 — Forward navigation still works after going back", () => {
   it("accept after going back advances the deck forward", async () => {
     mockDiscoverFn.mockResolvedValue({
-      partners: [makePartner("u1", "Alice"), makePartner("u2", "Bob"), makePartner("u3", "Carol")],
+      partners: [
+        makePartner("u1", "Alice"),
+        makePartner("u2", "Bob"),
+        makePartner("u3", "Carol"),
+      ],
     });
 
     renderScreen();

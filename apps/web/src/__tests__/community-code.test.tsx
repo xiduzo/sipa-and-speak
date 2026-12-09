@@ -9,7 +9,7 @@
  *   - Reporting section avoids channels that do not exist
  */
 import { render, screen, within } from "@testing-library/react";
-import { describe, it, expect, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 // Capture the path passed to createFileRoute so we can assert the route is
 // registered at the public `/community-code` address (task #463, AC1).
@@ -30,27 +30,29 @@ describe("#461 — Community Code conduct", () => {
 
     const headings = screen.getAllByRole("heading", { level: 1 });
     expect(headings).toHaveLength(1);
-    expect(headings[0]).toHaveTextContent(/community code/i);
+    expect(headings[0]).toHaveTextContent(/community code/iu);
   });
 
   it("describes being respectful, being genuine, and keeping each other safe", () => {
     render(<CommunityCodePage />);
 
     // Be respectful
-    expect(screen.getByText(/be respectful/i)).toBeInTheDocument();
+    expect(screen.getByText(/be respectful/iu)).toBeInTheDocument();
     expect(
-      screen.getByText(/no harassment,\s*hate speech, discrimination, or bullying/i),
+      screen.getByText(
+        /no harassment,\s*hate speech, discrimination, or bullying/iu
+      )
     ).toBeInTheDocument();
 
     // Be genuine / authenticity
-    expect(screen.getByText(/be genuine/i)).toBeInTheDocument();
+    expect(screen.getByText(/be genuine/iu)).toBeInTheDocument();
     expect(
-      screen.getByText(/use a real name and real details/i),
+      screen.getByText(/use a real name and real details/iu)
     ).toBeInTheDocument();
 
     // Keep each other safe
-    expect(screen.getByText(/keep each other safe/i)).toBeInTheDocument();
-    expect(screen.getByText(/meet in public places/i)).toBeInTheDocument();
+    expect(screen.getByText(/keep each other safe/iu)).toBeInTheDocument();
+    expect(screen.getByText(/meet in public places/iu)).toBeInTheDocument();
   });
 });
 
@@ -59,10 +61,10 @@ describe("#461 — reporting a violation", () => {
     render(<CommunityCodePage />);
 
     const section = within(screen.getByTestId("report-section"));
-    expect(section.getByText(/in-app\s+reporting tools/i)).toBeInTheDocument();
+    expect(section.getByText(/in-app\s+reporting tools/iu)).toBeInTheDocument();
 
     const link = section.getByRole("link", {
-      name: /hello@sipandspeak\.nl/i,
+      name: /hello@sipandspeak\.nl/iu,
     });
     expect(link).toHaveAttribute("href", "mailto:hello@sipandspeak.nl");
   });
@@ -74,7 +76,7 @@ describe("#461 — reporting a violation", () => {
     // Only the in-app tools and the support email are live channels — no phone
     // line, hotline, WhatsApp, Discord, social handles, or postal address.
     expect(section.textContent).not.toMatch(
-      /phone|hotline|call us|whatsapp|telegram|discord|twitter|instagram|facebook|postal|hotline/i,
+      /phone|hotline|call us|whatsapp|telegram|discord|twitter|instagram|facebook|postal|hotline/iu
     );
   });
 });
@@ -84,7 +86,7 @@ describe("#461 — consequences aligned with Moderation policy", () => {
     render(<CommunityCodePage />);
 
     const text = screen.getByText(
-      /warning, suspension, or permanent\s+removal/i,
+      /warning, suspension, or permanent\s+removal/iu
     );
     expect(text).toBeInTheDocument();
   });
@@ -93,7 +95,7 @@ describe("#461 — consequences aligned with Moderation policy", () => {
     render(<CommunityCodePage />);
 
     expect(
-      screen.getByText(/at our discretion and depending on\s+severity/i),
+      screen.getByText(/at our discretion and depending on\s+severity/iu)
     ).toBeInTheDocument();
   });
 });
@@ -109,7 +111,7 @@ describe("#463 — /community-code route is published and discoverable", () => {
     render(<TermsPage />);
 
     const link = within(screen.getByRole("main")).getByRole("link", {
-      name: /community code/i,
+      name: /community code/iu,
     });
     expect(link).toHaveAttribute("href", "/community-code");
   });

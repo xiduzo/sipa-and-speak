@@ -4,24 +4,30 @@ import { useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 
 import { Container } from "@/components/container";
-import { MeetupFlowModal, type MeetupFlowMode } from "@/components/meetup-flow-modal";
-import { ProfileModal } from "@/components/profile-modal";
-import { trpc, queryClient } from "@/utils/trpc";
-import { HeroNoMeetup } from "@/components/home/hero-nomeetup";
-import { HeroMatchFound } from "@/components/home/hero-matchfound";
-import { HeroWaiting } from "@/components/home/hero-waiting";
-import { HeroConfirmed } from "@/components/home/hero-confirmed";
-import { HeroPost } from "@/components/home/hero-post";
-import { SecondaryCard } from "@/components/home/secondary-card";
 import { HeroCarousel } from "@/components/home/hero-carousel";
-import { resolveHomeState, type HomeState } from "@/components/home/home-state";
+import { HeroConfirmed } from "@/components/home/hero-confirmed";
+import { HeroMatchFound } from "@/components/home/hero-matchfound";
+import { HeroNoMeetup } from "@/components/home/hero-nomeetup";
+import { HeroPost } from "@/components/home/hero-post";
+import { HeroWaiting } from "@/components/home/hero-waiting";
+import type { HomeState } from "@/components/home/home-state";
+import { resolveHomeState } from "@/components/home/home-state";
+import { SecondaryCard } from "@/components/home/secondary-card";
 import { GOLD } from "@/components/home/tokens";
+import type { MeetupFlowMode } from "@/components/meetup-flow-modal";
+import { MeetupFlowModal } from "@/components/meetup-flow-modal";
+import { ProfileModal } from "@/components/profile-modal";
 import { firstInitial } from "@/utils/profile-presentation";
+import { queryClient, trpc } from "@/utils/trpc";
 
 function greeting(): string {
   const h = new Date().getHours();
-  if (h < 12) return "GOEDEMORGEN";
-  if (h < 18) return "GOEDEMIDDAG";
+  if (h < 12) {
+    return "GOEDEMORGEN";
+  }
+  if (h < 18) {
+    return "GOEDEMIDDAG";
+  }
   return "GOEDENAVOND";
 }
 
@@ -33,16 +39,22 @@ export default function HomeScreen() {
   const discoverQuery = useQuery(trpc.matching.discover.queryOptions({}));
   const matchesQuery = useQuery(trpc.matching.getMyMatches.queryOptions());
   const confirmedQuery = useQuery(trpc.meetup.getConfirmed.queryOptions());
-  const pendingQuery = useQuery(trpc.meetup.list.queryOptions({ status: "pending" }));
+  const pendingQuery = useQuery(
+    trpc.meetup.list.queryOptions({ status: "pending" })
+  );
 
   const name = profileQuery.data?.identity?.name ?? "";
   const initial = firstInitial(name);
 
-  const acceptRescheduleMutation = useMutation(trpc.meetup.acceptReschedule.mutationOptions({
-    onSuccess: () => {
-      void queryClient.invalidateQueries(trpc.meetup.getConfirmed.queryOptions());
-    },
-  }));
+  const acceptRescheduleMutation = useMutation(
+    trpc.meetup.acceptReschedule.mutationOptions({
+      onSuccess: () => {
+        void queryClient.invalidateQueries(
+          trpc.meetup.getConfirmed.queryOptions()
+        );
+      },
+    })
+  );
 
   const { heros, secondaries } = resolveHomeState({
     confirmed: confirmedQuery.data ?? [],
@@ -109,6 +121,11 @@ export default function HomeScreen() {
         return (
           <HeroConfirmed
             meetup={hero.meetup}
+            onAcceptReschedule={() =>
+              acceptRescheduleMutation.mutate({
+                meetupId: hero.meetup.meetupId,
+              })
+            }
             onReschedule={() =>
               setMeetupModal({
                 type: "reschedule",
@@ -117,16 +134,15 @@ export default function HomeScreen() {
                 currentScheduledAt: hero.meetup.scheduledAt,
               })
             }
-            onAcceptReschedule={() =>
-              acceptRescheduleMutation.mutate({ meetupId: hero.meetup.meetupId })
-            }
           />
         );
       case "waiting":
         return (
           <HeroWaiting
+            onRespond={() =>
+              setMeetupModal({ type: "respond", meetupId: hero.proposal.id })
+            }
             proposal={hero.proposal}
-            onRespond={() => setMeetupModal({ type: "respond", meetupId: hero.proposal.id })}
           />
         );
       case "matchfound":
@@ -152,8 +168,8 @@ export default function HomeScreen() {
         return (
           <HeroNoMeetup
             matchCount={hero.matchCount}
-            partners={hero.partners}
             onFindPartner={() => router.push("/match")}
+            partners={hero.partners}
           />
         );
     }
@@ -161,13 +177,19 @@ export default function HomeScreen() {
 
   return (
     <Container>
-      <MeetupFlowModal mode={meetupModal} onDismiss={() => setMeetupModal(null)} />
-      <ProfileModal visible={profileOpen} onDismiss={() => setProfileOpen(false)} />
+      <MeetupFlowModal
+        mode={meetupModal}
+        onDismiss={() => setMeetupModal(null)}
+      />
+      <ProfileModal
+        onDismiss={() => setProfileOpen(false)}
+        visible={profileOpen}
+      />
       <View className="flex-1 px-6 pt-4">
-        <View className="flex-row items-start justify-between mb-10">
+        <View className="mb-10 flex-row items-start justify-between">
           <View>
             <Text
-              className="font-manrope-semi tracking-widest text-brand-muted-foreground"
+              className="font-manrope-semi text-brand-muted-foreground tracking-widest"
               style={{ fontSize: 12 }}
             >
               {greeting()}
@@ -180,10 +202,10 @@ export default function HomeScreen() {
             </Text>
           </View>
           <Pressable
-            testID="profile-avatar"
-            onPress={() => setProfileOpen(true)}
             className="items-center justify-center rounded-full"
+            onPress={() => setProfileOpen(true)}
             style={{ width: 44, height: 44, backgroundColor: GOLD }}
+            testID="profile-avatar"
           >
             {profileQuery.data?.identity?.image ? (
               <Image
@@ -203,7 +225,7 @@ export default function HomeScreen() {
         {secondaries.length > 0 && (
           <View className="mt-8">
             <Text
-              className="font-manrope-semi tracking-widest text-brand-muted-foreground"
+              className="font-manrope-semi text-brand-muted-foreground tracking-widest"
               style={{ fontSize: 12 }}
             >
               ALSO FOR YOU
@@ -211,29 +233,31 @@ export default function HomeScreen() {
             <View className="mt-3" style={{ gap: 12 }}>
               {Array.from({ length: Math.ceil(secondaries.length / 2) }).map(
                 (_, rowIndex) => {
-                  const rowCards = secondaries.slice(rowIndex * 2, rowIndex * 2 + 2);
+                  const rowCards = secondaries.slice(
+                    rowIndex * 2,
+                    rowIndex * 2 + 2
+                  );
                   return (
                     <View
-                      key={`row-${rowIndex}`}
                       className="flex-row"
+                      key={`row-${rowIndex}`}
                       style={{ gap: 12 }}
                     >
                       {rowCards.map((s) => (
                         <SecondaryCard
                           key={s.kind}
-                          state={s}
                           onPress={() => handleSecondaryPress(s)}
+                          state={s}
                         />
                       ))}
                       {rowCards.length === 1 && <View style={{ flex: 1 }} />}
                     </View>
                   );
-                },
+                }
               )}
             </View>
           </View>
         )}
-
       </View>
     </Container>
   );

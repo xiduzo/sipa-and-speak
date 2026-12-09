@@ -1,12 +1,12 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
 import { Alert, Text, TouchableOpacity, View } from "react-native";
 
 import { Container } from "@/components/container";
-import { queryClient, trpc } from "@/utils/trpc";
 import type { ConversationPhase, LockedChatEntry } from "@/utils/chat-list";
 import { firstInitial } from "@/utils/profile-presentation";
+import { queryClient, trpc } from "@/utils/trpc";
 
 function copyForPhase(phase: ConversationPhase, partnerFirstName: string) {
   switch (phase) {
@@ -50,11 +50,21 @@ function copyForPhase(phase: ConversationPhase, partnerFirstName: string) {
 }
 
 function headerSubtitle(phase: ConversationPhase): string {
-  if (phase === "scheduled") return "locked · meet first";
-  if (phase === "awaiting_attendance") return "locked · awaiting attendance";
-  if (phase === "awaiting_partner_attendance") return "locked · waiting on partner";
-  if (phase === "awaiting_my_optin") return "locked · rate to unlock";
-  if (phase === "awaiting_partner_optin") return "locked · waiting to enable chatting";
+  if (phase === "scheduled") {
+    return "locked · meet first";
+  }
+  if (phase === "awaiting_attendance") {
+    return "locked · awaiting attendance";
+  }
+  if (phase === "awaiting_partner_attendance") {
+    return "locked · waiting on partner";
+  }
+  if (phase === "awaiting_my_optin") {
+    return "locked · rate to unlock";
+  }
+  if (phase === "awaiting_partner_optin") {
+    return "locked · waiting to enable chatting";
+  }
   return "won't open";
 }
 
@@ -70,17 +80,21 @@ export default function LockedChatScreen() {
   const router = useRouter();
 
   const { data: entries = [], isLoading } = useQuery(
-    trpc.chat.listEntries.queryOptions(),
+    trpc.chat.listEntries.queryOptions()
   );
   const entry = (entries as Array<LockedChatEntry | { kind: "open" }>).find(
-    (e): e is LockedChatEntry => e.kind === "locked" && e.meetupId === meetupId,
+    (e): e is LockedChatEntry => e.kind === "locked" && e.meetupId === meetupId
   );
 
   const optInMutation = useMutation(
     trpc.messaging.respondToOptIn.mutationOptions({
       onSuccess: (data) => {
-        void queryClient.invalidateQueries(trpc.chat.listEntries.queryOptions());
-        void queryClient.invalidateQueries(trpc.meetup.getConfirmed.queryOptions());
+        void queryClient.invalidateQueries(
+          trpc.chat.listEntries.queryOptions()
+        );
+        void queryClient.invalidateQueries(
+          trpc.meetup.getConfirmed.queryOptions()
+        );
         // Both opted in → the locked entry is gone and a real conversation
         // exists. Route into it instead of stranding on "Chat not available".
         if (data.conversationId) {
@@ -88,17 +102,21 @@ export default function LockedChatScreen() {
         }
       },
       onError: (err) => Alert.alert("Couldn't save", err.message),
-    }),
+    })
   );
 
   const reportAttendanceMutation = useMutation(
     trpc.meetup.reportAttendance.mutationOptions({
       onSuccess: () => {
-        void queryClient.invalidateQueries(trpc.chat.listEntries.queryOptions());
-        void queryClient.invalidateQueries(trpc.meetup.getConfirmed.queryOptions());
+        void queryClient.invalidateQueries(
+          trpc.chat.listEntries.queryOptions()
+        );
+        void queryClient.invalidateQueries(
+          trpc.meetup.getConfirmed.queryOptions()
+        );
       },
       onError: (err) => Alert.alert("Couldn't save", err.message),
-    }),
+    })
   );
 
   if (isLoading) {
@@ -115,14 +133,14 @@ export default function LockedChatScreen() {
     return (
       <Container isScrollable={false}>
         <View className="flex-1 items-center justify-center px-6">
-          <Text className="text-foreground text-base font-semibold mb-2">
+          <Text className="text-foreground mb-2 text-base font-semibold">
             Chat not available
           </Text>
           <Text className="text-muted-foreground text-center">
             This meetup may have been cancelled or already opened.
           </Text>
           <TouchableOpacity
-            className="mt-6 bg-foreground rounded-full px-6 py-3"
+            className="bg-foreground mt-6 rounded-full px-6 py-3"
             onPress={() => router.back()}
           >
             <Text className="text-background font-semibold">Back</Text>
@@ -147,82 +165,99 @@ export default function LockedChatScreen() {
   return (
     <Container isScrollable={false}>
       <View
+        className="border-border flex-row items-center border-b px-4 py-3"
         testID="locked-chat-header"
-        className="flex-row items-center px-4 py-3 border-b border-border"
       >
-        <TouchableOpacity onPress={() => router.back()} className="mr-3">
-          <Ionicons name="chevron-back" size={24} color="#2C1810" />
+        <TouchableOpacity className="mr-3" onPress={() => router.back()}>
+          <Ionicons color="#2C1810" name="chevron-back" size={24} />
         </TouchableOpacity>
-        <View className="w-10 h-10 rounded-full bg-muted items-center justify-center mr-3">
+        <View className="bg-muted mr-3 h-10 w-10 items-center justify-center rounded-full">
           <Text className="text-foreground font-bold">
             {firstInitial(entry.partner.name)}
           </Text>
         </View>
         <View className="flex-1">
-          <Text className="text-foreground font-bold text-base">
+          <Text className="text-foreground text-base font-bold">
             {entry.partner.name}
           </Text>
-          <View className="flex-row items-center gap-1 mt-0.5">
-            <View className="w-1.5 h-1.5 rounded-full bg-brand-green" />
-            <Text testID="locked-status" className="text-muted-foreground text-xs">
+          <View className="mt-0.5 flex-row items-center gap-1">
+            <View className="bg-brand-green h-1.5 w-1.5 rounded-full" />
+            <Text
+              className="text-muted-foreground text-xs"
+              testID="locked-status"
+            >
               {subtitle}
             </Text>
           </View>
         </View>
-        <Ionicons name="information-circle-outline" size={22} color="#6F605B" />
+        <Ionicons color="#6F605B" name="information-circle-outline" size={22} />
       </View>
 
-      <View testID="fake-bubbles" className="flex-1 px-4 py-6">
+      <View className="flex-1 px-4 py-6" testID="fake-bubbles">
         {FAKE_BUBBLES.map((b, i) => (
           <View
+            className={`bg-muted/60 my-1 h-9 rounded-2xl ${b.align === "right" ? "self-end" : "self-start"}`}
             key={i}
-            className={`my-1 rounded-2xl bg-muted/60 h-9 ${b.align === "right" ? "self-end" : "self-start"}`}
             style={{ width: b.width, opacity: 0.5 }}
           />
         ))}
       </View>
 
       <View
-        testID="locked-card"
         className="mx-4 mb-6 rounded-3xl p-4"
         style={{ backgroundColor: "#F2C94C" }}
+        testID="locked-card"
       >
-        <View className="flex-row items-start gap-3 mb-4">
+        <View className="mb-4 flex-row items-start gap-3">
           <View
-            className="w-11 h-11 rounded-full items-center justify-center"
+            className="h-11 w-11 items-center justify-center rounded-full"
             style={{ backgroundColor: "rgba(0,0,0,0.08)" }}
           >
-            <Ionicons name="lock-closed" size={20} color="#2C1810" />
+            <Ionicons color="#2C1810" name="lock-closed" size={20} />
           </View>
           <View className="flex-1">
-            <Text className="text-foreground font-bold text-lg leading-tight">
+            <Text className="text-foreground text-lg leading-tight font-bold">
               {copy.headline}
             </Text>
-            <Text className="text-foreground/80 text-sm mt-1">{copy.body}</Text>
+            <Text className="text-foreground/80 mt-1 text-sm">{copy.body}</Text>
           </View>
         </View>
 
         {entry.phase === "awaiting_my_optin" ? (
           <View className="gap-2">
             <TouchableOpacity
-              testID="opt-in-cta"
+              className="items-center rounded-full py-3.5"
               disabled={optInMutation.isPending}
               onPress={() =>
-                optInMutation.mutate({ meetupId: entry.meetupId, response: "accept" })
+                optInMutation.mutate({
+                  meetupId: entry.meetupId,
+                  response: "accept",
+                })
               }
-              className="rounded-full py-3.5 items-center"
-              style={{ backgroundColor: "#2C1810", opacity: optInMutation.isPending ? 0.6 : 1 }}
+              style={{
+                backgroundColor: "#2C1810",
+                opacity: optInMutation.isPending ? 0.6 : 1,
+              }}
+              testID="opt-in-cta"
             >
-              <Text className="text-background font-semibold">Yes, keep in touch</Text>
+              <Text className="text-background font-semibold">
+                Yes, keep in touch
+              </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              testID="opt-in-decline"
+              className="items-center rounded-full border py-3.5"
               disabled={optInMutation.isPending}
               onPress={() =>
-                optInMutation.mutate({ meetupId: entry.meetupId, response: "decline" })
+                optInMutation.mutate({
+                  meetupId: entry.meetupId,
+                  response: "decline",
+                })
               }
-              className="rounded-full py-3.5 items-center border"
-              style={{ borderColor: "#2C1810", opacity: optInMutation.isPending ? 0.6 : 1 }}
+              style={{
+                borderColor: "#2C1810",
+                opacity: optInMutation.isPending ? 0.6 : 1,
+              }}
+              testID="opt-in-decline"
             >
               <Text className="text-foreground font-semibold">No thanks</Text>
             </TouchableOpacity>
@@ -230,18 +265,24 @@ export default function LockedChatScreen() {
         ) : entry.phase === "awaiting_attendance" ? (
           <View className="gap-2">
             <TouchableOpacity
-              testID="attendance-yes"
+              className="items-center rounded-full py-3.5"
               disabled={reportAttendanceMutation.isPending}
               onPress={() =>
-                reportAttendanceMutation.mutate({ meetupId: entry.meetupId, attended: true })
+                reportAttendanceMutation.mutate({
+                  meetupId: entry.meetupId,
+                  attended: true,
+                })
               }
-              className="rounded-full py-3.5 items-center"
-              style={{ backgroundColor: "#2C1810", opacity: reportAttendanceMutation.isPending ? 0.6 : 1 }}
+              style={{
+                backgroundColor: "#2C1810",
+                opacity: reportAttendanceMutation.isPending ? 0.6 : 1,
+              }}
+              testID="attendance-yes"
             >
               <Text className="text-background font-semibold">We met up</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              testID="attendance-no"
+              className="items-center rounded-full border py-3.5"
               disabled={reportAttendanceMutation.isPending}
               onPress={() =>
                 reportAttendanceMutation.mutate(
@@ -265,23 +306,26 @@ export default function LockedChatScreen() {
                                 },
                               }),
                           },
-                        ],
+                        ]
                       ),
-                  },
+                  }
                 )
               }
-              className="rounded-full py-3.5 items-center border"
-              style={{ borderColor: "#2C1810", opacity: reportAttendanceMutation.isPending ? 0.6 : 1 }}
+              style={{
+                borderColor: "#2C1810",
+                opacity: reportAttendanceMutation.isPending ? 0.6 : 1,
+              }}
+              testID="attendance-no"
             >
               <Text className="text-foreground font-semibold">We didn't</Text>
             </TouchableOpacity>
           </View>
         ) : (
           <TouchableOpacity
-            testID="locked-cta"
+            className="items-center rounded-full py-3.5"
             onPress={handleCta}
-            className="rounded-full py-3.5 items-center"
             style={{ backgroundColor: "#2C1810" }}
+            testID="locked-cta"
           >
             <Text className="text-background font-semibold">{copy.cta}</Text>
           </TouchableOpacity>

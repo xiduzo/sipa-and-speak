@@ -1,3 +1,4 @@
+import { relations } from "drizzle-orm";
 import {
   boolean,
   doublePrecision,
@@ -6,10 +7,9 @@ import {
   pgTable,
   text,
   timestamp,
-  uniqueIndex,
   unique,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
 import { user } from "./auth";
 
 export const languageProfile = pgTable("language_profile", {
@@ -26,7 +26,9 @@ export const languageProfile = pgTable("language_profile", {
   latitude: doublePrecision("latitude"),
   longitude: doublePrecision("longitude"),
   onboardingComplete: boolean("onboarding_complete").default(false).notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .defaultNow()
     .$onUpdate(() => new Date())
@@ -50,8 +52,12 @@ export const userLanguage = pgTable(
   },
   (table) => [
     index("user_language_userId_idx").on(table.userId),
-    unique("user_language_user_language_type_unique").on(table.userId, table.language, table.type),
-  ],
+    unique("user_language_user_language_type_unique").on(
+      table.userId,
+      table.language,
+      table.type
+    ),
+  ]
 );
 
 export const userInterest = pgTable(
@@ -92,8 +98,11 @@ export const userInterest = pgTable(
   },
   (table) => [
     index("user_interest_userId_idx").on(table.userId),
-    unique("user_interest_user_interest_unique").on(table.userId, table.interest),
-  ],
+    unique("user_interest_user_interest_unique").on(
+      table.userId,
+      table.interest
+    ),
+  ]
 );
 
 // Device token storage for push notifications. User-bound infrastructure;
@@ -109,23 +118,31 @@ export const userDeviceToken = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     token: text("token").notNull(),
     platform: text("platform", { enum: ["ios", "android", "web"] }).notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .defaultNow()
       .$onUpdate(() => new Date())
       .notNull(),
   },
   (table) => [
-    uniqueIndex("user_device_token_userId_token_idx").on(table.userId, table.token),
-  ],
+    uniqueIndex("user_device_token_userId_token_idx").on(
+      table.userId,
+      table.token
+    ),
+  ]
 );
 
-export const languageProfileRelations = relations(languageProfile, ({ one }) => ({
-  user: one(user, {
-    fields: [languageProfile.userId],
-    references: [user.id],
-  }),
-}));
+export const languageProfileRelations = relations(
+  languageProfile,
+  ({ one }) => ({
+    user: one(user, {
+      fields: [languageProfile.userId],
+      references: [user.id],
+    }),
+  })
+);
 
 export const userLanguageRelations = relations(userLanguage, ({ one }) => ({
   user: one(user, {

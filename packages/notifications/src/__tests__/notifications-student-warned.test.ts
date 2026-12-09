@@ -8,13 +8,16 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { domainEvents } from "@sip-and-speak/api/domain-events";
 import { InMemoryDelivery, setDelivery } from "../delivery";
+import {
+  registerNotificationHandlers,
+  settleNotifications,
+} from "../dispatcher";
 import { InMemoryTokenStore, setTokenStore } from "../recipe";
-import { registerNotificationHandlers } from "../dispatcher";
 
 const delivery = new InMemoryDelivery();
 const tokens = new InMemoryTokenStore();
 
-const flush = () => new Promise((r) => setTimeout(r, 10));
+const flush = settleNotifications;
 
 describe("handleStudentWarned", () => {
   beforeEach(() => {
@@ -26,13 +29,21 @@ describe("handleStudentWarned", () => {
     registerNotificationHandlers();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await settleNotifications();
     domainEvents.removeAllListeners();
   });
 
   it("sends push notification to warned Student's device", async () => {
-    tokens.set("student-1", [{ id: "t-1", token: "ExponentPushToken[warned]" }]);
-    domainEvents.emit("StudentWarned", { flagId: "flag-1", targetId: "student-1", moderatorId: "mod-1", warnedAt: new Date() });
+    tokens.set("student-1", [
+      { id: "t-1", token: "ExponentPushToken[warned]" },
+    ]);
+    domainEvents.emit("StudentWarned", {
+      flagId: "flag-1",
+      targetId: "student-1",
+      moderatorId: "mod-1",
+      warnedAt: new Date(),
+    });
     await flush();
     expect(delivery.sent.length).toBe(1);
     expect(delivery.sent[0]![0]!.to).toBe("ExponentPushToken[warned]");
@@ -41,7 +52,12 @@ describe("handleStudentWarned", () => {
   });
 
   it("sends no notification when Student has no registered token", async () => {
-    domainEvents.emit("StudentWarned", { flagId: "flag-2", targetId: "student-2", moderatorId: "mod-1", warnedAt: new Date() });
+    domainEvents.emit("StudentWarned", {
+      flagId: "flag-2",
+      targetId: "student-2",
+      moderatorId: "mod-1",
+      warnedAt: new Date(),
+    });
     await flush();
     expect(delivery.sent.length).toBe(0);
   });
@@ -51,7 +67,12 @@ describe("handleStudentWarned", () => {
       { id: "t-1", token: "ExponentPushToken[device1]" },
       { id: "t-2", token: "ExponentPushToken[device2]" },
     ]);
-    domainEvents.emit("StudentWarned", { flagId: "flag-3", targetId: "student-3", moderatorId: "mod-1", warnedAt: new Date() });
+    domainEvents.emit("StudentWarned", {
+      flagId: "flag-3",
+      targetId: "student-3",
+      moderatorId: "mod-1",
+      warnedAt: new Date(),
+    });
     await flush();
     expect(delivery.sent.length).toBe(1);
     expect(delivery.sent[0]!.length).toBe(2);

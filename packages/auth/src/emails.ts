@@ -26,16 +26,17 @@ const brandTheme = {
 
 /** Hosted brand font so the wordmark feels on-brand in clients that allow it. */
 const brandFonts = {
-  Poppins: "https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&display=swap",
+  Poppins:
+    "https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&display=swap",
 } as const;
 
 const SUPPORT_EMAIL = "hello@sipandspeak.nl";
 const SITE_URL = "https://sipandspeak.nl";
 
 export interface RenderedEmail {
-  subject: string;
   /** Complete HTML document for the `text/html` MIME part. */
   html: string;
+  subject: string;
   /** Plain-text fallback for the `text/plain` MIME part. */
   text: string;
 }
@@ -46,7 +47,9 @@ export interface RenderedEmail {
  * The OTP is numeric and rendered server-side, so direct interpolation into the
  * markdown is safe (no untrusted user input).
  */
-export async function renderVerificationOtpEmail(otp: string): Promise<RenderedEmail> {
+export async function renderVerificationOtpEmail(
+  otp: string
+): Promise<RenderedEmail> {
   const markdown = `---
 preheader: "Your Sip & Speak verification code — expires in 10 minutes ☕"
 ---

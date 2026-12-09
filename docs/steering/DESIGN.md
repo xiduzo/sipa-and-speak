@@ -34,60 +34,60 @@ The UI feels like a high-end university lounge — warm, intellectual, vibrantly
 
 ### Color
 
-| Token | Value | Use |
-| --- | --- | --- |
-| `--primary` / `--color-brand-primary` | `#D85C27` (Burnt Orange) | Primary actions, brand moments, CTAs |
-| `--secondary` / `--color-brand-secondary` | `#008080` (Teal) | Secondary actions, language chips, calm focus |
-| `--tertiary` / `--color-brand-tertiary` | `#5D4037` (Coffee Brown) | Grounding accents, partner chat bubbles |
-| `--background` / `surface` | `#FFF8F3` (Warm Cream) | Page background — never pure white |
-| `--foreground` | `#2C1810` | Primary text |
-| `--muted` | `#F5E6DA` | Subtle backgrounds, empty states |
-| `--muted-foreground` | `#6F605B` | Secondary text, labels |
-| `--accent` | `#D4A574` (Caramel) | Decorative highlights |
-| `--color-brand-gold` | `#F2C94C` (Gold) | Conversation cards, gold CTAs, selected chips |
-| `--color-brand-green` | `#2D7A4F` (Green) | Success / positive states |
-| `--color-brand-neutral` | `#6F605B` (Warm Gray) | Neutral grounding |
-| `--border` | `#E8D5C4` | Ghost borders at 15% opacity only |
-| `--destructive` | heroui-native red | Error states, destructive actions |
-| `surface-container-lowest` | (lightest surface tier) | Floating cards |
-| `surface-container-low` | (mid-low surface tier) | Section backgrounds |
-| `surface-container-high` | (mid-high surface tier) | Sunken/secondary sections |
-| `surface-container-highest` | (darkest surface tier) | Input field fill, primary focal points |
+| Token                                     | Value                    | Use                                           |
+| ----------------------------------------- | ------------------------ | --------------------------------------------- |
+| `--primary` / `--color-brand-primary`     | `#D85C27` (Burnt Orange) | Primary actions, brand moments, CTAs          |
+| `--secondary` / `--color-brand-secondary` | `#008080` (Teal)         | Secondary actions, language chips, calm focus |
+| `--tertiary` / `--color-brand-tertiary`   | `#5D4037` (Coffee Brown) | Grounding accents, partner chat bubbles       |
+| `--background` / `surface`                | `#FFF8F3` (Warm Cream)   | Page background — never pure white            |
+| `--foreground`                            | `#2C1810`                | Primary text                                  |
+| `--muted`                                 | `#F5E6DA`                | Subtle backgrounds, empty states              |
+| `--muted-foreground`                      | `#6F605B`                | Secondary text, labels                        |
+| `--accent`                                | `#D4A574` (Caramel)      | Decorative highlights                         |
+| `--color-brand-gold`                      | `#F2C94C` (Gold)         | Conversation cards, gold CTAs, selected chips |
+| `--color-brand-green`                     | `#2D7A4F` (Green)        | Success / positive states                     |
+| `--color-brand-neutral`                   | `#6F605B` (Warm Gray)    | Neutral grounding                             |
+| `--border`                                | `#E8D5C4`                | Ghost borders at 15% opacity only             |
+| `--destructive`                           | heroui-native red        | Error states, destructive actions             |
+| `surface-container-lowest`                | (lightest surface tier)  | Floating cards                                |
+| `surface-container-low`                   | (mid-low surface tier)   | Section backgrounds                           |
+| `surface-container-high`                  | (mid-high surface tier)  | Sunken/secondary sections                     |
+| `surface-container-highest`               | (darkest surface tier)   | Input field fill, primary focal points        |
 
 **Dark mode equivalents** are defined in `packages/ui/src/styles/globals.css` under `.dark`.
 
 ### Typography
 
-| Token | Value | Use |
-| --- | --- | --- |
-| Display / `display-lg` | Plus Jakarta Sans, ExtraBold 800, tight letter-spacing | Hero moments, splash screens (`font-jakarta`) |
-| Headline / `headline-lg` | Plus Jakarta Sans, SemiBold–Bold | Screen titles — always pair with a direct jump to `body-md` |
-| Body / `body-md` | Manrope, Regular 400 | Descriptions, feed content, chat transcripts (`font-manrope`) |
-| Label / `label-sm` | Manrope, Medium 500 | Chips, tags, form labels (`font-manrope-md`) |
-| Script accent | Caveat, Bold 700 | Handwritten warmth — playful display accents (`font-caveat`; native only today) |
+| Token                    | Value                                                  | Use                                                                             |
+| ------------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| Display / `display-lg`   | Plus Jakarta Sans, ExtraBold 800, tight letter-spacing | Hero moments, splash screens (`font-jakarta`)                                   |
+| Headline / `headline-lg` | Plus Jakarta Sans, SemiBold–Bold                       | Screen titles — always pair with a direct jump to `body-md`                     |
+| Body / `body-md`         | Manrope, Regular 400                                   | Descriptions, feed content, chat transcripts (`font-manrope`)                   |
+| Label / `label-sm`       | Manrope, Medium 500                                    | Chips, tags, form labels (`font-manrope-md`)                                    |
+| Script accent            | Caveat, Bold 700                                       | Handwritten warmth — playful display accents (`font-caveat`; native only today) |
 
 **Rule:** Lead with a large `headline-lg` and jump directly to `body-md`. Skip intermediate sizes — the contrast creates the upscale, editorial feel.
 
 ### Spacing
 
-| Scale | Value | Use |
-| --- | --- | --- |
-| `spacing-2` | 0.5rem | Tight inline gaps |
-| `spacing-4` | 1rem | Component internal padding |
-| `spacing-6` | 1.5rem | Item separation (instead of dividers) |
-| `spacing-8` | 2rem | Section breathing room |
-| `spacing-12` | 3rem | Editorial white space |
-| `spacing-16` | 4rem | Hero/display sections |
+| Scale        | Value  | Use                                   |
+| ------------ | ------ | ------------------------------------- |
+| `spacing-2`  | 0.5rem | Tight inline gaps                     |
+| `spacing-4`  | 1rem   | Component internal padding            |
+| `spacing-6`  | 1.5rem | Item separation (instead of dividers) |
+| `spacing-8`  | 2rem   | Section breathing room                |
+| `spacing-12` | 3rem   | Editorial white space                 |
+| `spacing-16` | 4rem   | Hero/display sections                 |
 
 ### Border Radius
 
-| Token | Value | Use |
-| --- | --- | --- |
-| `radius-sm` | 8px | Input fields, subtle containers |
-| `radius-md` | 10px | Language chips (mandatory) |
-| `radius-lg` | 12px | Cards |
-| `radius-xl` | 16px | Modals, sheets |
-| `radius-full` | 9999px | Pill buttons (primary CTA) |
+| Token         | Value  | Use                             |
+| ------------- | ------ | ------------------------------- |
+| `radius-sm`   | 8px    | Input fields, subtle containers |
+| `radius-md`   | 10px   | Language chips (mandatory)      |
+| `radius-lg`   | 12px   | Cards                           |
+| `radius-xl`   | 16px   | Modals, sheets                  |
+| `radius-full` | 9999px | Pill buttons (primary CTA)      |
 
 ### Shadow / Elevation
 
@@ -102,17 +102,17 @@ For floating navbars and quick-action modals: `surface` at 80% opacity + `backdr
 
 ## Component Patterns
 
-| Pattern | Component | Notes |
-| --- | --- | --- |
-| Primary button | `packages/ui/src/components/button.tsx` | `radius-full` pill, `primary` fill, no shadow at rest, 8% ambient shadow on hover |
-| Secondary button | `packages/ui/src/components/button.tsx` | `secondary-container` fill, `on-secondary-container` text |
-| Card | `packages/ui/src/components/card.tsx` | No dividers — use `spacing-6` vertical space or surface-tier shift to separate items |
-| Input field | `packages/ui/src/components/input.tsx` | `surface-container-highest` fill, `radius-sm`, no border at rest; 2px ghost border at `primary` 40% opacity on focus |
-| Language chip | Custom | `secondary-fixed` background, `on-secondary-fixed` text, `radius-md` mandatory |
-| User chat bubble | Custom (`apps/native/app/chat/`) | `primary` container, asymmetric radius: `2rem 2rem 2rem 0.5rem` |
-| Partner chat bubble | Custom (`apps/native/app/chat/`) | `tertiary-container`, inverted asymmetric radius: `2rem 2rem 0.5rem 2rem` |
-| Toast / notification | `packages/ui/src/components/sonner.tsx` | Glassmorphism treatment — surface at 80% opacity |
-| Background texture | Decorative | Subtle linguistic characters (Kanji, Cyrillic, Arabic) at 5% opacity as page-level texture |
+| Pattern              | Component                               | Notes                                                                                                                |
+| -------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Primary button       | `packages/ui/src/components/button.tsx` | `radius-full` pill, `primary` fill, no shadow at rest, 8% ambient shadow on hover                                    |
+| Secondary button     | `packages/ui/src/components/button.tsx` | `secondary-container` fill, `on-secondary-container` text                                                            |
+| Card                 | `packages/ui/src/components/card.tsx`   | No dividers — use `spacing-6` vertical space or surface-tier shift to separate items                                 |
+| Input field          | `packages/ui/src/components/input.tsx`  | `surface-container-highest` fill, `radius-sm`, no border at rest; 2px ghost border at `primary` 40% opacity on focus |
+| Language chip        | Custom                                  | `secondary-fixed` background, `on-secondary-fixed` text, `radius-md` mandatory                                       |
+| User chat bubble     | Custom (`apps/native/app/chat/`)        | `primary` container, asymmetric radius: `2rem 2rem 2rem 0.5rem`                                                      |
+| Partner chat bubble  | Custom (`apps/native/app/chat/`)        | `tertiary-container`, inverted asymmetric radius: `2rem 2rem 0.5rem 2rem`                                            |
+| Toast / notification | `packages/ui/src/components/sonner.tsx` | Glassmorphism treatment — surface at 80% opacity                                                                     |
+| Background texture   | Decorative                              | Subtle linguistic characters (Kanji, Cyrillic, Arabic) at 5% opacity as page-level texture                           |
 
 ## The "No-Line" Rule
 
@@ -149,20 +149,22 @@ Baseline: **WCAG 2.1 AA**
 
 This is a **mobile-first** product. The native Expo app is the primary surface; the web app is secondary.
 
-| Breakpoint | Width | Layout behaviour |
-| --- | --- | --- |
-| Mobile (native) | Expo / device width | Single-column, full-bleed surfaces; bottom sheet navigation |
-| Mobile web | < 640px | Single-column; matches native layout closely |
-| Tablet / Desktop web | ≥ 768px | Centred single-column max-width container; side padding increases |
+| Breakpoint           | Width               | Layout behaviour                                                  |
+| -------------------- | ------------------- | ----------------------------------------------------------------- |
+| Mobile (native)      | Expo / device width | Single-column, full-bleed surfaces; bottom sheet navigation       |
+| Mobile web           | < 640px             | Single-column; matches native layout closely                      |
+| Tablet / Desktop web | ≥ 768px             | Centred single-column max-width container; side padding increases |
 
 ## Do's and Don'ts
 
 **Do:**
+
 - Use asymmetrical layouts — let images overlap two different surface containers to create depth
 - Use the full spacing scale generously; default to `spacing-12` or `spacing-16` for editorial sections
 - Use Script Patterns — subtle 5% opacity linguistic characters as background textures to celebrate the multilingual community
 
 **Don't:**
+
 - Use 1px solid borders — they kill the premium feel
 - Use pure white (`#ffffff`) as a background — always use `surface` (`#FFF8F3`)
 - Use standard Material Design drop shadows — keep them diffused, tinted, and ambient
@@ -173,26 +175,26 @@ This is a **mobile-first** product. The native Expo app is the primary surface; 
 
 The native app styles with **Uniwind** (`@import "uniwind"` + `heroui-native/styles`) — not NativeWind. Theme switching goes through `Uniwind.setTheme` via `contexts/app-theme-context.tsx`. Design tokens defined in `apps/native/global.css` map directly to Uniwind utility classes. Always use them instead of hardcoded hex values or JS color constants.
 
-| Token | Utility class | Value |
-| --- | --- | --- |
-| Background | `bg-background` | `#FFF8F3` |
-| Primary text | `text-foreground` | `#2C1810` |
-| Secondary text | `text-brand-muted-foreground` | `#6F605B` |
-| Input fill | `bg-brand-input` | `#F5EFE8` |
-| Gold CTA | `bg-brand-gold` | `#F2C94C` |
-| Success green | `text-brand-green` | `#2D7A4F` |
-| Error | `text-destructive` | heroui-native red |
+| Token          | Utility class                 | Value             |
+| -------------- | ----------------------------- | ----------------- |
+| Background     | `bg-background`               | `#FFF8F3`         |
+| Primary text   | `text-foreground`             | `#2C1810`         |
+| Secondary text | `text-brand-muted-foreground` | `#6F605B`         |
+| Input fill     | `bg-brand-input`              | `#F5EFE8`         |
+| Gold CTA       | `bg-brand-gold`               | `#F2C94C`         |
+| Success green  | `text-brand-green`            | `#2D7A4F`         |
+| Error          | `text-destructive`            | heroui-native red |
 
 **Font utilities** (all resolve to expo-font loaded names):
 
-| Utility | Font | Weight |
-| --- | --- | --- |
-| `font-manrope` | Manrope | 400 Regular |
-| `font-manrope-md` | Manrope | 500 Medium |
-| `font-manrope-semi` | Manrope | 600 SemiBold |
-| `font-manrope-bold` | Manrope | 700 Bold |
-| `font-caveat` | Caveat | 700 Bold |
-| `font-jakarta` | Plus Jakarta Sans | 800 ExtraBold |
+| Utility             | Font              | Weight        |
+| ------------------- | ----------------- | ------------- |
+| `font-manrope`      | Manrope           | 400 Regular   |
+| `font-manrope-md`   | Manrope           | 500 Medium    |
+| `font-manrope-semi` | Manrope           | 600 SemiBold  |
+| `font-manrope-bold` | Manrope           | 700 Bold      |
+| `font-caveat`       | Caveat            | 700 Bold      |
+| `font-jakarta`      | Plus Jakarta Sans | 800 ExtraBold |
 
 **Rule:** Use conditional `className` strings for state variations (`selected ? "bg-brand-gold" : "bg-brand-input"`). Keep `style` prop only for truly dynamic values that depend on runtime state that can't be expressed as a string (e.g. `pressed` callback, conditional `borderColor`).
 <!-- MANUAL ADDITIONS END -->

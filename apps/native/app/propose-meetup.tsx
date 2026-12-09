@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ProposeContent } from "@/components/meetup-flow-modal";
@@ -14,13 +14,13 @@ export default function ProposeMeetupScreen() {
 
   return (
     <View
-      className="flex-1 bg-background"
+      className="bg-background flex-1"
       style={{ flex: 1, paddingBottom: insets.bottom }}
     >
       <ProposeContent
+        onDismiss={() => router.back()}
         partnerId={partnerId ?? ""}
         partnerName={partnerName ?? "buddy"}
-        onDismiss={() => router.back()}
       />
     </View>
   );

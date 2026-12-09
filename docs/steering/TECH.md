@@ -6,21 +6,21 @@ Last updated: 2026-04-05
 
 ## Stack
 
-| Layer | Technology | Version |
-| --- | --- | --- |
-| Language | TypeScript | 5.x |
-| Package manager | Bun | 1.3.10 |
-| Monorepo | Turborepo | 2.8.12 |
-| Server framework | Hono | 4.8.2 |
-| API layer | tRPC | 11.13.4 |
-| Auth | Better-Auth | 1.5.5 |
-| ORM | Drizzle ORM | 0.45.1 |
-| Database | PostgreSQL (node-postgres) | 8.17.1 |
-| Web frontend | React + Vite + TanStack Router | 19.2.3 / 6.2.2 / 1.141.1 |
-| Mobile | React Native + Expo + expo-router | 0.83.2 / 55.0.0 / 55.0.2 |
-| Styling | Tailwind CSS + CVA | 4.1.18 |
-| Validation | Zod | 4.1.13 |
-| Infrastructure | Docker Compose (local DB) | — |
+| Layer            | Technology                        | Version                  |
+| ---------------- | --------------------------------- | ------------------------ |
+| Language         | TypeScript                        | 5.x                      |
+| Package manager  | Bun                               | 1.3.10                   |
+| Monorepo         | Turborepo                         | 2.8.12                   |
+| Server framework | Hono                              | 4.8.2                    |
+| API layer        | tRPC                              | 11.13.4                  |
+| Auth             | Better-Auth                       | 1.5.5                    |
+| ORM              | Drizzle ORM                       | 0.45.1                   |
+| Database         | PostgreSQL (node-postgres)        | 8.17.1                   |
+| Web frontend     | React + Vite + TanStack Router    | 19.2.3 / 6.2.2 / 1.141.1 |
+| Mobile           | React Native + Expo + expo-router | 0.83.2 / 55.0.0 / 55.0.2 |
+| Styling          | Tailwind CSS + CVA                | 4.1.18                   |
+| Validation       | Zod                               | 4.1.13                   |
+| Infrastructure   | Docker Compose (local DB)         | —                        |
 
 ## Architecture
 
@@ -93,12 +93,12 @@ bun db:studio
 
 ## Architecture Decision Records
 
-| Decision | Rationale | Date |
-| --- | --- | --- |
-| tRPC over REST | End-to-end type safety between server and both web + native clients without code generation | 2025 |
-| Better-Auth over Auth.js | Native Expo support and email OTP plugin; Auth.js lacked a stable React Native adapter | 2025 |
-| Drizzle over Prisma | Lighter runtime, SQL-close query API, better Bun compatibility | 2025 |
-| Turborepo | Parallel builds and caching across monorepo packages with minimal config | 2025 |
+| Decision                 | Rationale                                                                                   | Date |
+| ------------------------ | ------------------------------------------------------------------------------------------- | ---- |
+| tRPC over REST           | End-to-end type safety between server and both web + native clients without code generation | 2025 |
+| Better-Auth over Auth.js | Native Expo support and email OTP plugin; Auth.js lacked a stable React Native adapter      | 2025 |
+| Drizzle over Prisma      | Lighter runtime, SQL-close query API, better Bun compatibility                              | 2025 |
+| Turborepo                | Parallel builds and caching across monorepo packages with minimal config                    | 2025 |
 
 ## Known Pain Points
 

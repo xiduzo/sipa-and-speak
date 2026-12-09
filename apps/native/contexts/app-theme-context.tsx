@@ -1,4 +1,5 @@
-import React, { createContext, useCallback, useContext, useMemo } from "react";
+import type React from "react";
+import { createContext, useCallback, useContext, useMemo } from "react";
 import { Appearance } from "react-native";
 import { Uniwind } from "uniwind";
 
@@ -11,16 +12,16 @@ type ThemeName = "light" | "dark";
 Appearance.setColorScheme("light");
 Uniwind.setTheme("light");
 
-type AppThemeContextType = {
+interface AppThemeContextType {
   currentTheme: string;
-  isLight: boolean;
   isDark: boolean;
+  isLight: boolean;
   setTheme: (theme: ThemeName) => void;
   toggleTheme: () => void;
-};
+}
 
 const AppThemeContext = createContext<AppThemeContextType | undefined>(
-  undefined,
+  undefined
 );
 
 export const AppThemeProvider = ({
@@ -51,7 +52,7 @@ export const AppThemeProvider = ({
       setTheme,
       toggleTheme,
     }),
-    [theme, isLight, isDark, setTheme, toggleTheme],
+    [theme, isLight, isDark, setTheme, toggleTheme]
   );
 
   return (

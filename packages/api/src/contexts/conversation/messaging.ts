@@ -1,18 +1,22 @@
-import { z } from "zod";
-import { TRPCError } from "@trpc/server";
-import { and, eq, isNull } from "drizzle-orm";
-
-import { protectedProcedure, router } from "../../index";
-import { domainEvents } from "../../domain-events";
 import { db } from "@sip-and-speak/db";
-import { messagingOptIn, conversation, conversationPresence, message } from "@sip-and-speak/db/schema/conversation";
-import { meetup } from "@sip-and-speak/db/schema/scheduling";
 import { user } from "@sip-and-speak/db/schema/auth";
 import {
-  validateMessageContent,
+  conversation,
+  conversationPresence,
+  message,
+  messagingOptIn,
+} from "@sip-and-speak/db/schema/conversation";
+import { meetup } from "@sip-and-speak/db/schema/scheduling";
+import { TRPCError } from "@trpc/server";
+import { and, eq, isNull } from "drizzle-orm";
+import { z } from "zod";
+import { domainEvents } from "../../domain-events";
+import { protectedProcedure, router } from "../../index";
+import {
   checkConversationAccess,
   isMutuallyOptedIn,
   isOptInDeclineOutcome,
+  validateMessageContent,
 } from "./messaging-utils";
 
 export const messagingRouter = router({
@@ -25,7 +29,7 @@ export const messagingRouter = router({
       z.object({
         meetupId: z.string(),
         response: z.enum(["accept", "decline"]),
-      }),
+      })
     )
     .mutation(async ({ ctx, input }) => {
       const studentId = ctx.session.user.id;
@@ -70,15 +74,16 @@ export const messagingRouter = router({
         .where(
           and(
             eq(messagingOptIn.meetupId, input.meetupId),
-            eq(messagingOptIn.studentId, studentId),
-          ),
+            eq(messagingOptIn.studentId, studentId)
+          )
         )
         .limit(1);
 
       if (existingResponse !== undefined) {
         throw new TRPCError({
           code: "CONFLICT",
-          message: "You have already responded to the messaging opt-in for this meetup",
+          message:
+            "You have already responded to the messaging opt-in for this meetup",
         });
       }
 
@@ -91,7 +96,10 @@ export const messagingRouter = router({
         })
         .returning();
 
-      const partnerId = existing.proposerId === studentId ? existing.receiverId : existing.proposerId;
+      const partnerId =
+        existing.proposerId === studentId
+          ? existing.receiverId
+          : existing.proposerId;
 
       // When this response opens the conversation (both accepted) we hand the
       // new conversation id back so the client can route straight into the open
@@ -113,8 +121,8 @@ export const messagingRouter = router({
           .where(
             and(
               eq(messagingOptIn.meetupId, input.meetupId),
-              eq(messagingOptIn.studentId, partnerId),
-            ),
+              eq(messagingOptIn.studentId, partnerId)
+            )
           )
           .limit(1);
 
@@ -127,13 +135,17 @@ export const messagingRouter = router({
               and(
                 eq(messagingOptIn.meetupId, input.meetupId),
                 eq(messagingOptIn.studentId, studentId),
-                isNull(messagingOptIn.nudgeSentAt),
-              ),
+                isNull(messagingOptIn.nudgeSentAt)
+              )
             )
             .returning({ id: messagingOptIn.id });
 
           if (updated.length > 0) {
-            const [acceptingRow] = await db.select({ name: user.name }).from(user).where(eq(user.id, studentId)).limit(1);
+            const [acceptingRow] = await db
+              .select({ name: user.name })
+              .from(user)
+              .where(eq(user.id, studentId))
+              .limit(1);
             domainEvents.emit("MessagingNudgeNeeded", {
               meetupId: input.meetupId,
               acceptingStudentId: studentId,
@@ -164,11 +176,19 @@ export const messagingRouter = router({
           if (newConversation) {
             openedConversationId = newConversation.id;
             console.log(
-              `[messaging] conversation opened conversationId=${newConversation.id} meetupId=${input.meetupId}`,
+              `[messaging] conversation opened conversationId=${newConversation.id} meetupId=${input.meetupId}`
             );
             const [studentARow, studentBRow] = await Promise.all([
-              db.select({ name: user.name }).from(user).where(eq(user.id, studentId)).limit(1),
-              db.select({ name: user.name }).from(user).where(eq(user.id, partnerId)).limit(1),
+              db
+                .select({ name: user.name })
+                .from(user)
+                .where(eq(user.id, studentId))
+                .limit(1),
+              db
+                .select({ name: user.name })
+                .from(user)
+                .where(eq(user.id, partnerId))
+                .limit(1),
             ]);
             domainEvents.emit("ConversationOpened", {
               conversationId: newConversation.id,
@@ -214,7 +234,7 @@ export const messagingRouter = router({
       }
 
       console.log(
-        `[messaging] opt-in response recorded meetupId=${input.meetupId} studentId=${studentId} response=${input.response}`,
+        `[messaging] opt-in response recorded meetupId=${input.meetupId} studentId=${studentId} response=${input.response}`
       );
 
       return { recorded: true as const, conversationId: openedConversationId };
@@ -229,7 +249,7 @@ export const messagingRouter = router({
       z.object({
         conversationId: z.string(),
         content: z.string(),
-      }),
+      })
     )
     .mutation(async ({ ctx, input }) => {
       const senderId = ctx.session.user.id;
@@ -242,8 +262,14 @@ export const messagingRouter = router({
         .from(user)
         .where(eq(user.id, senderId))
         .limit(1);
-      if (sender?.studentStatus === "suspended" || sender?.studentStatus === "removed") {
-        throw new TRPCError({ code: "FORBIDDEN", message: "Suspended or removed Students cannot send messages." });
+      if (
+        sender?.studentStatus === "suspended" ||
+        sender?.studentStatus === "removed"
+      ) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Suspended or removed Students cannot send messages.",
+        });
       }
 
       // #146 — Access gate: fail fast before any validation or DB write
@@ -260,9 +286,10 @@ export const messagingRouter = router({
 
       const access = checkConversationAccess(conv, senderId);
       if (!access.allowed) {
-        const code = access.error === "CONVERSATION_NOT_FOUND" ? "NOT_FOUND" : "FORBIDDEN";
+        const code =
+          access.error === "CONVERSATION_NOT_FOUND" ? "NOT_FOUND" : "FORBIDDEN";
         console.log(
-          `[messaging] access denied conversationId=${input.conversationId} senderId=${senderId} reason=${access.error}`,
+          `[messaging] access denied conversationId=${input.conversationId} senderId=${senderId} reason=${access.error}`
         );
         throw new TRPCError({ code, message: access.error });
       }
@@ -283,12 +310,17 @@ export const messagingRouter = router({
             content: validation.trimmed,
           })
           .returning(),
-        db.select({ name: user.name }).from(user).where(eq(user.id, senderId)).limit(1),
+        db
+          .select({ name: user.name })
+          .from(user)
+          .where(eq(user.id, senderId))
+          .limit(1),
       ]);
       const created = createdRows[0]!;
 
       // #152 — Notify recipient about new message; suppress if recipient is actively viewing
-      const recipientId = conv!.user1Id === senderId ? conv!.user2Id : conv!.user1Id;
+      const recipientId =
+        conv!.user1Id === senderId ? conv!.user2Id : conv!.user1Id;
       const senderName = senderResult[0]?.name ?? "Your match";
       const [presence] = await db
         .select({ activeUntil: conversationPresence.activeUntil })
@@ -296,8 +328,8 @@ export const messagingRouter = router({
         .where(
           and(
             eq(conversationPresence.studentId, recipientId),
-            eq(conversationPresence.conversationId, input.conversationId),
-          ),
+            eq(conversationPresence.conversationId, input.conversationId)
+          )
         )
         .limit(1);
       domainEvents.emit("MessageSent", {
@@ -309,7 +341,7 @@ export const messagingRouter = router({
       });
 
       console.log(
-        `[messaging] message sent conversationId=${input.conversationId} senderId=${senderId}`,
+        `[messaging] message sent conversationId=${input.conversationId} senderId=${senderId}`
       );
 
       return created;
@@ -325,7 +357,7 @@ export const messagingRouter = router({
       z.object({
         conversationId: z.string(),
         active: z.boolean(),
-      }),
+      })
     )
     .mutation(async ({ ctx, input }) => {
       const studentId = ctx.session.user.id;
@@ -333,7 +365,10 @@ export const messagingRouter = router({
 
       // Authorization: only a participant may write presence for a conversation.
       const [conv] = await db
-        .select({ user1Id: conversation.user1Id, user2Id: conversation.user2Id })
+        .select({
+          user1Id: conversation.user1Id,
+          user2Id: conversation.user2Id,
+        })
         .from(conversation)
         .where(eq(conversation.id, input.conversationId))
         .limit(1);
@@ -348,13 +383,20 @@ export const messagingRouter = router({
         const activeUntil = new Date(Date.now() + PRESENCE_TTL_MS);
         await db
           .insert(conversationPresence)
-          .values({ studentId, conversationId: input.conversationId, activeUntil })
+          .values({
+            studentId,
+            conversationId: input.conversationId,
+            activeUntil,
+          })
           .onConflictDoUpdate({
-            target: [conversationPresence.studentId, conversationPresence.conversationId],
+            target: [
+              conversationPresence.studentId,
+              conversationPresence.conversationId,
+            ],
             set: { activeUntil },
           });
         console.log(
-          `[messaging] presence set active conversationId=${input.conversationId} studentId=${studentId} until=${activeUntil.toISOString()}`,
+          `[messaging] presence set active conversationId=${input.conversationId} studentId=${studentId} until=${activeUntil.toISOString()}`
         );
       } else {
         await db
@@ -363,11 +405,11 @@ export const messagingRouter = router({
           .where(
             and(
               eq(conversationPresence.studentId, studentId),
-              eq(conversationPresence.conversationId, input.conversationId),
-            ),
+              eq(conversationPresence.conversationId, input.conversationId)
+            )
           );
         console.log(
-          `[messaging] presence set inactive conversationId=${input.conversationId} studentId=${studentId}`,
+          `[messaging] presence set inactive conversationId=${input.conversationId} studentId=${studentId}`
         );
       }
 

@@ -11,20 +11,24 @@ export function computeLanguageScore(
   userSpoken: string[],
   userLearning: string[],
   partnerSpoken: string[],
-  partnerLearning: string[],
+  partnerLearning: string[]
 ): number {
   const partnerSpeaksWhatUserLearns = userLearning.some((lang) =>
-    partnerSpoken.includes(lang),
+    partnerSpoken.includes(lang)
   );
   const partnerLearnsWhatUserSpeaks = partnerLearning.some((lang) =>
-    userSpoken.includes(lang),
+    userSpoken.includes(lang)
   );
   const sharedLearningLanguage = userLearning.some((lang) =>
-    partnerLearning.includes(lang),
+    partnerLearning.includes(lang)
   );
 
-  if (partnerSpeaksWhatUserLearns && partnerLearnsWhatUserSpeaks) return 1.0;
-  if (sharedLearningLanguage) return 1.0;
+  if (partnerSpeaksWhatUserLearns && partnerLearnsWhatUserSpeaks) {
+    return 1.0;
+  }
+  if (sharedLearningLanguage) {
+    return 1.0;
+  }
   return 0;
 }
 
@@ -34,33 +38,33 @@ export function computeLanguageScore(
  */
 export function buildExcludedUserIds(
   userId: string,
-  activeRequests: { requesterId: string; receiverId: string }[],
+  activeRequests: { requesterId: string; receiverId: string }[]
 ): string[] {
   return activeRequests.map((r) =>
-    r.requesterId === userId ? r.receiverId : r.requesterId,
+    r.requesterId === userId ? r.receiverId : r.requesterId
   );
 }
 
-export type CandidateProfile = {
-  userId: string;
-  name: string;
-  image: string | null;
-  bio: string | null;
-  university: string | null;
+export interface CandidateProfile {
   age: number | null;
-  spokenLanguages: { language: string; proficiency: string | null }[];
-  learningLanguages: string[];
+  bio: string | null;
+  image: string | null;
   interests: string[];
-};
+  learningLanguages: string[];
+  name: string;
+  spokenLanguages: { language: string; proficiency: string | null }[];
+  university: string | null;
+  userId: string;
+}
 
 export type ScoredCandidate = CandidateProfile & {
   score: number;
 };
 
-type UserForScoring = {
-  spoken: string[];
+interface UserForScoring {
   learning: string[];
-};
+  spoken: string[];
+}
 
 /**
  * Score and rank candidates against the requesting user.
@@ -71,13 +75,16 @@ type UserForScoring = {
 export function scoreCandidates(
   me: UserForScoring,
   candidates: CandidateProfile[],
-  filter?: { language: string },
+  filter?: { language: string }
 ): ScoredCandidate[] {
   const scored: ScoredCandidate[] = [];
 
   for (const candidate of candidates) {
-    if (filter?.language) {
-      if (!candidate.spokenLanguages.some((l) => l.language === filter.language)) continue;
+    if (
+      filter?.language &&
+      !candidate.spokenLanguages.some((l) => l.language === filter.language)
+    ) {
+      continue;
     }
 
     const partnerSpoken = candidate.spokenLanguages.map((l) => l.language);
@@ -85,10 +92,12 @@ export function scoreCandidates(
       me.spoken,
       me.learning,
       partnerSpoken,
-      candidate.learningLanguages,
+      candidate.learningLanguages
     );
 
-    if (score === 0) continue;
+    if (score === 0) {
+      continue;
+    }
 
     scored.push({ ...candidate, score });
   }

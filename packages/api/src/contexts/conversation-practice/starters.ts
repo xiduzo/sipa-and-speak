@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { protectedProcedure, router } from "../../index";
-import { getStartersForLanguage, type StarterCard } from "./starter-content";
+import type { StarterCard } from "./starter-content";
+import { getStartersForLanguage } from "./starter-content";
 
 /**
  * Read-only serving layer for curated conversation-starter content
@@ -13,10 +14,8 @@ import { getStartersForLanguage, type StarterCard } from "./starter-content";
 export const startersRouter = router({
   listByLanguage: protectedProcedure
     .input(z.object({ language: z.string() }))
-    .query(({ input }): { language: string; cards: StarterCard[] } => {
-      return {
-        language: input.language,
-        cards: [...getStartersForLanguage(input.language)],
-      };
-    }),
+    .query(({ input }): { language: string; cards: StarterCard[] } => ({
+      language: input.language,
+      cards: [...getStartersForLanguage(input.language)],
+    })),
 });

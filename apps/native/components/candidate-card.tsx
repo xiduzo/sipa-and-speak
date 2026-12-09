@@ -3,22 +3,21 @@ import { useRouter } from "expo-router";
 import { Button, Spinner } from "heroui-native";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-
-import { trpc } from "@/utils/trpc";
 import { Avatar } from "@/components/avatar";
-import { profileSections } from "@/utils/profile-presentation";
 import { getLanguageFlag } from "@/utils/language-flags";
+import { profileSections } from "@/utils/profile-presentation";
+import { trpc } from "@/utils/trpc";
 
 const GOLD = "#F2C94C";
 
 interface CandidateCardProps {
-  userId: string;
-  name: string;
-  image: string | null;
-  spokenLanguages: { language: string; proficiency: string | null }[];
-  learningLanguages: string[];
-  interests: string[];
   compatibleLanguages?: string[];
+  image: string | null;
+  interests: string[];
+  learningLanguages: string[];
+  name: string;
+  spokenLanguages: { language: string; proficiency: string | null }[];
+  userId: string;
 }
 
 export function CandidateCard({
@@ -31,12 +30,16 @@ export function CandidateCard({
   compatibleLanguages,
 }: CandidateCardProps) {
   const router = useRouter();
-  const [sendConflictError, setSendConflictError] = useState<string | null>(null);
+  const [sendConflictError, setSendConflictError] = useState<string | null>(
+    null
+  );
   const sendRequestMutation = useMutation({
     ...trpc.matching.sendMatchRequest.mutationOptions(),
     onError: (error) => {
       if (error.data?.code === "CONFLICT") {
-        setSendConflictError("A match request to this candidate already exists.");
+        setSendConflictError(
+          "A match request to this candidate already exists."
+        );
       }
     },
   });
@@ -53,35 +56,44 @@ export function CandidateCard({
 
   return (
     <Pressable
-      testID="candidate-card"
+      className="bg-card border-border mb-3 rounded-2xl border p-4 active:opacity-70"
       onPress={handlePress}
-      className="bg-card border border-border rounded-2xl p-4 mb-3 active:opacity-70"
+      testID="candidate-card"
     >
-      <View className="flex-row items-center gap-3 mb-3">
+      <View className="mb-3 flex-row items-center gap-3">
         <Avatar
-          name={name}
-          image={image}
-          size={56}
-          single
-          tone={null}
           className="bg-muted"
-          textClassName="text-muted-foreground text-xl font-semibold"
+          image={image}
           imageTestID="candidate-photo"
+          name={name}
           placeholderTestID="candidate-photo-placeholder"
+          single
+          size={56}
+          textClassName="text-muted-foreground text-xl font-semibold"
+          tone={null}
         />
-        <Text testID="candidate-name" className="text-foreground text-lg font-semibold flex-1">
+        <Text
+          className="text-foreground flex-1 text-lg font-semibold"
+          testID="candidate-name"
+        >
           {name}
         </Text>
       </View>
 
       {sections.speaks.items.length > 0 && (
         <View className="mb-2">
-          <Text className="text-muted-foreground text-xs uppercase font-medium mb-1">
+          <Text className="text-muted-foreground mb-1 text-xs font-medium uppercase">
             {sections.speaks.title}
           </Text>
-          <View className="flex-row flex-wrap gap-1" testID="candidate-offered-languages">
+          <View
+            className="flex-row flex-wrap gap-1"
+            testID="candidate-offered-languages"
+          >
             {sections.speaks.items.map((item) => (
-              <View key={item.value} className="bg-primary/10 px-2 py-0.5 rounded-full">
+              <View
+                className="bg-primary/10 rounded-full px-2 py-0.5"
+                key={item.value}
+              >
                 <Text className="text-primary text-xs">{item.label}</Text>
               </View>
             ))}
@@ -91,13 +103,21 @@ export function CandidateCard({
 
       {sections.learning.items.length > 0 && (
         <View className="mb-2">
-          <Text className="text-muted-foreground text-xs uppercase font-medium mb-1">
+          <Text className="text-muted-foreground mb-1 text-xs font-medium uppercase">
             {sections.learning.title}
           </Text>
-          <View className="flex-row flex-wrap gap-1" testID="candidate-targeted-languages">
+          <View
+            className="flex-row flex-wrap gap-1"
+            testID="candidate-targeted-languages"
+          >
             {sections.learning.items.map((item) => (
-              <View key={item.value} className="bg-secondary/10 px-2 py-0.5 rounded-full">
-                <Text className="text-secondary-foreground text-xs">{item.label}</Text>
+              <View
+                className="bg-secondary/10 rounded-full px-2 py-0.5"
+                key={item.value}
+              >
+                <Text className="text-secondary-foreground text-xs">
+                  {item.label}
+                </Text>
               </View>
             ))}
           </View>
@@ -106,13 +126,23 @@ export function CandidateCard({
 
       {(compatibleLanguages ?? []).length > 0 && (
         <View className="mb-2">
-          <Text className="text-muted-foreground text-xs uppercase font-medium mb-1">
+          <Text className="text-muted-foreground mb-1 text-xs font-medium uppercase">
             In common
           </Text>
-          <View className="flex-row flex-wrap gap-1" testID="candidate-compatible-languages">
+          <View
+            className="flex-row flex-wrap gap-1"
+            testID="candidate-compatible-languages"
+          >
             {(compatibleLanguages ?? []).map((lang) => (
-              <View key={lang} className="px-2 py-0.5 rounded-full" style={{ backgroundColor: GOLD }}>
-                <Text className="text-xs font-semibold" style={{ color: "#2C1810" }}>
+              <View
+                className="rounded-full px-2 py-0.5"
+                key={lang}
+                style={{ backgroundColor: GOLD }}
+              >
+                <Text
+                  className="text-xs font-semibold"
+                  style={{ color: "#2C1810" }}
+                >
                   {getLanguageFlag(lang)} {lang}
                 </Text>
               </View>
@@ -123,13 +153,21 @@ export function CandidateCard({
 
       {sections.topics.items.length > 0 && (
         <View className="mb-3">
-          <Text className="text-muted-foreground text-xs uppercase font-medium mb-1">
+          <Text className="text-muted-foreground mb-1 text-xs font-medium uppercase">
             {sections.topics.title}
           </Text>
-          <View className="flex-row flex-wrap gap-1" testID="candidate-conversation-topics">
+          <View
+            className="flex-row flex-wrap gap-1"
+            testID="candidate-conversation-topics"
+          >
             {sections.topics.items.map((item) => (
-              <View key={item.value} className="bg-muted px-2 py-0.5 rounded-full">
-                <Text className="text-muted-foreground text-xs">{item.label}</Text>
+              <View
+                className="bg-muted rounded-full px-2 py-0.5"
+                key={item.value}
+              >
+                <Text className="text-muted-foreground text-xs">
+                  {item.label}
+                </Text>
               </View>
             ))}
           </View>
@@ -138,8 +176,11 @@ export function CandidateCard({
 
       {/* #124 — Confirmation feedback */}
       {sendRequestMutation.isSuccess && (
-        <View testID="confirmation-message" className="bg-primary/10 rounded-xl p-2 mb-2">
-          <Text className="text-primary text-xs text-center">
+        <View
+          className="bg-primary/10 mb-2 rounded-xl p-2"
+          testID="confirmation-message"
+        >
+          <Text className="text-primary text-center text-xs">
             Request sent! We'll let you know when they respond.
           </Text>
         </View>
@@ -147,17 +188,24 @@ export function CandidateCard({
 
       {/* #123 — Conflict error */}
       {sendConflictError && (
-        <View testID="conflict-error-message" className="bg-danger/10 rounded-xl p-2 mb-2">
-          <Text className="text-danger text-xs text-center">{sendConflictError}</Text>
+        <View
+          className="bg-danger/10 mb-2 rounded-xl p-2"
+          testID="conflict-error-message"
+        >
+          <Text className="text-danger text-center text-xs">
+            {sendConflictError}
+          </Text>
         </View>
       )}
 
       {/* #122 — Send Request quick action */}
       <Button
+        isDisabled={
+          sendRequestMutation.isPending || sendRequestMutation.isSuccess
+        }
+        onPress={() => sendRequestMutation.mutate({ receiverId: userId })}
         testID="send-request-button"
         variant="primary"
-        isDisabled={sendRequestMutation.isPending || sendRequestMutation.isSuccess}
-        onPress={() => sendRequestMutation.mutate({ receiverId: userId })}
       >
         {sendRequestMutation.isPending ? (
           <Spinner size="sm" />

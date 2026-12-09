@@ -12,10 +12,15 @@
  * (`userId`) over a multi-table read, and makes it testable through the harness
  * without driving the full tRPC procedure. Mirrors the Meetup read model.
  */
-import { eq } from "drizzle-orm";
+
 import { db } from "@sip-and-speak/db";
-import { languageProfile, userLanguage, userInterest } from "@sip-and-speak/db/schema/identity";
 import { user } from "@sip-and-speak/db/schema/auth";
+import {
+  languageProfile,
+  userInterest,
+  userLanguage,
+} from "@sip-and-speak/db/schema/identity";
+import { eq } from "drizzle-orm";
 
 /**
  * The signed-in Student's own profile: the language profile row (or null before
@@ -30,7 +35,12 @@ export async function getProfileForUser(userId: string) {
     db.select().from(userLanguage).where(eq(userLanguage.userId, userId)),
     db.select().from(userInterest).where(eq(userInterest.userId, userId)),
     db
-      .select({ name: user.name, surname: user.surname, image: user.image, email: user.email })
+      .select({
+        name: user.name,
+        surname: user.surname,
+        image: user.image,
+        email: user.email,
+      })
       .from(user)
       .where(eq(user.id, userId))
       .limit(1),

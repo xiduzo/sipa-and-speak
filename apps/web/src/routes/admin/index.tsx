@@ -6,14 +6,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import {
-  type LucideIcon,
-  Flag,
-  GraduationCap,
-  MapPin,
-  UserMinus,
-  Users,
-} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { Flag, GraduationCap, MapPin, UserMinus, Users } from "lucide-react";
 
 import { PageHeader } from "@/components/page-header";
 import { authClient } from "@/lib/auth-client";
@@ -56,31 +50,31 @@ function StatTile({
   muted?: boolean;
 }) {
   return (
-    <div className="flex items-center gap-4 rounded-2xl border border-border bg-card p-5">
+    <div className="border-border bg-card flex items-center gap-4 rounded-2xl border p-5">
       <span
-        className={`grid size-11 shrink-0 place-items-center rounded-xl bg-muted/60 ${
+        className={`bg-muted/60 grid size-11 shrink-0 place-items-center rounded-xl ${
           muted ? "text-muted-foreground" : TONE_CLASSES[tone]
         }`}
       >
         <Icon className="size-5" />
       </span>
       <div className="min-w-0">
-        <p className="font-heading text-2xl font-extrabold leading-none text-foreground">
+        <p className="font-heading text-foreground text-2xl leading-none font-extrabold">
           {value}
         </p>
-        <p className="mt-1 truncate text-sm text-muted-foreground">{label}</p>
+        <p className="text-muted-foreground mt-1 truncate text-sm">{label}</p>
       </div>
     </div>
   );
 }
 
-type AdminCard = {
-  to: string;
-  title: string;
+interface AdminCard {
   description: string;
   icon: LucideIcon;
   testId: string;
-};
+  title: string;
+  to: string;
+}
 
 const CARDS: AdminCard[] = [
   {
@@ -140,37 +134,37 @@ function AdminHome() {
   return (
     <div className="mx-auto max-w-4xl p-6 sm:p-8">
       <PageHeader
+        description="Keep the community running smoothly — what needs a barista's eye today."
         eyebrow="back of house"
         title="Overview"
-        description="Keep the community running smoothly — what needs a barista's eye today."
       />
 
       <div className="mb-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile
-          label={openCount === 1 ? "open report" : "open reports"}
-          value={openCount}
           icon={Flag}
-          tone="alert"
+          label={openCount === 1 ? "open report" : "open reports"}
           muted={openCount === 0}
+          tone="alert"
+          value={openCount}
         />
         <StatTile
-          label="suspended"
-          value={suspendedCount}
           icon={UserMinus}
-          tone="gold"
+          label="suspended"
           muted={suspendedCount === 0}
+          tone="gold"
+          value={suspendedCount}
         />
         <StatTile
-          label="alumni emails"
-          value={alumniCount}
           icon={GraduationCap}
+          label="alumni emails"
           tone="teal"
+          value={alumniCount}
         />
         <StatTile
-          label={venueCount === 1 ? "venue" : "venues"}
-          value={venueCount}
           icon={MapPin}
+          label={venueCount === 1 ? "venue" : "venues"}
           tone="brown"
+          value={venueCount}
         />
       </div>
 
@@ -179,19 +173,19 @@ function AdminHome() {
           const Icon = card.icon;
           return (
             <Link
+              className="group border-border bg-card hover:border-primary/40 hover:bg-muted/40 focus-visible:ring-ring flex items-start gap-4 rounded-2xl border p-5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+              data-testid={card.testId}
               key={card.to}
               to={card.to}
-              data-testid={card.testId}
-              className="group flex items-start gap-4 rounded-2xl border border-border bg-card p-5 transition-colors hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+              <span className="bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground grid size-10 shrink-0 place-items-center rounded-xl transition-colors">
                 <Icon className="size-5" />
               </span>
               <div className="min-w-0">
-                <h2 className="font-heading font-bold text-foreground">
+                <h2 className="font-heading text-foreground font-bold">
                   {card.title}
                 </h2>
-                <p className="mt-0.5 text-sm text-muted-foreground">
+                <p className="text-muted-foreground mt-0.5 text-sm">
                   {card.description}
                 </p>
               </div>

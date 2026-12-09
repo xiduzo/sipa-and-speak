@@ -5,19 +5,27 @@
  */
 import "../../../__test-support__/harness";
 
-import { describe, it, expect, beforeEach } from "bun:test";
+import { beforeEach, describe, expect, it } from "bun:test";
 
 import { db } from "@sip-and-speak/db";
 import { user } from "@sip-and-speak/db/schema/auth";
-import { languageProfile, userLanguage, userInterest } from "@sip-and-speak/db/schema/identity";
-
-import { getProfileForUser } from "../profile-read-model";
+import {
+  languageProfile,
+  userInterest,
+  userLanguage,
+} from "@sip-and-speak/db/schema/identity";
 import { resetDb } from "../../../__test-support__/harness";
+import { getProfileForUser } from "../profile-read-model";
 
 const USER_ID = "u-prof";
 
 async function seedUser(
-  overrides: { name?: string; surname?: string | null; image?: string | null; email?: string } = {},
+  overrides: {
+    name?: string;
+    surname?: string | null;
+    image?: string | null;
+    email?: string;
+  } = {}
 ) {
   await db.insert(user).values({
     id: USER_ID,
@@ -45,8 +53,18 @@ describe("identity read model — getProfileForUser", () => {
       onboardingComplete: true,
     });
     await db.insert(userLanguage).values([
-      { userId: USER_ID, language: "en", proficiency: "native", type: "spoken" },
-      { userId: USER_ID, language: "nl", proficiency: "beginner", type: "learning" },
+      {
+        userId: USER_ID,
+        language: "en",
+        proficiency: "native",
+        type: "spoken",
+      },
+      {
+        userId: USER_ID,
+        language: "nl",
+        proficiency: "beginner",
+        type: "learning",
+      },
     ]);
     await db.insert(userInterest).values([
       { userId: USER_ID, interest: "modern_art" },
@@ -94,7 +112,7 @@ describe("identity read model — getProfileForUser", () => {
     const result = await getProfileForUser(USER_ID);
 
     expect(Object.keys(result.identity ?? {}).sort()).toEqual(
-      ["email", "image", "name", "surname"].sort(),
+      ["email", "image", "name", "surname"].sort()
     );
     expect(result.identity?.image).toBe("https://example.com/ada.png");
   });

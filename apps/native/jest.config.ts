@@ -9,10 +9,12 @@ const config: Config = {
   moduleNameMapper: {
     "\\.css$": "<rootDir>/jest-mocks/style-mock.ts",
     "^@/(.*)$": "<rootDir>/$1",
-    "^react-native-reanimated$": "<rootDir>/jest-mocks/react-native-reanimated.ts",
+    "^react-native-reanimated$":
+      "<rootDir>/jest-mocks/react-native-reanimated.ts",
     "^react-native-worklets$": "<rootDir>/jest-mocks/react-native-worklets.ts",
     "^heroui-native$": "<rootDir>/jest-mocks/heroui-native.tsx",
-    "^react-native-safe-area-context$": "<rootDir>/jest-mocks/react-native-safe-area-context.ts",
+    "^react-native-safe-area-context$":
+      "<rootDir>/jest-mocks/react-native-safe-area-context.ts",
     // Expo 55 "winter" uses import.meta which breaks in Jest CJS mode
     "^expo/src/winter/(.*)$": "<rootDir>/jest-mocks/expo-winter.ts",
     "^expo/src/winter$": "<rootDir>/jest-mocks/expo-winter.ts",

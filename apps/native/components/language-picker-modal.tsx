@@ -12,11 +12,11 @@ import {
 const ALL_LANGUAGES = ISO6391.getAllNames().sort();
 
 interface Props {
-  visible: boolean;
-  onSelect: (language: string) => void;
-  onClose: () => void;
   disabledLanguages?: string[];
+  onClose: () => void;
+  onSelect: (language: string) => void;
   title?: string;
+  visible: boolean;
 }
 
 export function LanguagePickerModal({
@@ -30,7 +30,9 @@ export function LanguagePickerModal({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return ALL_LANGUAGES;
+    if (!q) {
+      return ALL_LANGUAGES;
+    }
     return ALL_LANGUAGES.filter((name) => name.toLowerCase().includes(q));
   }, [query]);
 
@@ -46,40 +48,40 @@ export function LanguagePickerModal({
 
   return (
     <Modal
-      visible={visible}
       animationType="slide"
-      presentationStyle="pageSheet"
       onRequestClose={handleClose}
+      presentationStyle="pageSheet"
+      visible={visible}
     >
-      <View className="flex-1 bg-background">
-        <View className="flex-row items-center justify-between px-4 pt-4 pb-2 border-b border-border">
+      <View className="bg-background flex-1">
+        <View className="border-border flex-row items-center justify-between border-b px-4 pt-4 pb-2">
           <Text className="text-foreground text-lg font-bold">{title}</Text>
-          <Pressable onPress={handleClose} hitSlop={12}>
+          <Pressable hitSlop={12} onPress={handleClose}>
             <Text className="text-primary font-medium">Done</Text>
           </Pressable>
         </View>
 
         <View className="px-4 py-3">
           <TextInput
-            value={query}
+            autoFocus
+            className="border-border text-foreground bg-background rounded-lg border px-3 py-2"
             onChangeText={setQuery}
             placeholder="Search languages..."
             placeholderTextColor="#9ca3af"
-            autoFocus
-            className="border border-border rounded-lg px-3 py-2 text-foreground bg-background"
+            value={query}
           />
         </View>
 
         <FlatList
           data={filtered}
-          keyExtractor={(item) => item}
           keyboardShouldPersistTaps="handled"
+          keyExtractor={(item) => item}
           renderItem={({ item }) => {
             const disabled = disabledLanguages.includes(item);
             return (
               <Pressable
+                className={`border-border border-b px-4 py-3 ${disabled ? "opacity-30" : ""}`}
                 onPress={() => !disabled && handleSelect(item)}
-                className={`px-4 py-3 border-b border-border ${disabled ? "opacity-30" : ""}`}
               >
                 <Text className="text-foreground">{item}</Text>
               </Pressable>

@@ -1,17 +1,24 @@
 import { trpcServer } from "@hono/trpc-server";
-import { createContext } from "@sip-and-speak/api/context";
-import { appRouter } from "@sip-and-speak/api/routers/index";
-import { isEmailBlocklisted, registerModerationHandlers } from "@sip-and-speak/api/contexts/moderation";
 import { isModeratorEmail } from "@sip-and-speak/api";
+import { createContext } from "@sip-and-speak/api/context";
+import {
+  isEmailBlocklisted,
+  registerModerationHandlers,
+} from "@sip-and-speak/api/contexts/moderation";
+import { appRouter } from "@sip-and-speak/api/routers/index";
 import { auth } from "@sip-and-speak/auth";
-import { isAlumniEmail, ALUMNI_REGISTRY_ERROR, ALUMNI_REGISTRY_UNAVAILABLE_ERROR } from "@sip-and-speak/auth/alumni-registry";
+import {
+  ALUMNI_REGISTRY_ERROR,
+  ALUMNI_REGISTRY_UNAVAILABLE_ERROR,
+  isAlumniEmail,
+} from "@sip-and-speak/auth/alumni-registry";
 import { validateTueDomain } from "@sip-and-speak/auth/domain-validation";
 import { env } from "@sip-and-speak/env/server";
-import { Hono } from "hono";
+import { registerNotificationHandlers } from "@sip-and-speak/notifications";
 import type { Context } from "hono";
+import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
-import { registerNotificationHandlers } from "@sip-and-speak/notifications";
 
 // Wire domain event subscribers on server start.
 // Order matters only loosely — both register independent listeners.
@@ -28,20 +35,26 @@ app.use(
     allowMethods: ["GET", "POST", "OPTIONS"],
     allowHeaders: ["Content-Type", "Authorization"],
     credentials: true,
-  }),
+  })
 );
 
 async function handleSendOtp(c: Context): Promise<Response> {
   // Read raw body ONCE — avoids consuming the stream twice
   const rawBody = await c.req.raw.text().catch(() => "{}");
   const email: string = (() => {
-    try { return (JSON.parse(rawBody) as { email?: string }).email ?? ""; }
-    catch { return ""; }
+    try {
+      return (JSON.parse(rawBody) as { email?: string }).email ?? "";
+    } catch {
+      return "";
+    }
   })();
 
   // #109 — Block removed Students from re-registering
   if (await isEmailBlocklisted(email)) {
-    return c.json({ message: "This email is not eligible for registration" }, 400);
+    return c.json(
+      { message: "This email is not eligible for registration" },
+      400
+    );
   }
 
   if (validateTueDomain(email) || isModeratorEmail(email)) {
@@ -84,15 +97,11 @@ app.use(
   "/trpc/*",
   trpcServer({
     router: appRouter,
-    createContext: (_opts, context) => {
-      return createContext({ context });
-    },
-  }),
+    createContext: (_opts, context) => createContext({ context }),
+  })
 );
 
-app.get("/", (c) => {
-  return c.text("OK");
-});
+app.get("/", (c) => c.text("OK"));
 
 app.onError((err, c) => {
   console.error("[server error]", err);

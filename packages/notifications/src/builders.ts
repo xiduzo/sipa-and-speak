@@ -1,33 +1,33 @@
 import type {
-  MatchRequestSentEvent,
+  ConversationOpenedEvent,
   MatchRequestAcceptedEvent,
   MatchRequestDeclinedEvent,
-  MeetupProposedEvent,
+  MatchRequestSentEvent,
+  MeetupCancelledEvent,
   MeetupConfirmedEvent,
   MeetupCounterProposedEvent,
   MeetupDeclinedEvent,
-  MeetupCancelledEvent,
-  MeetupRescheduleProposedEvent,
-  MeetupRescheduledEvent,
-  MeetupRescheduleDeclinedEvent,
-  SipAndSpeakMomentCompletedEvent,
   MeetupNotAttendedEvent,
-  MessagingOptInPromptedEvent,
-  MessagingNudgeNeededEvent,
-  ConversationOpenedEvent,
-  MessagingDeclineOutcomeEvent,
+  MeetupProposedEvent,
+  MeetupRescheduleDeclinedEvent,
+  MeetupRescheduledEvent,
+  MeetupRescheduleProposedEvent,
   MessageSentEvent,
-  StudentWarnedEvent,
-  StudentSuspendedEvent,
-  SuspensionLiftedEvent,
+  MessagingDeclineOutcomeEvent,
+  MessagingNudgeNeededEvent,
+  MessagingOptInPromptedEvent,
+  SipAndSpeakMomentCompletedEvent,
   StudentRemovedEvent,
+  StudentSuspendedEvent,
+  StudentWarnedEvent,
+  SuspensionLiftedEvent,
 } from "@sip-and-speak/api/domain-events";
 import type { Recipe } from "./recipe";
 
 function buildMatchRequestNotificationBody(
   requesterName: string,
   offeredLanguage: string | null,
-  targetedLanguage: string | null,
+  targetedLanguage: string | null
 ): string {
   if (offeredLanguage && targetedLanguage) {
     return `${requesterName} wants to meet you — speaks ${offeredLanguage}, learning ${targetedLanguage}`;
@@ -35,30 +35,47 @@ function buildMatchRequestNotificationBody(
   return `${requesterName} wants to meet you`;
 }
 
-export function buildMatchRequestSentRecipes(event: MatchRequestSentEvent): Recipe[] {
+export function buildMatchRequestSentRecipes(
+  event: MatchRequestSentEvent
+): Recipe[] {
   return [
     {
       recipientId: event.receiverId,
       title: "New match request",
-      body: buildMatchRequestNotificationBody(event.requesterName, event.offeredLanguage, event.targetedLanguage),
-      data: { matchRequestId: event.matchRequestId, requesterId: event.requesterId },
+      body: buildMatchRequestNotificationBody(
+        event.requesterName,
+        event.offeredLanguage,
+        event.targetedLanguage
+      ),
+      data: {
+        matchRequestId: event.matchRequestId,
+        requesterId: event.requesterId,
+      },
     },
   ];
 }
 
-export function buildMatchRequestAcceptedRecipes(event: MatchRequestAcceptedEvent): Recipe[] {
+export function buildMatchRequestAcceptedRecipes(
+  event: MatchRequestAcceptedEvent
+): Recipe[] {
   return [
     {
       recipientId: event.requesterId,
       title: "Your match request was accepted!",
       body: `${event.receiverName} accepted your request`,
-      data: { matchRequestId: event.matchRequestId, matchedWithUserId: event.receiverId, type: "match_accepted" },
+      data: {
+        matchRequestId: event.matchRequestId,
+        matchedWithUserId: event.receiverId,
+        type: "match_accepted",
+      },
       category: "match_accepted",
     },
   ];
 }
 
-export function buildMatchRequestDeclinedRecipes(event: MatchRequestDeclinedEvent): Recipe[] {
+export function buildMatchRequestDeclinedRecipes(
+  event: MatchRequestDeclinedEvent
+): Recipe[] {
   return [
     {
       recipientId: event.requesterId,
@@ -69,7 +86,9 @@ export function buildMatchRequestDeclinedRecipes(event: MatchRequestDeclinedEven
   ];
 }
 
-export function buildMeetupProposedRecipes(event: MeetupProposedEvent): Recipe[] {
+export function buildMeetupProposedRecipes(
+  event: MeetupProposedEvent
+): Recipe[] {
   return [
     {
       recipientId: event.receiverId,
@@ -80,36 +99,74 @@ export function buildMeetupProposedRecipes(event: MeetupProposedEvent): Recipe[]
   ];
 }
 
-export function buildMeetupConfirmedRecipes(event: MeetupConfirmedEvent): Recipe[] {
+export function buildMeetupConfirmedRecipes(
+  event: MeetupConfirmedEvent
+): Recipe[] {
   const body = `${event.venueName} · ${event.date} at ${event.time}`;
-  const data = { meetupId: event.meetupId, type: "meetup_confirmed", venueName: event.venueName, date: event.date, time: event.time };
+  const data = {
+    meetupId: event.meetupId,
+    type: "meetup_confirmed",
+    venueName: event.venueName,
+    date: event.date,
+    time: event.time,
+  };
   return [
-    { recipientId: event.proposerId, title: "Meetup confirmed! 🎉", body, data },
-    { recipientId: event.receiverId, title: "Meetup confirmed! 🎉", body, data },
+    {
+      recipientId: event.proposerId,
+      title: "Meetup confirmed! 🎉",
+      body,
+      data,
+    },
+    {
+      recipientId: event.receiverId,
+      title: "Meetup confirmed! 🎉",
+      body,
+      data,
+    },
   ];
 }
 
-export function buildMeetupCounterProposedRecipes(event: MeetupCounterProposedEvent): Recipe[] {
+export function buildMeetupCounterProposedRecipes(
+  event: MeetupCounterProposedEvent
+): Recipe[] {
   return [
     {
       recipientId: event.newReceiverId,
       title: `Counter-proposal received (round ${event.round})`,
       body: `${event.venueName} · ${event.date} at ${event.time}`,
-      data: { meetupId: event.meetupId, type: "meetup_counter_proposed", round: event.round },
+      data: {
+        meetupId: event.meetupId,
+        type: "meetup_counter_proposed",
+        round: event.round,
+      },
     },
   ];
 }
 
-export function buildMeetupDeclinedRecipes(event: MeetupDeclinedEvent): Recipe[] {
+export function buildMeetupDeclinedRecipes(
+  event: MeetupDeclinedEvent
+): Recipe[] {
   const body = "The proposal was declined — you can start a fresh proposal";
   const data = { meetupId: event.meetupId, type: "meetup_declined" };
   return [
-    { recipientId: event.proposerId, title: "Meetup proposal declined", body, data },
-    { recipientId: event.receiverId, title: "Meetup proposal declined", body, data },
+    {
+      recipientId: event.proposerId,
+      title: "Meetup proposal declined",
+      body,
+      data,
+    },
+    {
+      recipientId: event.receiverId,
+      title: "Meetup proposal declined",
+      body,
+      data,
+    },
   ];
 }
 
-export function buildMeetupCancelledRecipes(event: MeetupCancelledEvent): Recipe[] {
+export function buildMeetupCancelledRecipes(
+  event: MeetupCancelledEvent
+): Recipe[] {
   return [
     {
       recipientId: event.otherStudentId,
@@ -120,7 +177,9 @@ export function buildMeetupCancelledRecipes(event: MeetupCancelledEvent): Recipe
   ];
 }
 
-export function buildMeetupRescheduleProposedRecipes(event: MeetupRescheduleProposedEvent): Recipe[] {
+export function buildMeetupRescheduleProposedRecipes(
+  event: MeetupRescheduleProposedEvent
+): Recipe[] {
   return [
     {
       recipientId: event.receiverId,
@@ -131,7 +190,9 @@ export function buildMeetupRescheduleProposedRecipes(event: MeetupRescheduleProp
   ];
 }
 
-export function buildMeetupRescheduledRecipes(event: MeetupRescheduledEvent): Recipe[] {
+export function buildMeetupRescheduledRecipes(
+  event: MeetupRescheduledEvent
+): Recipe[] {
   const body = `New details: ${event.venueName} · ${event.newDate} at ${event.newTime}`;
   const data = { meetupId: event.meetupId, type: "meetup_rescheduled" };
   return [
@@ -140,7 +201,9 @@ export function buildMeetupRescheduledRecipes(event: MeetupRescheduledEvent): Re
   ];
 }
 
-export function buildMeetupRescheduleDeclinedRecipes(event: MeetupRescheduleDeclinedEvent): Recipe[] {
+export function buildMeetupRescheduleDeclinedRecipes(
+  event: MeetupRescheduleDeclinedEvent
+): Recipe[] {
   const body = `Original meetup stands: ${event.venueName} · ${event.originalDate} at ${event.originalTime}`;
   const data = { meetupId: event.meetupId, type: "meetup_reschedule_declined" };
   return [
@@ -149,17 +212,35 @@ export function buildMeetupRescheduleDeclinedRecipes(event: MeetupRescheduleDecl
   ];
 }
 
-export function buildSipAndSpeakMomentCompletedRecipes(event: SipAndSpeakMomentCompletedEvent): Recipe[] {
+export function buildSipAndSpeakMomentCompletedRecipes(
+  event: SipAndSpeakMomentCompletedEvent
+): Recipe[] {
   const body = "You both attended — congratulations on your connection!";
-  const data = { meetupId: event.meetupId, type: "sip_and_speak_moment_completed" };
+  const data = {
+    meetupId: event.meetupId,
+    type: "sip_and_speak_moment_completed",
+  };
   return [
-    { recipientId: event.studentAId, title: "Your S&S moment is complete! 🎉", body, data },
-    { recipientId: event.studentBId, title: "Your S&S moment is complete! 🎉", body, data },
+    {
+      recipientId: event.studentAId,
+      title: "Your S&S moment is complete! 🎉",
+      body,
+      data,
+    },
+    {
+      recipientId: event.studentBId,
+      title: "Your S&S moment is complete! 🎉",
+      body,
+      data,
+    },
   ];
 }
 
-export function buildMeetupNotAttendedRecipes(event: MeetupNotAttendedEvent): Recipe[] {
-  const body = "The meetup was marked as not attended — you can schedule a new one";
+export function buildMeetupNotAttendedRecipes(
+  event: MeetupNotAttendedEvent
+): Recipe[] {
+  const body =
+    "The meetup was marked as not attended — you can schedule a new one";
   const data = { meetupId: event.meetupId, type: "meetup_not_attended" };
   return [
     { recipientId: event.studentAId, title: "Meetup not attended", body, data },
@@ -167,8 +248,14 @@ export function buildMeetupNotAttendedRecipes(event: MeetupNotAttendedEvent): Re
   ];
 }
 
-export function buildMessagingOptInPromptedRecipes(event: MessagingOptInPromptedEvent): Recipe[] {
-  const data = { meetupId: event.meetupId, type: "messaging_opt_in", deepLink: `/messaging/opt-in/${event.meetupId}` };
+export function buildMessagingOptInPromptedRecipes(
+  event: MessagingOptInPromptedEvent
+): Recipe[] {
+  const data = {
+    meetupId: event.meetupId,
+    type: "messaging_opt_in",
+    deepLink: `/messaging/opt-in/${event.meetupId}`,
+  };
   return [
     {
       recipientId: event.studentAId,
@@ -185,18 +272,26 @@ export function buildMessagingOptInPromptedRecipes(event: MessagingOptInPrompted
   ];
 }
 
-export function buildMessagingNudgeRecipes(event: MessagingNudgeNeededEvent): Recipe[] {
+export function buildMessagingNudgeRecipes(
+  event: MessagingNudgeNeededEvent
+): Recipe[] {
   return [
     {
       recipientId: event.pendingStudentId,
       title: "Your match wants to message you!",
       body: `${event.acceptingStudentName} accepted messaging — let them know if you're in!`,
-      data: { meetupId: event.meetupId, type: "messaging_nudge", deepLink: `/messaging/opt-in/${event.meetupId}` },
+      data: {
+        meetupId: event.meetupId,
+        type: "messaging_nudge",
+        deepLink: `/messaging/opt-in/${event.meetupId}`,
+      },
     },
   ];
 }
 
-export function buildConversationOpenedRecipes(event: ConversationOpenedEvent): Recipe[] {
+export function buildConversationOpenedRecipes(
+  event: ConversationOpenedEvent
+): Recipe[] {
   const data = {
     conversationId: event.conversationId,
     meetupId: event.meetupId,
@@ -219,12 +314,24 @@ export function buildConversationOpenedRecipes(event: ConversationOpenedEvent): 
   ];
 }
 
-export function buildMessagingDeclineOutcomeRecipes(event: MessagingDeclineOutcomeEvent): Recipe[] {
+export function buildMessagingDeclineOutcomeRecipes(
+  event: MessagingDeclineOutcomeEvent
+): Recipe[] {
   const body = "One of you decided not to connect via messages — that's OK!";
   const data = { meetupId: event.meetupId, type: "messaging_decline_outcome" };
   return [
-    { recipientId: event.studentAId, title: "Messaging not available", body, data },
-    { recipientId: event.studentBId, title: "Messaging not available", body, data },
+    {
+      recipientId: event.studentAId,
+      title: "Messaging not available",
+      body,
+      data,
+    },
+    {
+      recipientId: event.studentBId,
+      title: "Messaging not available",
+      body,
+      data,
+    },
   ];
 }
 
@@ -234,7 +341,11 @@ export function buildMessageSentRecipes(event: MessageSentEvent): Recipe[] {
       recipientId: event.recipientId,
       title: event.senderName,
       body: "sent you a message",
-      data: { conversationId: event.conversationId, senderId: event.senderId, type: "message_received" },
+      data: {
+        conversationId: event.conversationId,
+        senderId: event.senderId,
+        type: "message_received",
+      },
     },
   ];
 }
@@ -250,7 +361,9 @@ export function buildStudentWarnedRecipes(event: StudentWarnedEvent): Recipe[] {
   ];
 }
 
-export function buildStudentSuspendedNotifyRecipes(event: StudentSuspendedEvent): Recipe[] {
+export function buildStudentSuspendedNotifyRecipes(
+  event: StudentSuspendedEvent
+): Recipe[] {
   return [
     {
       recipientId: event.targetId,
@@ -261,7 +374,9 @@ export function buildStudentSuspendedNotifyRecipes(event: StudentSuspendedEvent)
   ];
 }
 
-export function buildSuspensionLiftedRecipes(event: SuspensionLiftedEvent): Recipe[] {
+export function buildSuspensionLiftedRecipes(
+  event: SuspensionLiftedEvent
+): Recipe[] {
   return [
     {
       recipientId: event.targetId,
@@ -272,7 +387,9 @@ export function buildSuspensionLiftedRecipes(event: SuspensionLiftedEvent): Reci
   ];
 }
 
-export function buildStudentRemovedNotifyRecipes(event: StudentRemovedEvent): Recipe[] {
+export function buildStudentRemovedNotifyRecipes(
+  event: StudentRemovedEvent
+): Recipe[] {
   return [
     {
       recipientId: event.targetId,

@@ -1,16 +1,16 @@
 export interface DeliveryMessage {
-  to: string;
-  title?: string;
   body?: string;
-  data?: Record<string, unknown>;
   categoryIdentifier?: string;
+  data?: Record<string, unknown>;
+  title?: string;
+  to: string;
 }
 
 export interface DeliveryTicket {
-  status: "ok" | "error";
+  details?: { error?: string };
   id?: string;
   message?: string;
-  details?: { error?: string };
+  status: "ok" | "error";
 }
 
 export interface NotificationDelivery {
@@ -35,7 +35,7 @@ export class ExpoPushDelivery implements NotificationDelivery {
       // silently swallowing every push failure (and skipping stale-token cleanup).
       const detail = await response.text().catch(() => "");
       throw new Error(
-        `Expo push request failed: ${response.status} ${response.statusText} ${detail}`.trim(),
+        `Expo push request failed: ${response.status} ${response.statusText} ${detail}`.trim()
       );
     }
     const json = (await response.json()) as { data: DeliveryTicket[] };
@@ -54,7 +54,10 @@ export class InMemoryDelivery implements NotificationDelivery {
       this.nextTickets = null;
       return tickets;
     }
-    return messages.map((_, i) => ({ status: "ok" as const, id: `inmem-${i}` }));
+    return messages.map((_, i) => ({
+      status: "ok" as const,
+      id: `inmem-${i}`,
+    }));
   }
 
   setNextTickets(tickets: DeliveryTicket[]): void {
@@ -70,7 +73,9 @@ export class InMemoryDelivery implements NotificationDelivery {
 let currentDelivery: NotificationDelivery | undefined;
 
 export function getDelivery(): NotificationDelivery {
-  if (!currentDelivery) currentDelivery = new ExpoPushDelivery();
+  if (!currentDelivery) {
+    currentDelivery = new ExpoPushDelivery();
+  }
   return currentDelivery;
 }
 

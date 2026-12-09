@@ -12,7 +12,7 @@
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
-import React from "react";
+import type React from "react";
 import { Alert } from "react-native";
 
 // ── tRPC / query / toast mocks ──────────────────────────────────────────────
@@ -28,14 +28,23 @@ let mockStatus: { complete: boolean; identityProfileComplete: boolean } = {
   complete: false,
   identityProfileComplete: false,
 };
-let mockProfile: { identity: { name?: string | null; surname?: string | null; image?: string | null } | null } = {
+let mockProfile: {
+  identity: {
+    name?: string | null;
+    surname?: string | null;
+    image?: string | null;
+  } | null;
+} = {
   identity: null,
 };
 
 // NOTE: jest hoists these factories above the `const mock* = jest.fn()`
 // declarations, so every mock value MUST be read *lazily* — inside the
 // returned arrows, which run at query/mutate time once the consts exist.
-type MutOpts = { onSuccess?: () => void; onError?: (e: Error) => void };
+interface MutOpts {
+  onError?: (e: Error) => void;
+  onSuccess?: () => void;
+}
 const mut = (fn: () => jest.Mock) => ({
   mutationOptions: (opts?: MutOpts) => ({
     mutationFn: (vars: unknown) => fn()(vars),
@@ -44,7 +53,10 @@ const mut = (fn: () => jest.Mock) => ({
   }),
 });
 const q = (key: string, get: () => unknown) => ({
-  queryOptions: (..._args: unknown[]) => ({ queryKey: [key], queryFn: async () => get() }),
+  queryOptions: (..._args: unknown[]) => ({
+    queryKey: [key],
+    queryFn: async () => get(),
+  }),
 });
 
 jest.mock("@/utils/trpc", () => ({
@@ -61,11 +73,15 @@ jest.mock("@/utils/trpc", () => ({
 }));
 
 jest.mock("heroui-native", () => ({
-  useToast: () => ({ toast: { show: (...a: unknown[]) => mockToastShow(...a) } }),
+  useToast: () => ({
+    toast: { show: (...a: unknown[]) => mockToastShow(...a) },
+  }),
 }));
 
 jest.mock("@/utils/profile-picture", () => ({
-  pickAndEncodeProfilePicture: jest.fn().mockResolvedValue({ imageDataUri: "data:img" }),
+  pickAndEncodeProfilePicture: jest
+    .fn()
+    .mockResolvedValue({ imageDataUri: "data:img" }),
 }));
 
 // ── Import after mocks ──────────────────────────────────────────────────────
@@ -75,15 +91,21 @@ import { useOnboardingFlow } from "@/hooks/use-onboarding-flow";
 const mockAlert = jest.fn();
 
 function createWrapper() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   return function Wrapper({ children }: { children: React.ReactNode }) {
-    return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    return (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
   };
 }
 
 const baseArgs = { sessionUserId: "user-1" };
 
-function renderFlow(args: Partial<Parameters<typeof useOnboardingFlow>[0]> = {}) {
+function renderFlow(
+  args: Partial<Parameters<typeof useOnboardingFlow>[0]> = {}
+) {
   return renderHook(() => useOnboardingFlow({ ...baseArgs, ...args }), {
     wrapper: createWrapper(),
   });
@@ -107,7 +129,10 @@ describe("useOnboardingFlow — identity steps", () => {
     const { result } = renderFlow();
     await untilLoaded(result);
     await act(async () => result.current.continueFromName());
-    expect(mockAlert).toHaveBeenCalledWith("Name required", "Please enter your first name.");
+    expect(mockAlert).toHaveBeenCalledWith(
+      "Name required",
+      "Please enter your first name."
+    );
     expect(mockSetIdentity).not.toHaveBeenCalled();
     expect(result.current.step).toBe(1);
   });
@@ -149,7 +174,9 @@ describe("useOnboardingFlow — identity steps", () => {
 
   it("pre-fills the name and jumps to step 3 when the identity profile is already complete", async () => {
     mockStatus = { complete: false, identityProfileComplete: true };
-    mockProfile = { identity: { name: "Anna", surname: "de Vries", image: null } };
+    mockProfile = {
+      identity: { name: "Anna", surname: "de Vries", image: null },
+    };
     const { result } = renderFlow();
     await waitFor(() => expect(result.current.step).toBe(3));
     expect(result.current.nameInput).toBe("Anna");
@@ -164,7 +191,9 @@ describe("useOnboardingFlow — step gates", () => {
     const { result } = renderFlow();
     await untilLoaded(result);
     act(() => result.current.continueFromSpoken());
-    expect(result.current.validationError).toBe("Add at least one language you speak.");
+    expect(result.current.validationError).toBe(
+      "Add at least one language you speak."
+    );
 
     act(() => result.current.openPicker("spoken"));
     act(() => result.current.addPickedLanguage("Dutch"));
@@ -182,7 +211,9 @@ describe("useOnboardingFlow — step gates", () => {
     const { result } = renderFlow();
     await untilLoaded(result);
     act(() => result.current.continueFromLearning());
-    expect(result.current.validationError).toBe("Add at least one language to learn.");
+    expect(result.current.validationError).toBe(
+      "Add at least one language to learn."
+    );
   });
 
   it("blocks finish below the 3-interest minimum and never calls upsert", async () => {
@@ -238,7 +269,9 @@ describe("useOnboardingFlow — cascades", () => {
 
   it("skipWizard from the wizard steps saves only the non-empty selections and calls onSkipped", async () => {
     mockStatus = { complete: false, identityProfileComplete: true };
-    mockProfile = { identity: { name: "Anna", surname: "de Vries", image: null } };
+    mockProfile = {
+      identity: { name: "Anna", surname: "de Vries", image: null },
+    };
     const onSkipped = jest.fn();
     const { result } = renderFlow({ onSkipped });
     await waitFor(() => expect(result.current.step).toBe(3));
@@ -290,7 +323,10 @@ describe("useOnboardingFlow — session reset", () => {
     const { result, rerender } = renderHook(
       ({ userId }: { userId: string | undefined }) =>
         useOnboardingFlow({ sessionUserId: userId }),
-      { wrapper: createWrapper(), initialProps: { userId: "user-1" as string | undefined } },
+      {
+        wrapper: createWrapper(),
+        initialProps: { userId: "user-1" as string | undefined },
+      }
     );
     await untilLoaded(result);
     act(() => {

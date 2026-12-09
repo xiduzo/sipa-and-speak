@@ -2,10 +2,11 @@
  * Minimal reanimated mock — avoids native binaries entirely.
  * react-native-reanimated v4 requires worklets; we stub both here.
  */
-import React from "react";
+import type React from "react";
 import { View } from "react-native";
 
-const createAnimatedComponent = (Component: React.ComponentType<unknown>) => Component;
+const createAnimatedComponent = (Component: React.ComponentType<unknown>) =>
+  Component;
 
 const Animated = {
   View,

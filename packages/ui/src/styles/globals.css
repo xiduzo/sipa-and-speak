@@ -10,7 +10,7 @@
 
 :root {
   /* Brand palette */
-  --background: oklch(0.983 0.010 58.2);
+  --background: oklch(0.983 0.01 58.2);
   --foreground: oklch(0.234 0.036 42.5);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.234 0.036 42.5);
@@ -26,8 +26,8 @@
   --secondary-foreground: oklch(1 0 0);
 
   /* Tertiary – Coffee Brown #5D4037 */
-  --tertiary: oklch(0.402 0.044 38.0);
-  --tertiary-foreground: oklch(0.983 0.010 58.2);
+  --tertiary: oklch(0.402 0.044 38);
+  --tertiary-foreground: oklch(0.983 0.01 58.2);
 
   /* Neutral – Warm Gray #6F605B */
   --muted: oklch(0.934 0.023 61.2);
@@ -48,14 +48,14 @@
   /* Charts */
   --chart-1: oklch(0.625 0.169 41.2);
   --chart-2: oklch(0.543 0.093 194.8);
-  --chart-3: oklch(0.402 0.044 38.0);
+  --chart-3: oklch(0.402 0.044 38);
   --chart-4: oklch(0.754 0.085 67.1);
   --chart-5: oklch(0.502 0.021 39.3);
 
   --radius: 0.75rem;
 
   /* Sidebar */
-  --sidebar: oklch(0.983 0.010 58.2);
+  --sidebar: oklch(0.983 0.01 58.2);
   --sidebar-foreground: oklch(0.234 0.036 42.5);
   --sidebar-primary: oklch(0.625 0.169 41.2);
   --sidebar-primary-foreground: oklch(1 0 0);
@@ -79,7 +79,7 @@
   --secondary: oklch(0.593 0.093 194.8);
   --secondary-foreground: oklch(0.182 0.021 45.4);
 
-  --tertiary: oklch(0.502 0.044 38.0);
+  --tertiary: oklch(0.502 0.044 38);
   --tertiary-foreground: oklch(0.934 0.023 61.2);
 
   --muted: oklch(0.307 0.034 54.8);
@@ -94,7 +94,7 @@
 
   --chart-1: oklch(0.685 0.169 41.2);
   --chart-2: oklch(0.593 0.093 194.8);
-  --chart-3: oklch(0.502 0.044 38.0);
+  --chart-3: oklch(0.502 0.044 38);
   --chart-4: oklch(0.754 0.085 67.1);
   --chart-5: oklch(0.571 0.053 72.7);
 
@@ -168,7 +168,12 @@
   html {
     @apply font-sans;
   }
-  h1, h2, h3, h4, h5, h6 {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
     @apply font-heading;
   }
 }

@@ -5,7 +5,7 @@
  *   - canCounterPropose flag correctly derived from round number
  *   - Counter-propose is only allowed when round < 5
  */
-import { describe, it, expect } from "bun:test";
+import { describe, expect, it } from "bun:test";
 
 import { canCounterPropose } from "../meetup-utils";
 

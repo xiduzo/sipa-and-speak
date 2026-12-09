@@ -14,10 +14,10 @@ jest.mock("expo-image-picker", () => ({
 }));
 
 import {
-  validateImageMimeType,
-  validateImageSize,
   buildDataUri,
   pickAndEncodeProfilePicture,
+  validateImageMimeType,
+  validateImageSize,
 } from "@/utils/profile-picture";
 
 const SMALL_BASE64 = "A".repeat(100); // ~75 bytes

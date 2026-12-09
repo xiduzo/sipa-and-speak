@@ -10,13 +10,12 @@
  * Screen-level scenarios (auto-select, collapse, persistence, deck reveal)
  * live in conversation-starters-picker.test.tsx.
  */
-import { render, screen, fireEvent } from "@testing-library/react-native";
-import React from "react";
-
+import { fireEvent, render, screen } from "@testing-library/react-native";
+import type React from "react";
+import type { ProfileLanguage } from "../components/conversation-starters/card-language-picker";
 import {
   CardLanguagePicker,
   dedupeLanguages,
-  type ProfileLanguage,
 } from "../components/conversation-starters/card-language-picker";
 
 jest.mock("@/components/container", () => {
@@ -52,22 +51,20 @@ describe("#403 — CardLanguagePicker", () => {
     it("offers only the buddy's languages, each with flag and native name", () => {
       render(
         <CardLanguagePicker
+          activeLanguage={null}
           languages={[
             { language: "Dutch", type: "learning" },
             { language: "Spanish", type: "spoken" },
           ]}
-          activeLanguage={null}
           onSelect={jest.fn()}
-        />,
+        />
       );
 
       // Only the two profile languages are offered.
       expect(screen.getByTestId("card-language-option-Dutch")).toBeTruthy();
       expect(screen.getByTestId("card-language-option-Spanish")).toBeTruthy();
       // A language NOT on the profile is never shown (full catalogue excluded).
-      expect(
-        screen.queryByTestId("card-language-option-French"),
-      ).toBeNull();
+      expect(screen.queryByTestId("card-language-option-French")).toBeNull();
 
       // Each shows its flag + native name.
       expect(screen.getByText("🇳🇱")).toBeTruthy();
@@ -81,17 +78,17 @@ describe("#403 — CardLanguagePicker", () => {
     it("renders a language present in both lists exactly once", () => {
       render(
         <CardLanguagePicker
+          activeLanguage={null}
           languages={[
             { language: "Dutch", type: "spoken" },
             { language: "Dutch", type: "learning" },
           ]}
-          activeLanguage={null}
           onSelect={jest.fn()}
-        />,
+        />
       );
 
       expect(screen.getAllByTestId("card-language-option-Dutch")).toHaveLength(
-        1,
+        1
       );
     });
   });
@@ -101,13 +98,13 @@ describe("#403 — CardLanguagePicker", () => {
       const onSelect = jest.fn();
       render(
         <CardLanguagePicker
+          activeLanguage={null}
           languages={[
             { language: "Dutch", type: "learning" },
             { language: "Spanish", type: "spoken" },
           ]}
-          activeLanguage={null}
           onSelect={onSelect}
-        />,
+        />
       );
 
       fireEvent.press(screen.getByTestId("card-language-option-Dutch"));
@@ -119,22 +116,22 @@ describe("#403 — CardLanguagePicker", () => {
     it("marks the active option with accessibilityState selected", () => {
       render(
         <CardLanguagePicker
+          activeLanguage="Dutch"
           languages={[
             { language: "Dutch", type: "learning" },
             { language: "Spanish", type: "spoken" },
           ]}
-          activeLanguage="Dutch"
           onSelect={jest.fn()}
-        />,
+        />
       );
 
       expect(
         screen.getByTestId("card-language-option-Dutch").props
-          .accessibilityState.selected,
+          .accessibilityState.selected
       ).toBe(true);
       expect(
         screen.getByTestId("card-language-option-Spanish").props
-          .accessibilityState.selected,
+          .accessibilityState.selected
       ).toBe(false);
     });
   });

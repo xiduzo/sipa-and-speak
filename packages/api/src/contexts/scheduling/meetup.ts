@@ -1,22 +1,26 @@
-import { and, eq, or, sql, count, gte, lt, inArray } from "drizzle-orm";
-import { z } from "zod";
-import { TRPCError } from "@trpc/server";
 import { db } from "@sip-and-speak/db";
-import { meetup, venue, attendanceReport } from "@sip-and-speak/db/schema/scheduling";
-import { studentMatch } from "@sip-and-speak/db/schema/matching";
 import { user } from "@sip-and-speak/db/schema/auth";
+import { studentMatch } from "@sip-and-speak/db/schema/matching";
+import {
+  attendanceReport,
+  meetup,
+  venue,
+} from "@sip-and-speak/db/schema/scheduling";
+import { TRPCError } from "@trpc/server";
+import { and, count, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
+import { z } from "zod";
 import { protectedProcedure, router } from "../../index";
-import { commitAndEmit, type BufferedEvent } from "../../unit-of-work";
-import {
-  Meetup,
-  MeetupRuleError,
-  type DomainEventToEmit,
-  type MeetupSnapshot,
-  type VenueSnapshot,
+import type { BufferedEvent } from "../../unit-of-work";
+import { commitAndEmit } from "../../unit-of-work";
+import type {
+  DomainEventToEmit,
+  MeetupSnapshot,
+  VenueSnapshot,
 } from "./meetup-aggregate";
+import { Meetup, MeetupRuleError } from "./meetup-aggregate";
 import {
-  listMeetupsForUser,
   getConfirmedMeetupsForUser,
+  listMeetupsForUser,
 } from "./meetup-read-model";
 
 /**
@@ -78,7 +82,9 @@ async function assertPartnerActive(partnerId: string): Promise<void> {
  * `date`/`time` strings formatted in the canonical zone so notification
  * builders can keep using string interpolation without timezone work.
  */
-function enrichPayload(payload: Record<string, unknown>): Record<string, unknown> {
+function enrichPayload(
+  payload: Record<string, unknown>
+): Record<string, unknown> {
   const out: Record<string, unknown> = { ...payload };
   if (out.scheduledAt instanceof Date) {
     const wc = wallClockIn(out.scheduledAt, NOTIFICATION_ZONE);
@@ -105,7 +111,7 @@ function enrichPayload(payload: Record<string, unknown>): Record<string, unknown
  */
 function toBuffered(
   events: DomainEventToEmit[],
-  extraPayload: Record<string, unknown> = {},
+  extraPayload: Record<string, unknown> = {}
 ): BufferedEvent[] {
   return events.map((e) => ({
     name: e.name,
@@ -114,7 +120,9 @@ function toBuffered(
 }
 
 /** Load the venue snapshot the aggregate needs for proposal-style transitions. */
-async function loadVenueSnapshot(venueId: string): Promise<VenueSnapshot | null> {
+async function loadVenueSnapshot(
+  venueId: string
+): Promise<VenueSnapshot | null> {
   const [row] = await db
     .select({ id: venue.id, name: venue.name, isActive: venue.isActive })
     .from(venue)
@@ -123,8 +131,14 @@ async function loadVenueSnapshot(venueId: string): Promise<VenueSnapshot | null>
   return row ?? null;
 }
 
-async function loadMeetupSnapshot(meetupId: string): Promise<MeetupSnapshot | null> {
-  const [row] = await db.select().from(meetup).where(eq(meetup.id, meetupId)).limit(1);
+async function loadMeetupSnapshot(
+  meetupId: string
+): Promise<MeetupSnapshot | null> {
+  const [row] = await db
+    .select()
+    .from(meetup)
+    .where(eq(meetup.id, meetupId))
+    .limit(1);
   return row ?? null;
 }
 
@@ -143,9 +157,15 @@ export const meetupRouter = router({
           .from(studentMatch)
           .where(
             or(
-              and(eq(studentMatch.studentAId, userId), eq(studentMatch.studentBId, input.partnerId)),
-              and(eq(studentMatch.studentAId, input.partnerId), eq(studentMatch.studentBId, userId)),
-            ),
+              and(
+                eq(studentMatch.studentAId, userId),
+                eq(studentMatch.studentBId, input.partnerId)
+              ),
+              and(
+                eq(studentMatch.studentAId, input.partnerId),
+                eq(studentMatch.studentBId, userId)
+              )
+            )
           )
           .limit(1),
         db
@@ -155,14 +175,23 @@ export const meetupRouter = router({
             and(
               eq(meetup.status, "pending"),
               or(
-                and(eq(meetup.proposerId, userId), eq(meetup.receiverId, input.partnerId)),
-                and(eq(meetup.proposerId, input.partnerId), eq(meetup.receiverId, userId)),
-              ),
-            ),
+                and(
+                  eq(meetup.proposerId, userId),
+                  eq(meetup.receiverId, input.partnerId)
+                ),
+                and(
+                  eq(meetup.proposerId, input.partnerId),
+                  eq(meetup.receiverId, userId)
+                )
+              )
+            )
           )
           .limit(1),
       ]);
-      return { isMatched: match.length > 0, hasPendingProposal: pending.length > 0 };
+      return {
+        isMatched: match.length > 0,
+        hasPendingProposal: pending.length > 0,
+      };
     }),
 
   propose: protectedProcedure
@@ -171,7 +200,7 @@ export const meetupRouter = router({
         partnerId: z.string(),
         venueId: z.string(),
         scheduledAt: scheduledAtInput,
-      }),
+      })
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
@@ -180,15 +209,25 @@ export const meetupRouter = router({
       await assertPartnerActive(input.partnerId);
 
       const [[proposer], matchRows, pendingRows, venueRow] = await Promise.all([
-        db.select({ studentStatus: user.studentStatus }).from(user).where(eq(user.id, userId)).limit(1),
+        db
+          .select({ studentStatus: user.studentStatus })
+          .from(user)
+          .where(eq(user.id, userId))
+          .limit(1),
         db
           .select({ id: studentMatch.id })
           .from(studentMatch)
           .where(
             or(
-              and(eq(studentMatch.studentAId, userId), eq(studentMatch.studentBId, input.partnerId)),
-              and(eq(studentMatch.studentAId, input.partnerId), eq(studentMatch.studentBId, userId)),
-            ),
+              and(
+                eq(studentMatch.studentAId, userId),
+                eq(studentMatch.studentBId, input.partnerId)
+              ),
+              and(
+                eq(studentMatch.studentAId, input.partnerId),
+                eq(studentMatch.studentBId, userId)
+              )
+            )
           )
           .limit(1),
         db
@@ -198,10 +237,16 @@ export const meetupRouter = router({
             and(
               eq(meetup.status, "pending"),
               or(
-                and(eq(meetup.proposerId, userId), eq(meetup.receiverId, input.partnerId)),
-                and(eq(meetup.proposerId, input.partnerId), eq(meetup.receiverId, userId)),
-              ),
-            ),
+                and(
+                  eq(meetup.proposerId, userId),
+                  eq(meetup.receiverId, input.partnerId)
+                ),
+                and(
+                  eq(meetup.proposerId, input.partnerId),
+                  eq(meetup.receiverId, userId)
+                )
+              )
+            )
           )
           .limit(1),
         loadVenueSnapshot(input.venueId),
@@ -224,7 +269,10 @@ export const meetupRouter = router({
       }
 
       return commitAndEmit(async (tx) => {
-        const [created] = await tx.insert(meetup).values(decision.row).returning();
+        const [created] = await tx
+          .insert(meetup)
+          .values(decision.row)
+          .returning();
         return {
           result: created,
           events: toBuffered(decision.events, { meetupId: created!.id }),
@@ -241,7 +289,7 @@ export const meetupRouter = router({
       z.object({
         meetupId: z.string(),
         action: z.enum(["accept", "decline"]),
-      }),
+      })
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
@@ -267,9 +315,9 @@ export const meetupRouter = router({
                 eq(meetup.proposerId, userId),
                 eq(meetup.receiverId, userId),
                 eq(meetup.proposerId, existing.proposerId),
-                eq(meetup.receiverId, existing.proposerId),
-              ),
-            ),
+                eq(meetup.receiverId, existing.proposerId)
+              )
+            )
           );
 
         let decision;
@@ -296,7 +344,10 @@ export const meetupRouter = router({
       // decline path
       let decision;
       try {
-        decision = Meetup.decline(existing, { actorId: userId, now: new Date() });
+        decision = Meetup.decline(existing, {
+          actorId: userId,
+          now: new Date(),
+        });
       } catch (err) {
         toTrpcError(err);
       }
@@ -359,7 +410,10 @@ export const meetupRouter = router({
 
       let decision;
       try {
-        decision = Meetup.decline(existing, { actorId: userId, now: new Date() });
+        decision = Meetup.decline(existing, {
+          actorId: userId,
+          now: new Date(),
+        });
       } catch (err) {
         toTrpcError(err);
       }
@@ -381,7 +435,7 @@ export const meetupRouter = router({
         meetupId: z.string(),
         venueId: z.string(),
         scheduledAt: scheduledAtInput,
-      }),
+      })
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
@@ -390,7 +444,11 @@ export const meetupRouter = router({
         throw new TRPCError({ code: "NOT_FOUND", message: "Meetup not found" });
       }
       // #446 — block counter-proposing when the counterparty has deleted their account.
-      await assertPartnerActive(existing.proposerId === userId ? existing.receiverId : existing.proposerId);
+      await assertPartnerActive(
+        existing.proposerId === userId
+          ? existing.receiverId
+          : existing.proposerId
+      );
       const newVenue = await loadVenueSnapshot(input.venueId);
 
       let decision;
@@ -428,11 +486,11 @@ export const meetupRouter = router({
         status: z
           .enum(["pending", "confirmed", "declined", "all"])
           .default("all"),
-      }),
+      })
     )
-    .query(async ({ ctx, input }) => {
-      return listMeetupsForUser(ctx.session.user.id, input.status);
-    }),
+    .query(async ({ ctx, input }) =>
+      listMeetupsForUser(ctx.session.user.id, input.status)
+    ),
 
   /**
    * Returns confirmed-meetup instants (as UTC `Date`s) that fall inside the
@@ -446,7 +504,7 @@ export const meetupRouter = router({
         partnerId: z.string(),
         startIso: z.iso.datetime(),
         endIso: z.iso.datetime(),
-      }),
+      })
     )
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
@@ -465,9 +523,9 @@ export const meetupRouter = router({
               eq(meetup.proposerId, userId),
               eq(meetup.receiverId, userId),
               eq(meetup.proposerId, input.partnerId),
-              eq(meetup.receiverId, input.partnerId),
-            ),
-          ),
+              eq(meetup.receiverId, input.partnerId)
+            )
+          )
         );
 
       return rows.map((r) => r.scheduledAt);
@@ -479,7 +537,7 @@ export const meetupRouter = router({
 
     const [row] = await db
       .select({
-        meetup: meetup,
+        meetup,
         venue: {
           id: venue.id,
           name: venue.name,
@@ -494,7 +552,10 @@ export const meetupRouter = router({
       })
       .from(meetup)
       .innerJoin(venue, eq(meetup.venueId, venue.id))
-      .innerJoin(sql`"user" as proposer`, sql`proposer.id = ${meetup.proposerId}`)
+      .innerJoin(
+        sql`"user" as proposer`,
+        sql`proposer.id = ${meetup.proposerId}`
+      )
       // #367 — Skip proposals whose proposed datetime has already passed so the
       // receiver isn't offered a response to a dead proposal the proposer no
       // longer sees. Oldest-first selection is preserved among still-valid
@@ -503,13 +564,15 @@ export const meetupRouter = router({
         and(
           eq(meetup.receiverId, userId),
           eq(meetup.status, "pending"),
-          gte(meetup.scheduledAt, new Date()),
-        ),
+          gte(meetup.scheduledAt, new Date())
+        )
       )
       .orderBy(meetup.createdAt)
       .limit(1);
 
-    if (!row) return null;
+    if (!row) {
+      return null;
+    }
 
     return {
       meetupId: row.meetup.id,
@@ -530,8 +593,8 @@ export const meetupRouter = router({
       .where(
         and(
           eq(meetup.status, "pending"),
-          or(eq(meetup.proposerId, userId), eq(meetup.receiverId, userId)),
-        ),
+          or(eq(meetup.proposerId, userId), eq(meetup.receiverId, userId))
+        )
       );
 
     return result?.count ?? 0;
@@ -549,7 +612,10 @@ export const meetupRouter = router({
 
       let decision;
       try {
-        decision = Meetup.cancel(existing, { actorId: userId, now: new Date() });
+        decision = Meetup.cancel(existing, {
+          actorId: userId,
+          now: new Date(),
+        });
       } catch (err) {
         toTrpcError(err);
       }
@@ -579,7 +645,10 @@ export const meetupRouter = router({
 
       let decision;
       try {
-        decision = Meetup.withdraw(existing, { actorId: userId, now: new Date() });
+        decision = Meetup.withdraw(existing, {
+          actorId: userId,
+          now: new Date(),
+        });
       } catch (err) {
         toTrpcError(err);
       }
@@ -595,9 +664,9 @@ export const meetupRouter = router({
     }),
 
   // Query confirmed meetups for the current user
-  getConfirmed: protectedProcedure.query(async ({ ctx }) => {
-    return getConfirmedMeetupsForUser(ctx.session.user.id);
-  }),
+  getConfirmed: protectedProcedure.query(async ({ ctx }) =>
+    getConfirmedMeetupsForUser(ctx.session.user.id)
+  ),
 
   // #86 — Propose a reschedule for a confirmed meetup
   proposeReschedule: protectedProcedure
@@ -606,7 +675,7 @@ export const meetupRouter = router({
         meetupId: z.string(),
         venueId: z.string(),
         scheduledAt: scheduledAtInput,
-      }),
+      })
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
@@ -615,7 +684,11 @@ export const meetupRouter = router({
         throw new TRPCError({ code: "NOT_FOUND", message: "Meetup not found" });
       }
       // #446 — block rescheduling when the counterparty has deleted their account.
-      await assertPartnerActive(existing.proposerId === userId ? existing.receiverId : existing.proposerId);
+      await assertPartnerActive(
+        existing.proposerId === userId
+          ? existing.receiverId
+          : existing.proposerId
+      );
       const venueRow = await loadVenueSnapshot(input.venueId);
 
       let decision;
@@ -688,14 +761,18 @@ export const meetupRouter = router({
             rescheduleScheduledAt: null,
           })
           .where(
-            and(eq(meetup.id, existing.id), sql`${meetup.rescheduleProposerId} IS NOT NULL`),
+            and(
+              eq(meetup.id, existing.id),
+              sql`${meetup.rescheduleProposerId} IS NOT NULL`
+            )
           )
           .returning();
 
         if (!updated) {
           throw new TRPCError({
             code: "CONFLICT",
-            message: "The reschedule proposal was already handled by another request",
+            message:
+              "The reschedule proposal was already handled by another request",
           });
         }
 
@@ -738,14 +815,18 @@ export const meetupRouter = router({
             rescheduleScheduledAt: null,
           })
           .where(
-            and(eq(meetup.id, existing.id), sql`${meetup.rescheduleProposerId} IS NOT NULL`),
+            and(
+              eq(meetup.id, existing.id),
+              sql`${meetup.rescheduleProposerId} IS NOT NULL`
+            )
           )
           .returning();
 
         if (!updated) {
           throw new TRPCError({
             code: "CONFLICT",
-            message: "The reschedule proposal was already handled by another request",
+            message:
+              "The reschedule proposal was already handled by another request",
           });
         }
 
@@ -760,7 +841,7 @@ export const meetupRouter = router({
         meetupId: z.string(),
         attended: z.boolean(),
         rating: z.number().int().min(1).max(5).optional(),
-      }),
+      })
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
@@ -821,13 +902,13 @@ export const meetupRouter = router({
               or(
                 and(
                   eq(studentMatch.studentAId, existing.proposerId),
-                  eq(studentMatch.studentBId, existing.receiverId),
+                  eq(studentMatch.studentBId, existing.receiverId)
                 ),
                 and(
                   eq(studentMatch.studentAId, existing.receiverId),
-                  eq(studentMatch.studentBId, existing.proposerId),
-                ),
-              ),
+                  eq(studentMatch.studentBId, existing.proposerId)
+                )
+              )
             )
             .limit(1);
 
@@ -842,19 +923,28 @@ export const meetupRouter = router({
 
         // Enrich AttendanceReported with the freshly-persisted report id.
         const attendanceReportedIdx = decision.events.findIndex(
-          (e) => e.name === "AttendanceReported",
+          (e) => e.name === "AttendanceReported"
         );
         if (attendanceReportedIdx !== -1 && created) {
           decision.events[attendanceReportedIdx]!.payload.reportId = created.id;
-          decision.events[attendanceReportedIdx]!.payload.reportedAt = created.reportedAt;
+          decision.events[attendanceReportedIdx]!.payload.reportedAt =
+            created.reportedAt;
         }
         const events = toBuffered(decision.events);
 
         if (promotedMatch) {
           // #138 — Prompt both Students to opt in to messaging after a completed meetup
           const [studentARow, studentBRow] = await Promise.all([
-            tx.select({ name: user.name }).from(user).where(eq(user.id, existing.proposerId)).limit(1),
-            tx.select({ name: user.name }).from(user).where(eq(user.id, existing.receiverId)).limit(1),
+            tx
+              .select({ name: user.name })
+              .from(user)
+              .where(eq(user.id, existing.proposerId))
+              .limit(1),
+            tx
+              .select({ name: user.name })
+              .from(user)
+              .where(eq(user.id, existing.receiverId))
+              .limit(1),
           ]);
           events.push({
             name: "MessagingOptInPrompted",
@@ -878,5 +968,6 @@ export const meetupRouter = router({
 
 // Re-export for tests that want to assert on the helper.
 export { wallClockIn as __wallClockInForTests };
+
 // Suppress unused-import warning if `inArray` was tree-shaken.
 void inArray;

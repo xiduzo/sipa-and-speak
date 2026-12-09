@@ -6,13 +6,12 @@
  */
 import "../__test-support__/harness";
 
-import { describe, it, expect, beforeEach } from "bun:test";
+import { beforeEach, describe, expect, it } from "bun:test";
 
 import { db } from "@sip-and-speak/db";
 import { venue } from "@sip-and-speak/db/schema/scheduling";
-
+import { captureEvents, resetDb } from "../__test-support__/harness";
 import { commitAndEmit } from "../unit-of-work";
-import { resetDb, captureEvents } from "../__test-support__/harness";
 
 describe("commitAndEmit", () => {
   beforeEach(() => {
@@ -24,11 +23,21 @@ describe("commitAndEmit", () => {
     const id = await commitAndEmit(async (tx) => {
       const [row] = await tx
         .insert(venue)
-        .values({ name: "Seam Cafe", latitude: 51.4, longitude: 5.45, isActive: true })
+        .values({
+          name: "Seam Cafe",
+          latitude: 51.4,
+          longitude: 5.45,
+          isActive: true,
+        })
         .returning();
       return {
         result: row!.id,
-        events: [{ name: "MeetupProposed", payload: { meetupId: row!.id, proposerId: "x" } }],
+        events: [
+          {
+            name: "MeetupProposed",
+            payload: { meetupId: row!.id, proposerId: "x" },
+          },
+        ],
       };
     });
     cap.stop();
@@ -67,12 +76,15 @@ describe("commitAndEmit", () => {
     const cap = captureEvents();
     await expect(
       commitAndEmit(async (tx) => {
-        await tx
-          .insert(venue)
-          .values({ name: "Doomed Cafe", latitude: 1, longitude: 2, isActive: true });
+        await tx.insert(venue).values({
+          name: "Doomed Cafe",
+          latitude: 1,
+          longitude: 2,
+          isActive: true,
+        });
         // Throw before returning any events — the emit loop must never run.
         throw new Error("boom");
-      }),
+      })
     ).rejects.toThrow("boom");
     cap.stop();
 

@@ -1,0 +1,9 @@
+{
+  "$schema": "../../node_modules/@biomejs/biome/configuration_schema.json",
+  "root": false,
+  "extends": [
+    "../../biome.jsonc",
+    "ultracite/biome/tanstack",
+    "ultracite/biome/vitest"
+  ]
+}

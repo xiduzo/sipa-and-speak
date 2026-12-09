@@ -7,7 +7,10 @@
  * Returns true if the meetup's scheduled instant has already passed.
  * Uses server clock as the authoritative source.
  */
-export function isMeetupInThePast(scheduledAt: Date, now: Date = new Date()): boolean {
+export function isMeetupInThePast(
+  scheduledAt: Date,
+  now: Date = new Date()
+): boolean {
   return scheduledAt <= now;
 }
 
@@ -17,7 +20,7 @@ export function isMeetupInThePast(scheduledAt: Date, now: Date = new Date()): bo
  */
 export function isRescheduleNoOp(
   current: { venueId: string; scheduledAt: Date },
-  proposed: { venueId: string; scheduledAt: Date },
+  proposed: { venueId: string; scheduledAt: Date }
 ): boolean {
   return (
     current.venueId === proposed.venueId &&
@@ -39,8 +42,10 @@ export type AttendanceOutcome = "completed" | "not_attended" | "pending";
  * "not_attended" — at least one Student did not attend; pair returns to Matched.
  */
 export function computeAttendanceOutcome(
-  reports: { attended: boolean }[],
+  reports: { attended: boolean }[]
 ): AttendanceOutcome {
-  if (reports.length < 2) return "pending";
+  if (reports.length < 2) {
+    return "pending";
+  }
   return reports.every((r) => r.attended) ? "completed" : "not_attended";
 }

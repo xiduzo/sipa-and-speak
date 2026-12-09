@@ -1,5 +1,5 @@
-import { describe, it, expect } from "bun:test";
-import { validateTueDomain, TUE_DOMAINS } from "../domain-validation";
+import { describe, expect, it } from "bun:test";
+import { TUE_DOMAINS, validateTueDomain } from "../domain-validation";
 
 describe("validateTueDomain", () => {
   describe("accepted domains", () => {

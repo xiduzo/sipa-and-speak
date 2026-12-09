@@ -7,7 +7,7 @@
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react-native";
-import React from "react";
+import type React from "react";
 
 jest.mock("react-native", () => {
   const RN = jest.requireActual("react-native");
@@ -20,7 +20,7 @@ jest.mock("react-native", () => {
     return React.createElement(
       RN.View,
       { testID },
-      data.map((item: any, index: number) => renderItem({ item, index })),
+      data.map((item: any, index: number) => renderItem({ item, index }))
     );
   };
   return RN;
@@ -71,7 +71,11 @@ describe("#159 — Inbox sort order", () => {
         conversationId: "conv-recent",
         meetupId: null,
         partner: { id: "u1", name: "Alice (recent)", image: null },
-        lastMessage: { id: "m1", content: "hi", createdAt: new Date("2024-01-10T10:00:00Z") },
+        lastMessage: {
+          id: "m1",
+          content: "hi",
+          createdAt: new Date("2024-01-10T10:00:00Z"),
+        },
         hasUnread: false,
       },
       {
@@ -80,7 +84,11 @@ describe("#159 — Inbox sort order", () => {
         conversationId: "conv-older",
         meetupId: null,
         partner: { id: "u2", name: "Bob (older)", image: null },
-        lastMessage: { id: "m2", content: "hi", createdAt: new Date("2024-01-01T10:00:00Z") },
+        lastMessage: {
+          id: "m2",
+          content: "hi",
+          createdAt: new Date("2024-01-01T10:00:00Z"),
+        },
         hasUnread: false,
       },
     ]);
@@ -88,9 +96,11 @@ describe("#159 — Inbox sort order", () => {
     renderWithClient(<ChatsScreen />);
 
     await waitFor(() => {
-      const texts = screen.getAllByText(/^(Alice|Bob)/).map((n) => String(n.props.children));
+      const texts = screen
+        .getAllByText(/^(Alice|Bob)/u)
+        .map((n) => String(n.props.children));
       expect(texts.indexOf("Alice (recent)")).toBeLessThan(
-        texts.indexOf("Bob (older)"),
+        texts.indexOf("Bob (older)")
       );
     });
   });
@@ -121,9 +131,11 @@ describe("#159 — Inbox sort order", () => {
     renderWithClient(<ChatsScreen />);
 
     await waitFor(() => {
-      const texts = screen.getAllByText(/^(Marta|Bob)/).map((n) => String(n.props.children));
+      const texts = screen
+        .getAllByText(/^(Marta|Bob)/u)
+        .map((n) => String(n.props.children));
       expect(texts.indexOf("Marta (locked)")).toBeLessThan(
-        texts.indexOf("Bob (open)"),
+        texts.indexOf("Bob (open)")
       );
     });
   });

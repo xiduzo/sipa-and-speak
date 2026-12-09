@@ -25,29 +25,29 @@ fan-out — correctness depends entirely on the FK rules below.
 
 ## Inventory — every table referencing `user.id`
 
-| Table | File | Column → `user.id` | On delete | Member data held |
-| --- | --- | --- | --- | --- |
-| `user` | auth.ts | (aggregate root) | **row deleted** | name, surname, email, image, status |
-| `session` | auth.ts | `userId` | cascade | session tokens, IP, user-agent |
-| `account` | auth.ts | `userId` | cascade | OAuth tokens, password hash |
-| `language_profile` | identity.ts | `userId` | cascade | bio, university, age, lat/long |
-| `user_language` | identity.ts | `userId` | cascade | spoken/learning languages |
-| `user_interest` | identity.ts | `userId` | cascade | interests |
-| `user_device_token` | identity.ts | `userId` | cascade | push notification tokens |
-| `conversation` | conversation.ts | `user1Id`, `user2Id` | cascade | chat threads |
-| `message` | conversation.ts | `senderId` | cascade | message content |
-| `message_read_status` | conversation.ts | `userId` | cascade | read tracking |
-| `messaging_opt_in` | conversation.ts | `studentId` | cascade | messaging accept/decline |
-| `conversation_presence` | conversation.ts | `studentId` | cascade | active-viewing state |
-| `meetup` | scheduling.ts | `proposerId`, `receiverId` | cascade | proposed meet-ups |
-| `meetup` | scheduling.ts | `rescheduleProposerId` | **set null** | reschedule pointer (see below) |
-| `attendance_report` | scheduling.ts | `studentId` | cascade | attendance + rating |
-| `match_request` | matching.ts | `requesterId`, `receiverId` | cascade | match requests |
-| `student_match` | matching.ts | `studentAId`, `studentBId` | cascade | confirmed matches |
-| `student_comment` | moderation.ts | `targetId` | cascade | comments about the member |
-| `student_comment` | moderation.ts | `authorId` | **set null** | comments the member authored (see below) |
-| `user_flag` | moderation.ts | `reporterId`, `targetId` | cascade | flags filed / received |
-| `user_flag` | moderation.ts | `moderatorId` | **set null** | moderator audit pointer (see below) |
+| Table                   | File            | Column → `user.id`          | On delete       | Member data held                         |
+| ----------------------- | --------------- | --------------------------- | --------------- | ---------------------------------------- |
+| `user`                  | auth.ts         | (aggregate root)            | **row deleted** | name, surname, email, image, status      |
+| `session`               | auth.ts         | `userId`                    | cascade         | session tokens, IP, user-agent           |
+| `account`               | auth.ts         | `userId`                    | cascade         | OAuth tokens, password hash              |
+| `language_profile`      | identity.ts     | `userId`                    | cascade         | bio, university, age, lat/long           |
+| `user_language`         | identity.ts     | `userId`                    | cascade         | spoken/learning languages                |
+| `user_interest`         | identity.ts     | `userId`                    | cascade         | interests                                |
+| `user_device_token`     | identity.ts     | `userId`                    | cascade         | push notification tokens                 |
+| `conversation`          | conversation.ts | `user1Id`, `user2Id`        | cascade         | chat threads                             |
+| `message`               | conversation.ts | `senderId`                  | cascade         | message content                          |
+| `message_read_status`   | conversation.ts | `userId`                    | cascade         | read tracking                            |
+| `messaging_opt_in`      | conversation.ts | `studentId`                 | cascade         | messaging accept/decline                 |
+| `conversation_presence` | conversation.ts | `studentId`                 | cascade         | active-viewing state                     |
+| `meetup`                | scheduling.ts   | `proposerId`, `receiverId`  | cascade         | proposed meet-ups                        |
+| `meetup`                | scheduling.ts   | `rescheduleProposerId`      | **set null**    | reschedule pointer (see below)           |
+| `attendance_report`     | scheduling.ts   | `studentId`                 | cascade         | attendance + rating                      |
+| `match_request`         | matching.ts     | `requesterId`, `receiverId` | cascade         | match requests                           |
+| `student_match`         | matching.ts     | `studentAId`, `studentBId`  | cascade         | confirmed matches                        |
+| `student_comment`       | moderation.ts   | `targetId`                  | cascade         | comments about the member                |
+| `student_comment`       | moderation.ts   | `authorId`                  | **set null**    | comments the member authored (see below) |
+| `user_flag`             | moderation.ts   | `reporterId`, `targetId`    | cascade         | flags filed / received                   |
+| `user_flag`             | moderation.ts   | `moderatorId`               | **set null**    | moderator audit pointer (see below)      |
 
 Tables with **no** `user.id` FK: `verification` (identifier-based), `venue`
 (operator-owned), `blocked_email` (see retained data). Every `user.id` FK in the
@@ -70,10 +70,10 @@ The public page lists **profile, matches, chats, meet-ups**. All are deleted:
 When a member is deleted, three references are **nulled** rather than cascaded, and one
 table is retained without a FK:
 
-1. **`student_comment.authorId` → set null.** A comment the member wrote *about another
-   student* survives the author's deletion, with the author's identity removed. The
+1. **`student_comment.authorId` → set null.** A comment the member wrote _about another
+   student_ survives the author's deletion, with the author's identity removed. The
    comment is moderation history about the **target**, not the author; nulling preserves
-   that history while detaching the deleted member. (Comments *about* the member —
+   that history while detaching the deleted member. (Comments _about_ the member —
    `targetId` — are cascade-deleted.)
 2. **`user_flag.moderatorId` → set null.** When the deleted member previously acted as a
    moderator resolving a flag about someone else, that resolution record is kept with the

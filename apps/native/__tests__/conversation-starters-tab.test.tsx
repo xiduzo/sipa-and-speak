@@ -14,20 +14,28 @@
  * tRPC badge queries used by the layout are mocked to return empty data.
  */
 import { render, screen } from "@testing-library/react-native";
-import React from "react";
+import type React from "react";
 
-type ScreenOptions = {
-  title?: string;
+interface ScreenOptions {
   href?: string | null;
   tabBarIcon?: (p: { color: string; size: number }) => React.ReactNode;
-};
+  title?: string;
+}
 
 const registeredScreens: { name: string; options?: ScreenOptions }[] = [];
 
 jest.mock("expo-router", () => {
   const { View } = require("react-native");
-  const Tabs = ({ children }: { children: React.ReactNode }) => <View>{children}</View>;
-  Tabs.Screen = ({ name, options }: { name: string; options?: ScreenOptions }) => {
+  const Tabs = ({ children }: { children: React.ReactNode }) => (
+    <View>{children}</View>
+  );
+  Tabs.Screen = ({
+    name,
+    options,
+  }: {
+    name: string;
+    options?: ScreenOptions;
+  }) => {
     registeredScreens.push({ name, options });
     return null;
   };
@@ -72,7 +80,9 @@ jest.mock("@/utils/trpc", () => ({
 jest.mock("@/components/container", () => {
   const { View } = require("react-native");
   return {
-    Container: ({ children }: { children: React.ReactNode }) => <View>{children}</View>,
+    Container: ({ children }: { children: React.ReactNode }) => (
+      <View>{children}</View>
+    ),
   };
 });
 
@@ -85,7 +95,9 @@ describe("Conversation Starters tab registration", () => {
     const TabsLayout = require("@/app/(tabs)/_layout").default;
     render(<TabsLayout />);
 
-    const tab = registeredScreens.find((s) => s.name === "conversation-starters");
+    const tab = registeredScreens.find(
+      (s) => s.name === "conversation-starters"
+    );
     expect(tab).toBeDefined();
     expect(tab?.options?.title).toBe("Conversation Starters");
     // Icon renderer is provided and yields a node (Ionicons element).
@@ -99,23 +111,32 @@ describe("Conversation Starters tab registration", () => {
 
     const names = registeredScreens.map((s) => s.name);
     expect(names).toEqual(
-      expect.arrayContaining(["home", "matches", "confirmed-meetups", "chats", "conversation-starters"]),
+      expect.arrayContaining([
+        "home",
+        "matches",
+        "confirmed-meetups",
+        "chats",
+        "conversation-starters",
+      ])
     );
 
-    const tab = registeredScreens.find((s) => s.name === "conversation-starters");
+    const tab = registeredScreens.find(
+      (s) => s.name === "conversation-starters"
+    );
     expect(tab?.options?.href).toBeUndefined();
   });
 });
 
 describe("Conversation Starters screen", () => {
   it("renders its own content when opened", () => {
-    const ConversationStartersScreen = require("@/app/(tabs)/conversation-starters").default;
+    const ConversationStartersScreen =
+      require("@/app/(tabs)/conversation-starters").default;
     render(<ConversationStartersScreen />);
 
     // The screen renders its ready-state content (the cards entry point that
     // task #403 fills with the language picker / deck area).
     expect(
-      screen.getByTestId("conversation-starters-entry-point"),
+      screen.getByTestId("conversation-starters-entry-point")
     ).toBeTruthy();
   });
 });

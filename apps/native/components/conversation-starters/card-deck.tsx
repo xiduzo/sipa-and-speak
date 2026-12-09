@@ -4,10 +4,10 @@ import { Pressable, Text, View } from "react-native";
 
 import { trpc } from "@/utils/trpc";
 
-type CardDeckProps = {
+interface CardDeckProps {
   /** The active card language to browse cards in (from the #403 picker). */
   language: string;
-};
+}
 
 /**
  * Lets a buddy flip through the curated conversation-starter cards for the
@@ -22,7 +22,7 @@ type CardDeckProps = {
  */
 export function CardDeck({ language }: CardDeckProps) {
   const cardsQuery = useQuery(
-    trpc.content.starters.listByLanguage.queryOptions({ language }),
+    trpc.content.starters.listByLanguage.queryOptions({ language })
   );
 
   if (cardsQuery.isPending) {
@@ -42,15 +42,13 @@ export function CardDeck({ language }: CardDeckProps) {
   return <DeckBrowser cards={cards} language={language} />;
 }
 
-type Card = { id: string; text: string; translation: string };
+interface Card {
+  id: string;
+  text: string;
+  translation: string;
+}
 
-function DeckBrowser({
-  cards,
-  language,
-}: {
-  cards: Card[];
-  language: string;
-}) {
+function DeckBrowser({ cards, language }: { cards: Card[]; language: string }) {
   const [index, setIndex] = useState(0);
   const lastIndex = cards.length - 1;
 
@@ -80,15 +78,15 @@ function DeckBrowser({
   const showTranslation = canTranslate && revealed;
 
   function toggleReveal() {
-    if (!canTranslate) return;
+    if (!canTranslate) {
+      return;
+    }
     setRevealed((r) => !r);
   }
 
   return (
-    <View testID="card-deck" className="w-full items-center">
+    <View className="w-full items-center" testID="card-deck">
       <Pressable
-        testID="card-deck-card"
-        accessibilityRole="button"
         accessibilityLabel={
           canTranslate
             ? showTranslation
@@ -96,22 +94,26 @@ function DeckBrowser({
               : "Card. Tap to reveal the English translation."
             : undefined
         }
-        accessibilityState={{ expanded: canTranslate ? showTranslation : false }}
+        accessibilityRole="button"
+        accessibilityState={{
+          expanded: canTranslate ? showTranslation : false,
+        }}
+        className="bg-brand-gold w-full items-center justify-center rounded-3xl px-6 py-12"
         disabled={!canTranslate}
         onPress={toggleReveal}
-        className="w-full items-center justify-center rounded-3xl bg-brand-gold px-6 py-12"
+        testID="card-deck-card"
       >
         <Text
+          className="text-foreground text-center text-2xl font-semibold"
           testID="card-deck-text"
-          className="text-center text-2xl font-semibold text-foreground"
         >
           {showTranslation ? current.translation : current.text}
         </Text>
 
         {canTranslate ? (
           <Text
+            className="text-muted-foreground mt-4 text-center text-xs font-medium tracking-wide uppercase"
             testID="card-deck-translation-hint"
-            className="mt-4 text-center text-xs font-medium uppercase tracking-wide text-muted-foreground"
           >
             {showTranslation ? "Tap to show original" : "Tap to translate"}
           </Text>
@@ -119,24 +121,24 @@ function DeckBrowser({
       </Pressable>
 
       <Text
+        className="text-muted-foreground mt-4 text-center text-sm"
         testID="card-deck-position"
-        className="mt-4 text-center text-sm text-muted-foreground"
       >
         {`${safeIndex + 1} / ${cards.length}`}
       </Text>
 
       <View className="mt-6 w-full flex-row justify-between gap-3">
         <StepperButton
-          testID="card-deck-previous"
-          label="Previous"
           disabled={isFirst}
+          label="Previous"
           onPress={() => setIndex((i) => Math.max(0, i - 1))}
+          testID="card-deck-previous"
         />
         <StepperButton
-          testID="card-deck-next"
-          label="Next"
           disabled={isLast}
+          label="Next"
           onPress={() => setIndex((i) => Math.min(lastIndex, i + 1))}
+          testID="card-deck-next"
         />
       </View>
     </View>
@@ -156,15 +158,15 @@ function StepperButton({
 }) {
   return (
     <Pressable
-      testID={testID}
-      accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityRole="button"
       accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
       className={`flex-1 rounded-full px-6 py-3 ${
         disabled ? "bg-muted" : "bg-primary"
       }`}
+      disabled={disabled}
+      onPress={onPress}
+      testID={testID}
     >
       <Text
         className={`text-center text-sm font-semibold ${
@@ -180,8 +182,8 @@ function StepperButton({
 function DeckLoading() {
   return (
     <Text
+      className="text-muted-foreground text-center text-sm"
       testID="card-deck-loading"
-      className="text-center text-sm text-muted-foreground"
     >
       Loading cards…
     </Text>
@@ -190,11 +192,11 @@ function DeckLoading() {
 
 function DeckError() {
   return (
-    <View testID="card-deck-error" className="items-center">
-      <Text className="text-center text-lg font-semibold text-foreground">
+    <View className="items-center" testID="card-deck-error">
+      <Text className="text-foreground text-center text-lg font-semibold">
         Couldn't load cards
       </Text>
-      <Text className="mt-2 text-center text-sm text-muted-foreground">
+      <Text className="text-muted-foreground mt-2 text-center text-sm">
         Something went wrong loading your conversation starters. Please try
         again.
       </Text>
@@ -204,11 +206,11 @@ function DeckError() {
 
 function DeckEmpty({ language }: { language: string }) {
   return (
-    <View testID="card-deck-empty" className="items-center">
-      <Text className="text-center text-lg font-semibold text-foreground">
+    <View className="items-center" testID="card-deck-empty">
+      <Text className="text-foreground text-center text-lg font-semibold">
         No cards yet
       </Text>
-      <Text className="mt-2 text-center text-sm text-muted-foreground">
+      <Text className="text-muted-foreground mt-2 text-center text-sm">
         We don't have conversation starters for {language} yet. Check back soon.
       </Text>
     </View>

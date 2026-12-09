@@ -11,29 +11,29 @@
  *     placeholder (matches the Privacy Statement controller)
  */
 import { render, screen, within } from "@testing-library/react";
-import { describe, it, expect, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => () => null,
 }));
 
-import { TermsPage } from "@/routes/terms";
-import { PrivacyPage } from "@/routes/privacy";
 import { CommunityCodePage } from "@/routes/community-code";
 import { DeleteAccountPage } from "@/routes/delete-account";
+import { PrivacyPage } from "@/routes/privacy";
+import { TermsPage } from "@/routes/terms";
 
 describe("#454 — Terms of Use content", () => {
   it("names the provider and offers a way to make contact", () => {
     render(<TermsPage />);
 
     const heading = screen.getByRole("heading", { level: 1 });
-    expect(heading).toHaveTextContent(/terms of use/i);
+    expect(heading).toHaveTextContent(/terms of use/iu);
 
     // Provider identity is shown and matches the Privacy Statement controller.
-    expect(screen.getByText(/V\.J\.O\.C\./)).toBeInTheDocument();
+    expect(screen.getByText(/V\.J\.O\.C\./u)).toBeInTheDocument();
 
     const link = within(screen.getByRole("main")).getByRole("link", {
-      name: /hello@sipandspeak\.nl/i,
+      name: /hello@sipandspeak\.nl/iu,
     });
     expect(link).toHaveAttribute("href", "mailto:hello@sipandspeak.nl");
   });
@@ -41,44 +41,44 @@ describe("#454 — Terms of Use content", () => {
   it("does not leave a blank or company placeholder for the provider", () => {
     render(<TermsPage />);
 
-    expect(screen.queryByText(/\[Your full name\]/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/\[company\]/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\[Your full name\]/iu)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\[company\]/iu)).not.toBeInTheDocument();
   });
 
   it("states account responsibilities, acceptable use, and content ownership", () => {
     render(<TermsPage />);
 
     expect(
-      screen.getByText(/responsible for activity under your account/i),
+      screen.getByText(/responsible for activity under your account/iu)
     ).toBeInTheDocument();
 
     const communityLink = within(screen.getByRole("main")).getByRole("link", {
-      name: /community code/i,
+      name: /community code/iu,
     });
     expect(communityLink).toHaveAttribute("href", "/community-code");
 
     expect(
-      screen.getByText(/keep ownership of the content you create/i),
+      screen.getByText(/keep ownership of the content you create/iu)
     ).toBeInTheDocument();
   });
 
   it("includes an as-is disclaimer, Dutch governing law, change policy, and last-updated date", () => {
     render(<TermsPage />);
 
-    expect(screen.getByText(/without warranties/i)).toBeInTheDocument();
+    expect(screen.getByText(/without warranties/iu)).toBeInTheDocument();
     expect(
-      screen.getByText(/cannot be limited under\s+Dutch law/i),
+      screen.getByText(/cannot be limited under\s+Dutch law/iu)
     ).toBeInTheDocument();
-    expect(screen.getByText(/governed by Dutch law/i)).toBeInTheDocument();
-    expect(screen.getByText(/we may update these terms/i)).toBeInTheDocument();
-    expect(screen.getByText(/Last updated/i)).toBeInTheDocument();
+    expect(screen.getByText(/governed by Dutch law/iu)).toBeInTheDocument();
+    expect(screen.getByText(/we may update these terms/iu)).toBeInTheDocument();
+    expect(screen.getByText(/Last updated/iu)).toBeInTheDocument();
   });
 
   it("links to the Privacy Statement", () => {
     render(<TermsPage />);
 
     const privacyLink = within(screen.getByRole("main")).getByRole("link", {
-      name: /privacy statement/i,
+      name: /privacy statement/iu,
     });
     expect(privacyLink).toHaveAttribute("href", "/privacy");
   });
@@ -90,13 +90,13 @@ describe("#455 — /terms cross-links resolve to live pages", () => {
     const main = within(screen.getByRole("main"));
 
     expect(
-      main.getByRole("link", { name: /privacy statement/i }),
+      main.getByRole("link", { name: /privacy statement/iu })
     ).toHaveAttribute("href", "/privacy");
     expect(
-      main.getByRole("link", { name: /community code/i }),
+      main.getByRole("link", { name: /community code/iu })
     ).toHaveAttribute("href", "/community-code");
     expect(
-      main.getByRole("link", { name: /delete your account/i }),
+      main.getByRole("link", { name: /delete your account/iu })
     ).toHaveAttribute("href", "/delete-account");
   });
 

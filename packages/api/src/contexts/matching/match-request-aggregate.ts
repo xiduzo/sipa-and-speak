@@ -20,52 +20,63 @@
 
 export type MatchRequestStatus = "pending" | "accepted" | "declined" | "voided";
 
-export type MatchRequestSnapshot = {
+export interface MatchRequestSnapshot {
   id: string;
-  requesterId: string;
   receiverId: string;
+  requesterId: string;
   status: MatchRequestStatus;
-};
+}
 
 /** The row shape persisted by `send` (id assigned by the DB). */
-export type NewMatchRequestRow = {
-  requesterId: string;
+export interface NewMatchRequestRow {
   receiverId: string;
+  requesterId: string;
   status: MatchRequestStatus;
-};
+}
 
 /** Intent to create a StudentMatch when a request is accepted. */
-export type CreateMatch = {
+export interface CreateMatch {
   studentAId: string;
   studentBId: string;
-};
+}
 
 export type MatchRequestEventName =
   | "MatchRequestSent"
   | "MatchRequestAccepted"
   | "MatchRequestDeclined";
 
-export type DomainEventToEmit = {
+export interface DomainEventToEmit {
   name: MatchRequestEventName;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   payload: Record<string, any>;
-};
+}
 
-export type RuleErrorCode = "BAD_REQUEST" | "FORBIDDEN" | "CONFLICT" | "NOT_FOUND";
+export type RuleErrorCode =
+  | "BAD_REQUEST"
+  | "FORBIDDEN"
+  | "CONFLICT"
+  | "NOT_FOUND";
 
 export class MatchRuleError extends Error {
-  constructor(public code: RuleErrorCode, message: string) {
+  constructor(
+    public code: RuleErrorCode,
+    message: string
+  ) {
     super(message);
     this.name = "MatchRuleError";
   }
 }
 
 /** Receiver-only transitions (accept / decline) share this guard. */
-function assertReceiver(state: MatchRequestSnapshot, actorId: string, verb: string): void {
+function assertReceiver(
+  state: MatchRequestSnapshot,
+  actorId: string,
+  verb: string
+): void {
   if (state.receiverId !== actorId) {
     throw new MatchRuleError(
       "FORBIDDEN",
-      `Only the designated receiver may ${verb} this request.`,
+      `Only the designated receiver may ${verb} this request.`
     );
   }
 }
@@ -73,7 +84,10 @@ function assertReceiver(state: MatchRequestSnapshot, actorId: string, verb: stri
 /** A request must be pending to be accepted / declined. */
 function assertPending(state: MatchRequestSnapshot, pastTense: string): void {
   if (state.status !== "pending") {
-    throw new MatchRuleError("BAD_REQUEST", `Only pending requests can be ${pastTense}.`);
+    throw new MatchRuleError(
+      "BAD_REQUEST",
+      `Only pending requests can be ${pastTense}.`
+    );
   }
 }
 
@@ -95,13 +109,22 @@ export const MatchRequest = {
     now: Date;
   }): { row: NewMatchRequestRow; events: DomainEventToEmit[] } {
     if (args.requesterId === args.receiverId) {
-      throw new MatchRuleError("BAD_REQUEST", "You cannot send a match request to yourself.");
+      throw new MatchRuleError(
+        "BAD_REQUEST",
+        "You cannot send a match request to yourself."
+      );
     }
     if (!args.receiverExists) {
-      throw new MatchRuleError("NOT_FOUND", "This profile is no longer available.");
+      throw new MatchRuleError(
+        "NOT_FOUND",
+        "This profile is no longer available."
+      );
     }
     if (args.hasActiveRequest) {
-      throw new MatchRuleError("CONFLICT", "A match request to this candidate already exists.");
+      throw new MatchRuleError(
+        "CONFLICT",
+        "A match request to this candidate already exists."
+      );
     }
 
     const row: NewMatchRequestRow = {
@@ -134,8 +157,12 @@ export const MatchRequest = {
    */
   accept(
     state: MatchRequestSnapshot,
-    args: { actorId: string; receiverName: string; now: Date },
-  ): { state: MatchRequestSnapshot; createMatch: CreateMatch; events: DomainEventToEmit[] } {
+    args: { actorId: string; receiverName: string; now: Date }
+  ): {
+    state: MatchRequestSnapshot;
+    createMatch: CreateMatch;
+    events: DomainEventToEmit[];
+  } {
     assertReceiver(state, args.actorId, "accept");
     assertPending(state, "accepted");
 
@@ -163,7 +190,7 @@ export const MatchRequest = {
   /** Decline a pending request (receiver-only). Declined requests may be re-sent. */
   decline(
     state: MatchRequestSnapshot,
-    args: { actorId: string; now: Date },
+    args: { actorId: string; now: Date }
   ): { state: MatchRequestSnapshot; events: DomainEventToEmit[] } {
     assertReceiver(state, args.actorId, "decline");
     assertPending(state, "declined");
@@ -192,13 +219,19 @@ export const MatchRequest = {
    */
   withdraw(
     state: MatchRequestSnapshot,
-    args: { actorId: string },
+    args: { actorId: string }
   ): { delete: true; events: DomainEventToEmit[] } {
     if (state.requesterId !== args.actorId) {
-      throw new MatchRuleError("FORBIDDEN", "Only the sender may withdraw this invitation.");
+      throw new MatchRuleError(
+        "FORBIDDEN",
+        "Only the sender may withdraw this invitation."
+      );
     }
     if (state.status !== "pending") {
-      throw new MatchRuleError("BAD_REQUEST", "Only pending invitations can be withdrawn.");
+      throw new MatchRuleError(
+        "BAD_REQUEST",
+        "Only pending invitations can be withdrawn."
+      );
     }
     return { delete: true, events: [] };
   },
@@ -208,16 +241,18 @@ export const MatchRequest = {
    * of discover) and signals the router to drop the StudentMatch — both writes
    * belong in one unit of work. `matchExists` is the loaded precondition.
    */
-  unmatch(args: {
-    actorId: string;
-    partnerId: string;
-    matchExists: boolean;
-  }): { voidRequest: true; events: DomainEventToEmit[] } {
+  unmatch(args: { actorId: string; partnerId: string; matchExists: boolean }): {
+    voidRequest: true;
+    events: DomainEventToEmit[];
+  } {
     if (args.actorId === args.partnerId) {
       throw new MatchRuleError("BAD_REQUEST", "You cannot unmatch yourself.");
     }
     if (!args.matchExists) {
-      throw new MatchRuleError("NOT_FOUND", "You are not matched with this person.");
+      throw new MatchRuleError(
+        "NOT_FOUND",
+        "You are not matched with this person."
+      );
     }
     return { voidRequest: true, events: [] };
   },

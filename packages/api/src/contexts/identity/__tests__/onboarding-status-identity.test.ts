@@ -3,9 +3,12 @@
  *
  * Tests identityProfileComplete logic in getOnboardingStatus.
  */
-import { describe, it, expect } from "bun:test";
+import { describe, expect, it } from "bun:test";
 
-function identityProfileComplete(name: string | null, surname: string | null): boolean {
+function identityProfileComplete(
+  name: string | null,
+  surname: string | null
+): boolean {
   return !!(name?.trim() && surname?.trim());
 }
 

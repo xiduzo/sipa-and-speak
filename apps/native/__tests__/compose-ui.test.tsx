@@ -7,8 +7,13 @@
  *   - Send button disabled while submission is in-flight
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import React from "react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
+import type React from "react";
 
 // ── Router mock ───────────────────────────────────────────────────────────────
 
@@ -35,7 +40,10 @@ jest.mock("@/lib/auth-client", () => ({
 // ── tRPC / query mock ─────────────────────────────────────────────────────────
 
 const mockSendMessage = jest.fn();
-let sendMessageCallbacks: { onSuccess?: () => void; onError?: (e: Error) => void } = {};
+let sendMessageCallbacks: {
+  onSuccess?: () => void;
+  onError?: (e: Error) => void;
+} = {};
 
 jest.mock("@/utils/trpc", () => ({
   trpc: {
@@ -53,12 +61,17 @@ jest.mock("@/utils/trpc", () => ({
         }),
       },
       markRead: {
-        mutationOptions: () => ({ mutationFn: jest.fn().mockResolvedValue({}) }),
+        mutationOptions: () => ({
+          mutationFn: jest.fn().mockResolvedValue({}),
+        }),
       },
     },
     messaging: {
       sendMessage: {
-        mutationOptions: (opts: { onSuccess?: () => void; onError?: (e: Error) => void }) => {
+        mutationOptions: (opts: {
+          onSuccess?: () => void;
+          onError?: (e: Error) => void;
+        }) => {
           sendMessageCallbacks = opts;
           return {
             mutationFn: mockSendMessage,
@@ -68,7 +81,9 @@ jest.mock("@/utils/trpc", () => ({
         },
       },
       setPresence: {
-        mutationOptions: () => ({ mutationFn: jest.fn().mockResolvedValue({ ok: true }) }),
+        mutationOptions: () => ({
+          mutationFn: jest.fn().mockResolvedValue({ ok: true }),
+        }),
       },
     },
   },
@@ -81,7 +96,9 @@ function renderWithQuery(ui: React.ReactElement) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return render(
+    <QueryClientProvider client={client}>{ui}</QueryClientProvider>
+  );
 }
 
 beforeEach(() => {
@@ -102,8 +119,11 @@ describe("#143 — Message compose UI", () => {
 
     await waitFor(() => {
       expect(mockSendMessage).toHaveBeenCalledWith(
-        expect.objectContaining({ conversationId: "conv-1", content: "Hello!" }),
-        expect.anything(),
+        expect.objectContaining({
+          conversationId: "conv-1",
+          content: "Hello!",
+        }),
+        expect.anything()
       );
     });
 

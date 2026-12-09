@@ -3,7 +3,7 @@
  * Covers buildFlagQueueEntry (non-trivial DB→API mapping) and normalizeEmail
  * (lowercase + trim invariant shared by blocklist write and read paths).
  */
-import { describe, it, expect } from "bun:test";
+import { describe, expect, it } from "bun:test";
 
 import { buildFlagQueueEntry, normalizeEmail } from "../moderation-utils";
 
@@ -44,7 +44,9 @@ describe("normalizeEmail", () => {
   });
 
   it("trims surrounding whitespace", () => {
-    expect(normalizeEmail("  jane@student.tue.nl  ")).toBe("jane@student.tue.nl");
+    expect(normalizeEmail("  jane@student.tue.nl  ")).toBe(
+      "jane@student.tue.nl"
+    );
   });
 
   it("leaves an already-normalised email unchanged", () => {

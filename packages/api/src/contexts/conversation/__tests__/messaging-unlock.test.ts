@@ -14,7 +14,7 @@
  *   - null placeholders (mine/partner form) never unlock
  *   - decline outcome holds exactly when both responded and not both accepted
  */
-import { describe, it, expect } from "bun:test";
+import { describe, expect, it } from "bun:test";
 
 import { isMutuallyOptedIn, isOptInDeclineOutcome } from "../messaging-utils";
 

@@ -22,13 +22,13 @@ import { useMemo, useState } from "react";
 import { Alert } from "react-native";
 
 import { dayBoundsIso, toDate, toIsoDate } from "@/lib/dates";
+import type { Suggestion } from "@/utils/meetup-flow";
 import {
   buildSuggestions,
   freeSlotsFor,
   timeFromDate,
   validateProposedScheduledAt,
   validateScheduledAt,
-  type Suggestion,
 } from "@/utils/meetup-flow";
 import { queryClient, trpc } from "@/utils/trpc";
 
@@ -37,20 +37,26 @@ export type SuggestionCard = Suggestion & { isFree: boolean };
 
 // ── propose flow ────────────────────────────────────────────────────────────
 
-export type UseProposeFlowArgs = {
+export interface UseProposeFlowArgs {
+  onDismiss: () => void;
   partnerId: string;
   partnerName: string;
-  onDismiss: () => void;
-};
+}
 
 /**
  * View-model for the "Plan a sip" screen. Owns venue + per-suggestion slot
  * queries, the custom date/time selection, validation, and the propose
  * mutation cascade (invalidate pending list + matches, alert, dismiss).
  */
-export function useProposeFlow({ partnerId, partnerName, onDismiss }: UseProposeFlowArgs) {
+export function useProposeFlow({
+  partnerId,
+  partnerName,
+  onDismiss,
+}: UseProposeFlowArgs) {
   const [selectedVenueId, setSelectedVenueId] = useState<string | null>(null);
-  const [selectedSuggestionIdx, setSelectedSuggestionIdx] = useState<number | null>(0);
+  const [selectedSuggestionIdx, setSelectedSuggestionIdx] = useState<
+    number | null
+  >(0);
   const [customMode, setCustomMode] = useState(false);
   const [customDate, setCustomDate] = useState<Date | null>(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -63,8 +69,12 @@ export function useProposeFlow({ partnerId, partnerName, onDismiss }: UsePropose
     queries: suggestions.map((s) => {
       const bounds = dayBoundsIso(s.date);
       return trpc.meetup.getAvailableSlots.queryOptions(
-        { partnerId, startIso: bounds?.startIso ?? "", endIso: bounds?.endIso ?? "" },
-        { enabled: !!partnerId && !!bounds },
+        {
+          partnerId,
+          startIso: bounds?.startIso ?? "",
+          endIso: bounds?.endIso ?? "",
+        },
+        { enabled: !!partnerId && !!bounds }
       );
     }),
   });
@@ -73,24 +83,32 @@ export function useProposeFlow({ partnerId, partnerName, onDismiss }: UsePropose
   const customBounds = customDateIso ? dayBoundsIso(customDateIso) : null;
   const customSlotsQuery = useQuery(
     trpc.meetup.getAvailableSlots.queryOptions(
-      { partnerId, startIso: customBounds?.startIso ?? "", endIso: customBounds?.endIso ?? "" },
-      { enabled: !!partnerId && !!customBounds },
-    ),
+      {
+        partnerId,
+        startIso: customBounds?.startIso ?? "",
+        endIso: customBounds?.endIso ?? "",
+      },
+      { enabled: !!partnerId && !!customBounds }
+    )
   );
 
   const proposeMutation = useMutation(
     trpc.meetup.propose.mutationOptions({
       onSuccess: () => {
-        void queryClient.invalidateQueries(trpc.meetup.list.queryOptions({ status: "pending" }));
-        void queryClient.invalidateQueries(trpc.matching.getMyMatches.queryOptions());
+        void queryClient.invalidateQueries(
+          trpc.meetup.list.queryOptions({ status: "pending" })
+        );
+        void queryClient.invalidateQueries(
+          trpc.matching.getMyMatches.queryOptions()
+        );
         Alert.alert(
           "Proposal sent!",
           `Your meetup proposal has been sent to ${partnerName}.`,
-          [{ text: "OK", onPress: onDismiss }],
+          [{ text: "OK", onPress: onDismiss }]
         );
       },
       onError: (err) => setError(err.message),
-    }),
+    })
   );
 
   const venues = venuesQuery.data ?? [];
@@ -186,10 +204,10 @@ export function useProposeFlow({ partnerId, partnerName, onDismiss }: UsePropose
 
 // ── respond / counter-propose flow ──────────────────────────────────────────
 
-export type UseRespondFlowArgs = {
+export interface UseRespondFlowArgs {
   meetupId?: string;
   onDismiss: () => void;
-};
+}
 
 /**
  * View-model for the incoming-proposal screen and its counter-propose sub-flow.
@@ -198,16 +216,20 @@ export type UseRespondFlowArgs = {
  * branch on `canCounterPropose` and accept's confirmation-vs-dismiss branch —
  * and the counter pre-fill from the live proposal.
  */
-export function useRespondFlow({ meetupId: meetupIdProp, onDismiss }: UseRespondFlowArgs) {
+export function useRespondFlow({
+  meetupId: meetupIdProp,
+  onDismiss,
+}: UseRespondFlowArgs) {
   const [counterMode, setCounterMode] = useState(false);
   const [selectedVenueId, setSelectedVenueId] = useState<string | null>(null);
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [confirmed, setConfirmed] = useState<{ venueName: string; scheduledAt: Date | string } | null>(
-    null,
-  );
+  const [confirmed, setConfirmed] = useState<{
+    venueName: string;
+    scheduledAt: Date | string;
+  } | null>(null);
 
   const proposalQuery = useQuery(trpc.meetup.getPendingIncoming.queryOptions());
   const venuesQuery = useQuery(trpc.venue.listForPicker.queryOptions());
@@ -219,18 +241,24 @@ export function useRespondFlow({ meetupId: meetupIdProp, onDismiss }: UseRespond
         startIso: counterBounds?.startIso ?? "",
         endIso: counterBounds?.endIso ?? "",
       },
-      { enabled: !!proposalQuery.data?.proposer.id && !!counterBounds },
-    ),
+      { enabled: !!proposalQuery.data?.proposer.id && !!counterBounds }
+    )
   );
 
   const proposal = proposalQuery.data;
   const activeMeetupId = meetupIdProp ?? proposal?.meetupId;
 
   function invalidateQueries() {
-    void queryClient.invalidateQueries(trpc.meetup.getPendingIncoming.queryOptions());
-    void queryClient.invalidateQueries(trpc.meetup.list.queryOptions({ status: "pending" }));
+    void queryClient.invalidateQueries(
+      trpc.meetup.getPendingIncoming.queryOptions()
+    );
+    void queryClient.invalidateQueries(
+      trpc.meetup.list.queryOptions({ status: "pending" })
+    );
     void queryClient.invalidateQueries(trpc.meetup.pendingCount.queryOptions());
-    void queryClient.invalidateQueries(trpc.matching.getMyMatches.queryOptions());
+    void queryClient.invalidateQueries(
+      trpc.matching.getMyMatches.queryOptions()
+    );
   }
 
   const acceptMutation = useMutation(
@@ -238,50 +266,60 @@ export function useRespondFlow({ meetupId: meetupIdProp, onDismiss }: UseRespond
       onSuccess: () => {
         invalidateQueries();
         if (proposal) {
-          setConfirmed({ venueName: proposal.venue.name, scheduledAt: proposal.scheduledAt });
+          setConfirmed({
+            venueName: proposal.venue.name,
+            scheduledAt: proposal.scheduledAt,
+          });
         } else {
           onDismiss();
         }
       },
       onError: (err) => setError(err.message),
-    }),
+    })
   );
 
   const counterMutation = useMutation(
     trpc.meetup.counterPropose.mutationOptions({
       onSuccess: () => {
-        Alert.alert("Counter-proposal sent!", "Your counter-proposal has been sent.");
+        Alert.alert(
+          "Counter-proposal sent!",
+          "Your counter-proposal has been sent."
+        );
         invalidateQueries();
         onDismiss();
       },
       onError: (err) => setError(err.message),
-    }),
+    })
   );
 
   const declineMutation = useMutation(
     trpc.meetup.declineProposal.mutationOptions({
       onSuccess: () => {
         invalidateQueries();
-        if (!proposal?.canCounterPropose) {
+        if (proposal?.canCounterPropose) {
+          Alert.alert("Proposal declined", "The proposal has been declined.");
+          onDismiss();
+        } else {
           Alert.alert(
             "No match found",
             "Oops, you couldn't find a suitable timeslot to meet. You can try to propose a meeting again.",
-            [{ text: "OK", onPress: onDismiss }],
+            [{ text: "OK", onPress: onDismiss }]
           );
-        } else {
-          Alert.alert("Proposal declined", "The proposal has been declined.");
-          onDismiss();
         }
       },
       onError: (err) => setError(err.message),
-    }),
+    })
   );
 
   const isPending =
-    acceptMutation.isPending || counterMutation.isPending || declineMutation.isPending;
+    acceptMutation.isPending ||
+    counterMutation.isPending ||
+    declineMutation.isPending;
 
   const proposalScheduled = proposal ? toDate(proposal.scheduledAt) : null;
-  const counterFreeSlots = date ? freeSlotsFor(date, slotsQuery.data ?? []) : [];
+  const counterFreeSlots = date
+    ? freeSlotsFor(date, slotsQuery.data ?? [])
+    : [];
   const counterSlotsLoaded = !!(date && slotsQuery.data);
 
   function dismissConfirmed() {
@@ -300,7 +338,9 @@ export function useRespondFlow({ meetupId: meetupIdProp, onDismiss }: UseRespond
 
   /** Enter the counter-propose panel, pre-filled from the live proposal. */
   function startCounter() {
-    if (!proposal) return;
+    if (!proposal) {
+      return;
+    }
     const at = proposalScheduled ?? new Date();
     setSelectedVenueId(proposal.venue.id);
     setDate(toIsoDate(at));
@@ -316,13 +356,17 @@ export function useRespondFlow({ meetupId: meetupIdProp, onDismiss }: UseRespond
 
   function accept() {
     setError(null);
-    if (!activeMeetupId) return;
+    if (!activeMeetupId) {
+      return;
+    }
     acceptMutation.mutate({ meetupId: activeMeetupId });
   }
 
   function decline() {
     setError(null);
-    if (!activeMeetupId) return;
+    if (!activeMeetupId) {
+      return;
+    }
     Alert.alert(
       "Decline proposal",
       "Are you sure you want to decline this meetup proposal?",
@@ -333,13 +377,15 @@ export function useRespondFlow({ meetupId: meetupIdProp, onDismiss }: UseRespond
           style: "destructive",
           onPress: () => declineMutation.mutate({ meetupId: activeMeetupId }),
         },
-      ],
+      ]
     );
   }
 
   function submitCounter() {
     setError(null);
-    if (!activeMeetupId) return;
+    if (!activeMeetupId) {
+      return;
+    }
     if (!selectedVenueId) {
       setError("Please select a location");
       return;
@@ -391,12 +437,12 @@ export function useRespondFlow({ meetupId: meetupIdProp, onDismiss }: UseRespond
 
 // ── reschedule flow ──────────────────────────────────────────────────────────
 
-export type UseRescheduleFlowArgs = {
-  meetupId: string;
-  currentVenueId: string;
+export interface UseRescheduleFlowArgs {
   currentScheduledAt: Date | string;
+  currentVenueId: string;
+  meetupId: string;
   onDismiss: () => void;
-};
+}
 
 /**
  * View-model for the reschedule screen. Seeds venue/date/time from the current
@@ -422,15 +468,17 @@ export function useRescheduleFlow({
   const rescheduleMutation = useMutation(
     trpc.meetup.proposeReschedule.mutationOptions({
       onSuccess: () => {
-        void queryClient.invalidateQueries(trpc.meetup.getConfirmed.queryOptions());
+        void queryClient.invalidateQueries(
+          trpc.meetup.getConfirmed.queryOptions()
+        );
         Alert.alert(
           "Reschedule proposed",
           "Your reschedule request has been sent to your buddy.",
-          [{ text: "OK", onPress: onDismiss }],
+          [{ text: "OK", onPress: onDismiss }]
         );
       },
       onError: (err) => setError(err.message),
-    }),
+    })
   );
 
   function selectVenue(id: string) {
@@ -456,7 +504,11 @@ export function useRescheduleFlow({
       setError(result.error);
       return;
     }
-    rescheduleMutation.mutate({ meetupId, venueId, scheduledAt: result.scheduledAt.toISOString() });
+    rescheduleMutation.mutate({
+      meetupId,
+      venueId,
+      scheduledAt: result.scheduledAt.toISOString(),
+    });
   }
 
   return {

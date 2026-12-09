@@ -67,11 +67,13 @@ describe("#136 — Connect Now CTA in acceptance notification", () => {
           type: "match_accepted",
           matchedWithUserId: "partner-abc",
           matchRequestId: "req-123",
-        }),
+        })
       );
     });
 
-    expect(mockPush).toHaveBeenCalledWith("/propose-meetup?partnerId=partner-abc");
+    expect(mockPush).toHaveBeenCalledWith(
+      "/propose-meetup?partnerId=partner-abc"
+    );
   });
 
   it("tapping Connect Now action navigates to the scheduling flow (same listener path)", async () => {
@@ -85,11 +87,13 @@ describe("#136 — Connect Now CTA in acceptance notification", () => {
           type: "match_accepted",
           matchedWithUserId: "partner-xyz",
           matchRequestId: "req-456",
-        }),
+        })
       );
     });
 
-    expect(mockPush).toHaveBeenCalledWith("/propose-meetup?partnerId=partner-xyz");
+    expect(mockPush).toHaveBeenCalledWith(
+      "/propose-meetup?partnerId=partner-xyz"
+    );
   });
 
   it("does not navigate when matchedWithUserId is missing from acceptance notification", async () => {
@@ -107,10 +111,15 @@ describe("#136 — Connect Now CTA in acceptance notification", () => {
 
     await act(async () => {
       tapListener?.(
-        makeNotificationResponse({ matchRequestId: "req-old", requesterId: "user-old" }),
+        makeNotificationResponse({
+          matchRequestId: "req-old",
+          requesterId: "user-old",
+        })
       );
     });
 
-    expect(mockPush).toHaveBeenCalledWith("/partner/user-old?matchRequestId=req-old");
+    expect(mockPush).toHaveBeenCalledWith(
+      "/partner/user-old?matchRequestId=req-old"
+    );
   });
 });

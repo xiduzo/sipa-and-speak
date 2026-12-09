@@ -11,13 +11,13 @@
  * integration coverage.
  */
 import { mock } from "bun:test";
-import { newDb, DataType, type IMemoryDb } from "pg-mem";
-import { drizzle } from "drizzle-orm/node-postgres";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-
 import * as schema from "@sip-and-speak/db/schema";
+import { drizzle } from "drizzle-orm/node-postgres";
+import type { IMemoryDb } from "pg-mem";
+import { DataType, newDb } from "pg-mem";
 import { domainEvents } from "../domain-events";
 
 /**
@@ -28,7 +28,10 @@ import { domainEvents } from "../domain-events";
  * sessions pass the moderator gate regardless of test-file ordering.
  */
 export const TEST_MODERATOR_EMAIL = "moderator@test.example.com";
-process.env.MODERATOR_EMAILS = [process.env.MODERATOR_EMAILS, TEST_MODERATOR_EMAIL]
+process.env.MODERATOR_EMAILS = [
+  process.env.MODERATOR_EMAILS,
+  TEST_MODERATOR_EMAIL,
+]
   .filter(Boolean)
   .join(",");
 
@@ -55,13 +58,16 @@ function buildMemoryDb(): IMemoryDb {
   return mem;
 }
 
-type JournalEntry = { idx: number; tag: string };
+interface JournalEntry {
+  idx: number;
+  tag: string;
+}
 
 function applyMigrations(mem: IMemoryDb): void {
   // Use the drizzle journal as source of truth — readdir picks up orphan
   // squashed migrations that aren't part of the canonical sequence.
   const journal = JSON.parse(
-    readFileSync(join(MIGRATIONS_DIR, "meta", "_journal.json"), "utf8"),
+    readFileSync(join(MIGRATIONS_DIR, "meta", "_journal.json"), "utf8")
   ) as { entries: JournalEntry[] };
   const entries = [...journal.entries].sort((a, b) => a.idx - b.idx);
 
@@ -82,13 +88,15 @@ function applyMigrations(mem: IMemoryDb): void {
 
     for (const stmt of sql.split("--> statement-breakpoint")) {
       const trimmed = stmt.trim();
-      if (!trimmed) continue;
+      if (!trimmed) {
+        continue;
+      }
       try {
         mem.public.none(trimmed);
       } catch (err) {
-        const head = trimmed.slice(0, 80).replace(/\n/g, " ");
+        const head = trimmed.slice(0, 80).replace(/\n/gu, " ");
         throw new Error(
-          `pg-mem migration failed in ${file}: ${(err as Error).message}\n  near: ${head}`,
+          `pg-mem migration failed in ${file}: ${(err as Error).message}\n  near: ${head}`
         );
       }
     }
@@ -106,8 +114,12 @@ const rawPool = new Pool();
  * strips `rowMode` from query configs and reshapes the returned rows from
  * objects (pg-mem's default) into positional arrays (what drizzle expects).
  */
-type QueryArg = string | { text: string; values?: unknown[]; rowMode?: string; types?: unknown };
-function wrapClientLike<T extends { query: (...args: unknown[]) => Promise<unknown> }>(client: T): T {
+type QueryArg =
+  | string
+  | { text: string; values?: unknown[]; rowMode?: string; types?: unknown };
+function wrapClientLike<
+  T extends { query: (...args: unknown[]) => Promise<unknown> },
+>(client: T): T {
   const originalQuery = client.query.bind(client);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   (client as any).query = async (arg: QueryArg, values?: unknown[]) => {
@@ -118,10 +130,12 @@ function wrapClientLike<T extends { query: (...args: unknown[]) => Promise<unkno
       const { rowMode: _rowMode, types: _types, ...rest } = arg;
       const result = (await originalQuery(rest, values)) as {
         fields?: Array<{ name: string }>;
-        rows: Array<Record<string, unknown>>;
+        rows: Record<string, unknown>[];
         [k: string]: unknown;
       };
-      if (!wantsArrayRows) return result;
+      if (!wantsArrayRows) {
+        return result;
+      }
       // pg-mem returns an empty `fields` array, so reconstruct the column order
       // from the first row's keys (V8 preserves insertion order, and pg-mem
       // emits keys in SELECT order). Synthesize a fields array for drizzle.
@@ -143,7 +157,9 @@ const pool = wrapClientLike(rawPool as never) as typeof rawPool;
 const originalConnect = pool.connect.bind(pool);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 (pool as any).connect = async (...args: unknown[]) => {
-  const client = await (originalConnect as (...a: unknown[]) => Promise<unknown>)(...args);
+  const client = await (
+    originalConnect as (...a: unknown[]) => Promise<unknown>
+  )(...args);
   return wrapClientLike(client as never);
 };
 
@@ -154,7 +170,7 @@ mock.module("@sip-and-speak/db", () => ({
   createDb: () => testDb,
 }));
 
-export { testDb, memDb };
+export { memDb, testDb };
 
 /**
  * Snapshot the schema so each test can start from a clean slate without
@@ -207,14 +223,17 @@ const EVENT_NAMES = [
   "StudentProfileUpdated",
 ] as const;
 
-export type CapturedEvent = { name: string; payload: unknown };
+export interface CapturedEvent {
+  name: string;
+  payload: unknown;
+}
 
 export function captureEvents(): {
   events: CapturedEvent[];
   stop: () => void;
 } {
   const events: CapturedEvent[] = [];
-  const listeners: Array<[string, (p: unknown) => void]> = [];
+  const listeners: [string, (p: unknown) => void][] = [];
   for (const name of EVENT_NAMES) {
     const listener = (payload: unknown) => events.push({ name, payload });
     listeners.push([name, listener]);
@@ -235,7 +254,10 @@ export function captureEvents(): {
  * by `createContext` in production (auth + session). The caller passes this to
  * `appRouter.createCaller(buildSessionContext(...))`.
  */
-export function buildSessionContext(userId: string, email = `${userId}@example.com`) {
+export function buildSessionContext(
+  userId: string,
+  email = `${userId}@example.com`
+) {
   return {
     auth: null,
     session: {

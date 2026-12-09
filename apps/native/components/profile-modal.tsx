@@ -1,6 +1,8 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import Constants from "expo-constants";
+import * as Updates from "expo-updates";
+import { useToast } from "heroui-native";
 import { useEffect, useRef, useState } from "react";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Alert,
   Image,
@@ -11,16 +13,14 @@ import {
   TextInput,
   View,
 } from "react-native";
-import Constants from "expo-constants";
-import * as Updates from "expo-updates";
-import { useToast } from "heroui-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LanguagePickerModal } from "@/components/language-picker-modal";
 import { authClient } from "@/lib/auth-client";
-import { queryClient, trpc } from "@/utils/trpc";
-import { pickAndEncodeProfilePicture } from "@/utils/profile-picture";
 import { INTERESTS } from "@/utils/interest-labels";
 import { getLanguageFlag } from "@/utils/language-flags";
+import { pickAndEncodeProfilePicture } from "@/utils/profile-picture";
+import { queryClient, trpc } from "@/utils/trpc";
 
 const GOLD = "#F2C94C";
 const BORDER = "#D9C9BC";
@@ -36,7 +36,7 @@ const LEVEL_BLOCKS = [
 function SectionLabel({ children }: { children: string }) {
   return (
     <Text
-      className="font-manrope-semi text-[11px] tracking-[2px] uppercase mb-3"
+      className="font-manrope-semi mb-3 text-[11px] tracking-[2px] uppercase"
       style={{ color: "#8A7570" }}
     >
       {children}
@@ -45,8 +45,8 @@ function SectionLabel({ children }: { children: string }) {
 }
 
 interface ProfileModalProps {
-  visible: boolean;
   onDismiss: () => void;
+  visible: boolean;
 }
 
 export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
@@ -60,7 +60,7 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
   const [surnameInput, setSurnameInput] = useState("");
   const [imageUri, setImageUri] = useState<string | undefined>();
   const [addingType, setAddingType] = useState<"spoken" | "learning" | null>(
-    null,
+    null
   );
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
@@ -76,7 +76,9 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
   }>({ name: null, surname: null, image: null });
 
   useEffect(() => {
-    if (__DEV__) return;
+    if (__DEV__) {
+      return;
+    }
     Updates.checkForUpdateAsync()
       .then(({ isAvailable }) => setUpdateAvailable(isAvailable))
       .catch(() => {});
@@ -97,7 +99,9 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
   }
 
   useEffect(() => {
-    if (!profileQuery.data) return;
+    if (!profileQuery.data) {
+      return;
+    }
     const identity = profileQuery.data.identity;
     const serverName = identity?.name ?? null;
     const serverSurname = identity?.surname ?? null;
@@ -170,14 +174,17 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
     onError: (e) =>
       toast.show({
         variant: "danger",
-        label: (e as { message?: string }).message ?? "Couldn't delete account.",
+        label:
+          (e as { message?: string }).message ?? "Couldn't delete account.",
       }),
   });
 
   function saveIdentity(name: string, surname: string, image?: string) {
     const n = name.trim();
     const s = surname.trim();
-    if (!n || !s) return;
+    if (!(n && s)) {
+      return;
+    }
     pendingSaveRef.current = true;
     lastHydratedRef.current = {
       name: n,
@@ -188,7 +195,9 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
   }
 
   function scheduleIdentitySave(name: string, surname: string) {
-    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current);
+    }
     pendingSaveRef.current = true;
     saveTimeoutRef.current = setTimeout(() => {
       saveIdentity(name, surname, imageUri);
@@ -223,7 +232,7 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
     if (remaining <= 1) {
       Alert.alert(
         "Keep at least one language",
-        "You should always have at least one language in this category",
+        "You should always have at least one language in this category"
       );
       return;
     }
@@ -232,21 +241,18 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
 
   return (
     <Modal
-      visible={visible}
       animationType="slide"
-      presentationStyle="pageSheet"
       onRequestClose={onDismiss}
+      presentationStyle="pageSheet"
+      visible={visible}
     >
-      <View
-        className="flex-1 bg-background"
-        style={{ flex: 1 }}
-      >
+      <View className="bg-background flex-1" style={{ flex: 1 }}>
         <ScrollView
           contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
           keyboardShouldPersistTaps="handled"
         >
-          <View className="px-6 pt-6 pb-4 flex-row items-center justify-between">
-            <Text className="font-caveat text-[28px] text-foreground">
+          <View className="flex-row items-center justify-between px-6 pt-6 pb-4">
+            <Text className="font-caveat text-foreground text-[28px]">
               Profile
             </Text>
             <Pressable onPress={onDismiss}>
@@ -259,12 +265,12 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
             </Pressable>
           </View>
 
-          <View className="px-6 gap-8">
+          <View className="gap-8 px-6">
             <View>
               <SectionLabel>About you</SectionLabel>
               <Pressable
-                onPress={handlePickPicture}
                 className="mb-5 self-start"
+                onPress={handlePickPicture}
               >
                 {imageUri ? (
                   <Image
@@ -303,7 +309,12 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
                     First name
                   </Text>
                   <TextInput
-                    value={nameInput}
+                    autoCapitalize="words"
+                    className="font-manrope-md text-foreground bg-brand-input rounded-xl px-4 py-3.5 text-[16px]"
+                    onBlur={() => {
+                      nameFocusedRef.current = false;
+                      saveIdentity(nameInput, surnameInput, imageUri);
+                    }}
                     onChangeText={(v) => {
                       setNameInput(v);
                       scheduleIdentitySave(v, surnameInput);
@@ -311,15 +322,10 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
                     onFocus={() => {
                       nameFocusedRef.current = true;
                     }}
-                    onBlur={() => {
-                      nameFocusedRef.current = false;
-                      saveIdentity(nameInput, surnameInput, imageUri);
-                    }}
                     placeholder="Anna"
                     placeholderTextColor={BORDER}
-                    autoCapitalize="words"
-                    className="font-manrope-md text-[16px] text-foreground bg-brand-input rounded-xl px-4 py-3.5"
                     style={{ borderWidth: 1.5, borderColor: BORDER }}
+                    value={nameInput}
                   />
                 </View>
                 <View className="gap-1.5">
@@ -330,7 +336,12 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
                     Surname
                   </Text>
                   <TextInput
-                    value={surnameInput}
+                    autoCapitalize="words"
+                    className="font-manrope-md text-foreground bg-brand-input rounded-xl px-4 py-3.5 text-[16px]"
+                    onBlur={() => {
+                      surnameFocusedRef.current = false;
+                      saveIdentity(nameInput, surnameInput, imageUri);
+                    }}
                     onChangeText={(v) => {
                       setSurnameInput(v);
                       scheduleIdentitySave(nameInput, v);
@@ -338,15 +349,10 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
                     onFocus={() => {
                       surnameFocusedRef.current = true;
                     }}
-                    onBlur={() => {
-                      surnameFocusedRef.current = false;
-                      saveIdentity(nameInput, surnameInput, imageUri);
-                    }}
                     placeholder="de Vries"
                     placeholderTextColor={BORDER}
-                    autoCapitalize="words"
-                    className="font-manrope-md text-[16px] text-foreground bg-brand-input rounded-xl px-4 py-3.5"
                     style={{ borderWidth: 1.5, borderColor: BORDER }}
+                    value={surnameInput}
                   />
                 </View>
                 {identity?.email ? (
@@ -364,7 +370,7 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
               <SectionLabel>Languages I speak</SectionLabel>
               {spokenLanguages.length === 0 && (
                 <Text
-                  className="font-manrope text-[13px] mb-3"
+                  className="font-manrope mb-3 text-[13px]"
                   style={{ color: "#C0876A" }}
                 >
                   Add at least one spoken language to activate matching
@@ -373,8 +379,8 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
               <View className="gap-3">
                 {spokenLanguages.map((sl) => (
                   <View
+                    className="bg-brand-input gap-3 rounded-2xl p-4"
                     key={sl.language}
-                    className="bg-brand-input rounded-2xl p-4 gap-3"
                     style={{ borderWidth: 1.5, borderColor: BORDER }}
                   >
                     <View className="flex-row items-center justify-between">
@@ -382,7 +388,7 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
                         <Text style={{ fontSize: 24 }}>
                           {getLanguageFlag(sl.language)}
                         </Text>
-                        <Text className="font-manrope-bold text-[15px] text-foreground">
+                        <Text className="font-manrope-bold text-foreground text-[15px]">
                           {sl.language}
                         </Text>
                       </View>
@@ -452,8 +458,8 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
                   </View>
                 ))}
                 <Pressable
-                  onPress={() => setAddingType("spoken")}
                   className="flex-row items-center gap-1 py-1"
+                  onPress={() => setAddingType("spoken")}
                 >
                   <Text
                     className="font-manrope-semi text-[15px]"
@@ -469,7 +475,7 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
               <SectionLabel>Languages I'm learning</SectionLabel>
               {learningLanguages.length === 0 && (
                 <Text
-                  className="font-manrope text-[13px] mb-3"
+                  className="font-manrope mb-3 text-[13px]"
                   style={{ color: "#C0876A" }}
                 >
                   Add at least one language you are learning to activate
@@ -479,8 +485,8 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
               <View className="gap-3">
                 {learningLanguages.map((ll) => (
                   <View
+                    className="bg-brand-input gap-3 rounded-2xl p-4"
                     key={ll.language}
-                    className="bg-brand-input rounded-2xl p-4 gap-3"
                     style={{ borderWidth: 1.5, borderColor: BORDER }}
                   >
                     <View className="flex-row items-center justify-between">
@@ -488,7 +494,7 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
                         <Text style={{ fontSize: 24 }}>
                           {getLanguageFlag(ll.language)}
                         </Text>
-                        <Text className="font-manrope-bold text-[15px] text-foreground">
+                        <Text className="font-manrope-bold text-foreground text-[15px]">
                           {ll.language}
                         </Text>
                       </View>
@@ -558,8 +564,8 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
                   </View>
                 ))}
                 <Pressable
-                  onPress={() => setAddingType("learning")}
                   className="flex-row items-center gap-1 py-1"
+                  onPress={() => setAddingType("learning")}
                 >
                   <Text
                     className="font-manrope-semi text-[15px]"
@@ -572,7 +578,7 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
             </View>
 
             <View>
-              <View className="flex-row items-center justify-between mb-3">
+              <View className="mb-3 flex-row items-center justify-between">
                 <SectionLabel>Interests</SectionLabel>
                 <Text
                   className="font-manrope text-[13px]"
@@ -584,18 +590,18 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
               <View className="flex-row flex-wrap gap-2">
                 {INTERESTS.map((item) => {
                   const selected = savedInterests.some(
-                    (i) => i.interest === item.value,
+                    (i) => i.interest === item.value
                   );
                   const atMax =
                     savedInterests.length >= MAX_INTERESTS && !selected;
                   return (
                     <Pressable
+                      disabled={toggleInterestMutation.isPending || atMax}
                       key={item.value}
                       onPress={() =>
                         !atMax &&
                         toggleInterestMutation.mutate({ interest: item.value })
                       }
-                      disabled={toggleInterestMutation.isPending || atMax}
                       style={{
                         paddingHorizontal: 16,
                         paddingVertical: 9,
@@ -618,7 +624,7 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
               </View>
               {savedInterests.length < MIN_INTERESTS && (
                 <Text
-                  className="font-manrope text-[13px] mt-3"
+                  className="font-manrope mt-3 text-[13px]"
                   style={{ color: "#C0876A" }}
                 >
                   Pick at least {MIN_INTERESTS} to activate matching
@@ -627,11 +633,11 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
             </View>
           </View>
 
-          <View className="px-6 pt-8 items-center gap-1">
+          <View className="items-center gap-1 px-6 pt-8">
             {updateAvailable && (
               <Pressable
-                onPress={handleUpdate}
                 disabled={isUpdating}
+                onPress={handleUpdate}
                 style={{
                   backgroundColor: GOLD,
                   paddingHorizontal: 20,
@@ -665,15 +671,15 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
             {Updates.updateId ? (
               <Text
                 className="font-manrope text-[11px]"
-                style={{ color: BORDER }}
                 numberOfLines={1}
+                style={{ color: BORDER }}
               >
                 {Updates.updateId}
               </Text>
             ) : null}
           </View>
 
-          <View className="px-6 pb-4 mt-4">
+          <View className="mt-4 px-6 pb-4">
             <Pressable
               onPress={() =>
                 Alert.alert("Sign out", "Are you sure?", [
@@ -706,6 +712,8 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
             </Pressable>
 
             <Pressable
+              className="items-center"
+              disabled={deleteAccountMutation.isPending}
               onPress={() =>
                 Alert.alert(
                   "Delete account",
@@ -717,11 +725,9 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
                       style: "destructive",
                       onPress: () => deleteAccountMutation.mutate(),
                     },
-                  ],
+                  ]
                 )
               }
-              disabled={deleteAccountMutation.isPending}
-              className="items-center"
               style={{
                 paddingVertical: 12,
                 marginTop: 4,
@@ -732,7 +738,9 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
                 className="font-manrope text-[13px]"
                 style={{ color: "#B0463C", textDecorationLine: "underline" }}
               >
-                {deleteAccountMutation.isPending ? "Deleting…" : "Delete account"}
+                {deleteAccountMutation.isPending
+                  ? "Deleting…"
+                  : "Delete account"}
               </Text>
             </Pressable>
           </View>
@@ -740,13 +748,8 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
       </View>
 
       <LanguagePickerModal
-        visible={addingType !== null}
-        title={
-          addingType === "spoken"
-            ? "Add spoken language"
-            : "Add learning language"
-        }
         disabledLanguages={allSelectedLanguages}
+        onClose={() => setAddingType(null)}
         onSelect={(lang) => {
           upsertLangMutation.mutate({
             language: lang,
@@ -755,7 +758,12 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
           });
           setAddingType(null);
         }}
-        onClose={() => setAddingType(null)}
+        title={
+          addingType === "spoken"
+            ? "Add spoken language"
+            : "Add learning language"
+        }
+        visible={addingType !== null}
       />
     </Modal>
   );

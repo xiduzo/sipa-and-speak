@@ -9,7 +9,7 @@
  *     resolves from the published page").
  */
 import { render, screen, within } from "@testing-library/react";
-import { describe, it, expect, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 // Capture the path passed to createFileRoute so we can assert the route is
 // registered at "/privacy" — the value that the router codegen reads to build
@@ -29,7 +29,7 @@ describe("#462 — /privacy route registration & reachability", () => {
     render(<PrivacyPage />);
 
     const link = within(screen.getByRole("main")).getByRole("link", {
-      name: /delete your account/i,
+      name: /delete your account/iu,
     });
     expect(link.getAttribute("href")).toBe("/delete-account");
   });

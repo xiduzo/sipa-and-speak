@@ -1,5 +1,6 @@
 import { useForm } from "@tanstack/react-form";
 import { useRouter } from "expo-router";
+import { useToast } from "heroui-native";
 import { useEffect, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -11,7 +12,6 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useToast } from "heroui-native";
 import z from "zod";
 
 import { authClient } from "@/lib/auth-client";
@@ -37,7 +37,7 @@ const otpSchema = z.object({
     .trim()
     .min(1, "Code is required")
     .length(6, "Code must be 6 digits")
-    .regex(/^\d+$/, "Code must contain only digits"),
+    .regex(/^\d+$/u, "Code must contain only digits"),
 });
 
 function isExpiredOtpError(message: string): boolean {
@@ -55,8 +55,8 @@ function GoldButton({
 }) {
   return (
     <Pressable
-      onPress={onPress}
       disabled={disabled}
+      onPress={onPress}
       style={({ pressed }) => ({
         backgroundColor: disabled ? "#D4C898" : pressed ? "#DFB83A" : GOLD,
         borderRadius: 50,
@@ -85,7 +85,11 @@ function GhostButton({
   label: string;
 }) {
   return (
-    <Pressable onPress={onPress} disabled={disabled} className="items-center py-2.5">
+    <Pressable
+      className="items-center py-2.5"
+      disabled={disabled}
+      onPress={onPress}
+    >
       <Text
         className="font-manrope-md text-sm underline"
         style={{ color: disabled ? BORDER : "#8A7570" }}
@@ -98,16 +102,18 @@ function GhostButton({
 
 function FieldLabel({ children }: { children: string }) {
   return (
-    <Text className="font-manrope-semi text-[11px] tracking-[1.8px] text-brand-muted-foreground mb-2 uppercase">
+    <Text className="font-manrope-semi text-brand-muted-foreground mb-2 text-[11px] tracking-[1.8px] uppercase">
       {children}
     </Text>
   );
 }
 
 function InlineError({ message }: { message: string | null }) {
-  if (!message) return null;
+  if (!message) {
+    return null;
+  }
   return (
-    <Text className="font-manrope text-[13px] text-destructive mt-1.5">
+    <Text className="font-manrope text-destructive mt-1.5 text-[13px]">
       {message}
     </Text>
   );
@@ -140,14 +146,18 @@ export default function EnrolmentScreen() {
     cooldownRef.current = setInterval(() => {
       setResendCooldown((prev) => {
         if (prev <= 1) {
-          if (cooldownRef.current) clearInterval(cooldownRef.current);
+          if (cooldownRef.current) {
+            clearInterval(cooldownRef.current);
+          }
           return 0;
         }
         return prev - 1;
       });
     }, 1000);
     return () => {
-      if (cooldownRef.current) clearInterval(cooldownRef.current);
+      if (cooldownRef.current) {
+        clearInterval(cooldownRef.current);
+      }
     };
   }, [resendCooldown]);
 
@@ -163,7 +173,7 @@ export default function EnrolmentScreen() {
       });
       if (result.error) {
         setEmailServerError(
-          result.error.message ?? "Failed to send code. Please try again.",
+          result.error.message ?? "Failed to send code. Please try again."
         );
         return;
       }
@@ -187,7 +197,7 @@ export default function EnrolmentScreen() {
         setOtpServerError(
           isExpiredOtpError(message)
             ? "This code has expired. Tap 'Resend code' to get a new one."
-            : "Invalid code. Please check and try again.",
+            : "Invalid code. Please check and try again."
         );
         return;
       }
@@ -197,7 +207,9 @@ export default function EnrolmentScreen() {
   });
 
   async function handleResend() {
-    if (resendCooldown > 0) return;
+    if (resendCooldown > 0) {
+      return;
+    }
     setOtpServerError(null);
     const result = await authClient.emailOtp.sendVerificationOtp({
       email,
@@ -217,10 +229,17 @@ export default function EnrolmentScreen() {
 
   if (step === "otp") {
     return (
-      <View className="flex-1 bg-background" style={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom }}>
+      <View
+        className="bg-background flex-1"
+        style={{
+          flex: 1,
+          paddingTop: insets.top,
+          paddingBottom: insets.bottom,
+        }}
+      >
         <KeyboardAvoidingView
-          style={{ flex: 1 }}
           behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={{ flex: 1 }}
         >
           <ScrollView
             contentContainerStyle={{ flexGrow: 1 }}
@@ -228,12 +247,15 @@ export default function EnrolmentScreen() {
           >
             <View className="flex-1 px-8 pt-[72px] pb-10">
               <View className="mb-10">
-                <Text className="font-caveat text-[42px] text-foreground leading-[46px]">
+                <Text className="font-caveat text-foreground text-[42px] leading-[46px]">
                   Check your{"\n"}inbox.
                 </Text>
-                <Text className="font-manrope text-[15px] text-brand-muted-foreground italic mt-3 leading-[22px]">
+                <Text className="font-manrope text-brand-muted-foreground mt-3 text-[15px] leading-[22px] italic">
                   We sent a 6-digit code to{"\n"}
-                  <Text className="text-foreground font-manrope-semi" style={{ fontStyle: "normal" }}>
+                  <Text
+                    className="text-foreground font-manrope-semi"
+                    style={{ fontStyle: "normal" }}
+                  >
                     {email}
                   </Text>
                 </Text>
@@ -245,26 +267,31 @@ export default function EnrolmentScreen() {
                   {(field) => (
                     <View>
                       <TextInput
-                        value={field.state.value}
+                        autoComplete="one-time-code"
+                        className="font-manrope-md text-foreground bg-brand-input rounded-2xl px-5 py-4"
+                        keyboardType="number-pad"
+                        maxLength={6}
                         onBlur={field.handleBlur}
                         onChangeText={(text) =>
-                          field.handleChange(text.replace(/\D/g, "").slice(0, 6))
+                          field.handleChange(
+                            text.replace(/\D/gu, "").slice(0, 6)
+                          )
                         }
+                        onSubmitEditing={otpForm.handleSubmit}
                         placeholder="123456"
                         placeholderTextColor={BORDER}
-                        keyboardType="number-pad"
-                        autoComplete="one-time-code"
-                        textContentType="oneTimeCode"
                         returnKeyType="go"
-                        onSubmitEditing={otpForm.handleSubmit}
-                        maxLength={6}
-                        className="font-manrope-md text-foreground bg-brand-input rounded-2xl px-5 py-4"
                         style={{
                           fontSize: 28,
                           letterSpacing: 8,
                           borderWidth: 2,
-                          borderColor: field.state.meta.errors.length > 0 ? "#C0392B" : BORDER,
+                          borderColor:
+                            field.state.meta.errors.length > 0
+                              ? "#C0392B"
+                              : BORDER,
                         }}
+                        textContentType="oneTimeCode"
+                        value={field.state.value}
                       />
                       {field.state.meta.errors.length > 0 && (
                         <InlineError
@@ -283,33 +310,35 @@ export default function EnrolmentScreen() {
               <View className="flex-1" />
 
               <View className="gap-3">
-                <otpForm.Subscribe selector={(state) => ({ isSubmitting: state.isSubmitting })}>
+                <otpForm.Subscribe
+                  selector={(state) => ({ isSubmitting: state.isSubmitting })}
+                >
                   {({ isSubmitting }) => (
                     <GoldButton
-                      onPress={otpForm.handleSubmit}
                       disabled={isSubmitting}
                       label={isSubmitting ? "Verifying…" : "Verify →"}
+                      onPress={otpForm.handleSubmit}
                     />
                   )}
                 </otpForm.Subscribe>
 
                 <GhostButton
-                  onPress={handleResend}
                   disabled={resendCooldown > 0}
                   label={
                     resendCooldown > 0
                       ? `Resend code in ${resendCooldown}s`
                       : "Resend code"
                   }
+                  onPress={handleResend}
                 />
 
                 <GhostButton
+                  label="Use a different email"
                   onPress={() => {
                     otpForm.reset();
                     setOtpServerError(null);
                     setStep("email");
                   }}
-                  label="Use a different email"
                 />
               </View>
             </View>
@@ -320,10 +349,13 @@ export default function EnrolmentScreen() {
   }
 
   return (
-    <View className="flex-1 bg-background" style={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom }}>
+    <View
+      className="bg-background flex-1"
+      style={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom }}
+    >
       <KeyboardAvoidingView
-        className="flex-1"
         behavior={Platform.OS === "ios" ? "padding" : "height"}
+        className="flex-1"
       >
         <ScrollView
           contentContainerStyle={{ flexGrow: 1 }}
@@ -331,17 +363,21 @@ export default function EnrolmentScreen() {
         >
           <View className="flex-1 px-8 pt-[72px] pb-10">
             <View className="mb-12">
-              <Text className="font-manrope-semi text-[11px] tracking-[2px] text-brand-muted-foreground uppercase mb-[14px]">
+              <Text className="font-manrope-semi text-brand-muted-foreground mb-[14px] text-[11px] tracking-[2px] uppercase">
                 Sip&Speak
               </Text>
-              <Text className="font-manrope-bold text-[36px] text-foreground leading-[42px]">
+              <Text className="font-manrope-bold text-foreground text-[36px] leading-[42px]">
                 {"Find a language buddy\nover "}
-                <Text className="font-caveat text-[44px] leading-[48px]" style={{ color: "#9B6B3A" }}>
+                <Text
+                  className="font-caveat text-[44px] leading-[48px]"
+                  style={{ color: "#9B6B3A" }}
+                >
                   koffie.
                 </Text>
               </Text>
-              <Text className="font-manrope text-[15px] text-brand-muted-foreground mt-[18px] leading-[23px]">
-                Practise a language with someone who lives in Eindhoven. Meet in person. Message after.
+              <Text className="font-manrope text-brand-muted-foreground mt-[18px] text-[15px] leading-[23px]">
+                Practise a language with someone who lives in Eindhoven. Meet in
+                person. Message after.
               </Text>
             </View>
 
@@ -351,25 +387,28 @@ export default function EnrolmentScreen() {
                 {(field) => (
                   <View>
                     <TextInput
-                      value={field.state.value}
+                      autoCapitalize="none"
+                      autoComplete="email"
+                      className="font-manrope-md text-foreground bg-brand-input rounded-2xl px-5 py-4 text-base"
+                      keyboardType="email-address"
                       onBlur={field.handleBlur}
                       onChangeText={(v) => {
                         setEmailServerError(null);
                         field.handleChange(v);
                       }}
+                      onSubmitEditing={emailForm.handleSubmit}
                       placeholder="a.j.devries@student.tue.nl"
                       placeholderTextColor={BORDER}
-                      keyboardType="email-address"
-                      autoCapitalize="none"
-                      autoComplete="email"
-                      textContentType="emailAddress"
                       returnKeyType="go"
-                      onSubmitEditing={emailForm.handleSubmit}
-                      className="font-manrope-md text-base text-foreground bg-brand-input rounded-2xl px-5 py-4"
                       style={{
                         borderWidth: 2,
-                        borderColor: field.state.meta.errors.length > 0 ? "#C0392B" : BORDER,
+                        borderColor:
+                          field.state.meta.errors.length > 0
+                            ? "#C0392B"
+                            : BORDER,
                       }}
+                      textContentType="emailAddress"
+                      value={field.state.value}
                     />
                     {field.state.meta.errors.length > 0 && (
                       <InlineError
@@ -383,7 +422,7 @@ export default function EnrolmentScreen() {
                 )}
               </emailForm.Field>
               <InlineError message={emailServerError} />
-              <Text className="font-manrope text-[13px] text-brand-muted-foreground italic mt-2">
+              <Text className="font-manrope text-brand-muted-foreground mt-2 text-[13px] italic">
                 We'll send a 6-digit code.
               </Text>
             </View>
@@ -391,17 +430,19 @@ export default function EnrolmentScreen() {
             <View className="flex-1" />
 
             <View className="gap-4">
-              <emailForm.Subscribe selector={(state) => ({ isSubmitting: state.isSubmitting })}>
+              <emailForm.Subscribe
+                selector={(state) => ({ isSubmitting: state.isSubmitting })}
+              >
                 {({ isSubmitting }) => (
                   <GoldButton
-                    onPress={emailForm.handleSubmit}
                     disabled={isSubmitting}
                     label={isSubmitting ? "Sending…" : "Continue"}
+                    onPress={emailForm.handleSubmit}
                   />
                 )}
               </emailForm.Subscribe>
 
-              <Text className="font-manrope text-[13px] text-brand-muted-foreground text-center leading-5">
+              <Text className="font-manrope text-brand-muted-foreground text-center text-[13px] leading-5">
                 By joining you agree to our{" "}
                 <Text
                   className="underline"

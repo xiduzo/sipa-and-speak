@@ -60,16 +60,24 @@ describe("#132 — Notification tap deep-links to requester profile", () => {
 
     await act(async () => {
       tapListener?.(
-        makeNotificationResponse({ matchRequestId: "req-xyz", requesterId: "user-abc" }),
+        makeNotificationResponse({
+          matchRequestId: "req-xyz",
+          requesterId: "user-abc",
+        })
       );
     });
 
-    expect(mockPush).toHaveBeenCalledWith("/partner/user-abc?matchRequestId=req-xyz");
+    expect(mockPush).toHaveBeenCalledWith(
+      "/partner/user-abc?matchRequestId=req-xyz"
+    );
   });
 
   it("navigates to requester profile on cold-start tap", async () => {
     mockGetLastNotificationResponseAsync.mockResolvedValue(
-      makeNotificationResponse({ matchRequestId: "req-cold", requesterId: "user-cold" }),
+      makeNotificationResponse({
+        matchRequestId: "req-cold",
+        requesterId: "user-cold",
+      })
     );
 
     renderHook(() => useNotificationTapHandler());
@@ -79,7 +87,9 @@ describe("#132 — Notification tap deep-links to requester profile", () => {
       await Promise.resolve();
     });
 
-    expect(mockPush).toHaveBeenCalledWith("/partner/user-cold?matchRequestId=req-cold");
+    expect(mockPush).toHaveBeenCalledWith(
+      "/partner/user-cold?matchRequestId=req-cold"
+    );
   });
 
   it("does not navigate when matchRequestId is missing from payload", async () => {

@@ -1,19 +1,14 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useRef } from "react";
-import {
-  type LayoutChangeEvent,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-} from "react-native";
+import type { LayoutChangeEvent } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import { Container } from "@/components/container";
-import { epochMs } from "@/lib/dates";
-import { trpc, queryClient } from "@/utils/trpc";
 import { CARD, GOLD } from "@/components/home/tokens";
+import { epochMs } from "@/lib/dates";
+import { queryClient, trpc } from "@/utils/trpc";
 
 const DARK = "#1A1A1A";
 const MUTED = "#8A7570";
@@ -23,11 +18,11 @@ const CREAM_BORDER = "#FAF6F1";
 const NEW_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 interface MatchEntry {
+  matchedAt: string;
   matchId: string;
   partnerId: string;
   partnerName: string;
   partnerPhotoUrl: string | null;
-  matchedAt: string;
 }
 
 function MatchAvatar({
@@ -43,12 +38,12 @@ function MatchAvatar({
   return (
     <View style={{ width: size, height: size }}>
       <Avatar
-        name={name}
-        image={image}
-        size={size}
-        fontSize={30}
         color={DARK}
+        fontSize={30}
+        image={image}
         letterSpacing={-0.5}
+        name={name}
+        size={size}
       />
       {isNew && (
         <View
@@ -81,9 +76,8 @@ function MatchTile({
 }) {
   return (
     <Pressable
-      testID="matched-partner-card"
-      accessibilityRole="button"
       accessibilityLabel={`Open ${match.partnerName}`}
+      accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => ({
         width: "33.3333%",
@@ -92,16 +86,17 @@ function MatchTile({
         paddingVertical: 8,
         opacity: pressed ? 0.7 : 1,
       })}
+      testID="matched-partner-card"
     >
       <MatchAvatar
-        name={match.partnerName}
         image={match.partnerPhotoUrl}
         isNew={isNew}
+        name={match.partnerName}
       />
       <Text
         className="font-jakarta"
-        style={{ fontSize: 15, color: DARK, marginTop: 10 }}
         numberOfLines={1}
+        style={{ fontSize: 15, color: DARK, marginTop: 10 }}
       >
         {match.partnerName}
       </Text>
@@ -138,32 +133,44 @@ export default function MatchesScreen() {
     scrollRef.current?.scrollTo({ y: matchesListY.current, animated: true });
   };
   const matchesQuery = useQuery(
-    trpc.matching.getMyMatches.queryOptions({ includeWithActiveMeetup: true }),
+    trpc.matching.getMyMatches.queryOptions({ includeWithActiveMeetup: true })
   );
   const incomingRequestsQuery = useQuery(
-    trpc.matching.getIncomingRequests.queryOptions(),
+    trpc.matching.getIncomingRequests.queryOptions()
   );
   const outgoingRequestsQuery = useQuery(
-    trpc.matching.getOutgoingRequests.queryOptions(),
+    trpc.matching.getOutgoingRequests.queryOptions()
   );
 
   const invalidateAll = () => {
     void queryClient.invalidateQueries(
-      trpc.matching.getMyMatches.queryOptions({ includeWithActiveMeetup: true }),
+      trpc.matching.getMyMatches.queryOptions({ includeWithActiveMeetup: true })
     );
-    void queryClient.invalidateQueries(trpc.matching.getMyMatches.queryOptions());
-    void queryClient.invalidateQueries(trpc.matching.getIncomingRequests.queryOptions());
-    void queryClient.invalidateQueries(trpc.matching.getOutgoingRequests.queryOptions());
+    void queryClient.invalidateQueries(
+      trpc.matching.getMyMatches.queryOptions()
+    );
+    void queryClient.invalidateQueries(
+      trpc.matching.getIncomingRequests.queryOptions()
+    );
+    void queryClient.invalidateQueries(
+      trpc.matching.getOutgoingRequests.queryOptions()
+    );
   };
 
   const acceptMutation = useMutation(
-    trpc.matching.acceptMatchRequest.mutationOptions({ onSuccess: invalidateAll }),
+    trpc.matching.acceptMatchRequest.mutationOptions({
+      onSuccess: invalidateAll,
+    })
   );
   const declineMutation = useMutation(
-    trpc.matching.declineMatchRequest.mutationOptions({ onSuccess: invalidateAll }),
+    trpc.matching.declineMatchRequest.mutationOptions({
+      onSuccess: invalidateAll,
+    })
   );
   const withdrawMutation = useMutation(
-    trpc.matching.withdrawMatchRequest.mutationOptions({ onSuccess: invalidateAll }),
+    trpc.matching.withdrawMatchRequest.mutationOptions({
+      onSuccess: invalidateAll,
+    })
   );
 
   const matches = (matchesQuery.data ?? []) as MatchEntry[];
@@ -171,8 +178,12 @@ export default function MatchesScreen() {
   const outgoing = outgoingRequestsQuery.data ?? [];
 
   const now = Date.now();
-  const newMatches = matches.filter((m) => now - epochMs(m.matchedAt) < NEW_WINDOW_MS);
-  const olderMatches = matches.filter((m) => now - epochMs(m.matchedAt) >= NEW_WINDOW_MS);
+  const newMatches = matches.filter(
+    (m) => now - epochMs(m.matchedAt) < NEW_WINDOW_MS
+  );
+  const olderMatches = matches.filter(
+    (m) => now - epochMs(m.matchedAt) >= NEW_WINDOW_MS
+  );
 
   const isEmpty =
     matches.length === 0 && requests.length === 0 && outgoing.length === 0;
@@ -183,27 +194,43 @@ export default function MatchesScreen() {
   return (
     <Container isScrollable={false}>
       <ScrollView
-        ref={scrollRef}
         className="flex-1"
         contentContainerStyle={{ paddingBottom: 32 }}
+        ref={scrollRef}
         showsVerticalScrollIndicator={false}
       >
         {/* Header */}
-        <View style={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: 18 }}>
+        <View
+          style={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: 18 }}
+        >
           <Text
             className="font-jakarta"
-            style={{ fontSize: 42, lineHeight: 46, color: DARK, letterSpacing: -0.5 }}
+            style={{
+              fontSize: 42,
+              lineHeight: 46,
+              color: DARK,
+              letterSpacing: -0.5,
+            }}
           >
             Matches
           </Text>
           {!isEmpty && (
-            <View className="flex-row items-center" style={{ gap: 8, marginTop: 4 }}>
-              <Text className="font-manrope" style={{ fontSize: 14, color: MUTED }}>
+            <View
+              className="flex-row items-center"
+              style={{ gap: 8, marginTop: 4 }}
+            >
+              <Text
+                className="font-manrope"
+                style={{ fontSize: 14, color: MUTED }}
+              >
                 {matches.length} {matches.length === 1 ? "match" : "matches"}
               </Text>
               {newMatches.length > 0 && (
                 <>
-                  <Text className="font-manrope" style={{ fontSize: 14, color: MUTED }}>
+                  <Text
+                    className="font-manrope"
+                    style={{ fontSize: 14, color: MUTED }}
+                  >
                     ·
                   </Text>
                   <Text
@@ -226,12 +253,17 @@ export default function MatchesScreen() {
               {outgoing.map((req) => {
                 const pending =
                   withdrawMutation.isPending &&
-                  withdrawMutation.variables?.matchRequestId === req.matchRequestId;
+                  withdrawMutation.variables?.matchRequestId ===
+                    req.matchRequestId;
                 return (
                   <View
                     key={req.matchRequestId}
+                    style={{
+                      backgroundColor: CARD,
+                      borderRadius: 18,
+                      padding: 16,
+                    }}
                     testID="outgoing-request-card"
-                    style={{ backgroundColor: CARD, borderRadius: 18, padding: 16 }}
                   >
                     <Pressable
                       onPress={() => openPartner(req.receiverId)}
@@ -243,36 +275,40 @@ export default function MatchesScreen() {
                       })}
                     >
                       <Avatar
-                        name={req.receiverName}
-                        image={req.receiverPhotoUrl}
-                        size={52}
-                        fontSize={20}
                         color={DARK}
+                        fontSize={20}
+                        image={req.receiverPhotoUrl}
+                        name={req.receiverName}
+                        size={52}
                       />
                       <View style={{ flex: 1 }}>
                         <Text
                           className="font-jakarta"
-                          style={{ fontSize: 17, color: DARK }}
                           numberOfLines={1}
+                          style={{ fontSize: 17, color: DARK }}
                         >
                           {req.receiverName}
                         </Text>
                         <Text
                           className="font-manrope"
-                          style={{ fontSize: 13, color: MUTED, marginTop: 2 }}
                           numberOfLines={1}
+                          style={{ fontSize: 13, color: MUTED, marginTop: 2 }}
                         >
                           Waiting for a reply…
                         </Text>
                       </View>
                     </Pressable>
 
-                    <View className="flex-row" style={{ gap: 10, marginTop: 14 }}>
+                    <View
+                      className="flex-row"
+                      style={{ gap: 10, marginTop: 14 }}
+                    >
                       <Pressable
-                        testID="withdraw-match-request"
                         disabled={pending}
                         onPress={() =>
-                          withdrawMutation.mutate({ matchRequestId: req.matchRequestId })
+                          withdrawMutation.mutate({
+                            matchRequestId: req.matchRequestId,
+                          })
                         }
                         style={({ pressed }) => ({
                           flex: 1,
@@ -284,6 +320,7 @@ export default function MatchesScreen() {
                           borderColor: DIVIDER,
                           opacity: pending ? 0.5 : pressed ? 0.7 : 1,
                         })}
+                        testID="withdraw-match-request"
                       >
                         <Text
                           className="font-manrope-semi"
@@ -308,23 +345,25 @@ export default function MatchesScreen() {
               {requests.map((req) => {
                 const pending =
                   (acceptMutation.isPending &&
-                    acceptMutation.variables?.matchRequestId === req.matchRequestId) ||
+                    acceptMutation.variables?.matchRequestId ===
+                      req.matchRequestId) ||
                   (declineMutation.isPending &&
-                    declineMutation.variables?.matchRequestId === req.matchRequestId);
+                    declineMutation.variables?.matchRequestId ===
+                      req.matchRequestId);
                 return (
                   <View
                     key={req.matchRequestId}
-                    testID="incoming-request-card"
                     style={{
                       backgroundColor: CARD,
                       borderRadius: 18,
                       padding: 16,
                     }}
+                    testID="incoming-request-card"
                   >
                     <Pressable
                       onPress={() =>
                         router.push(
-                          `/partner/${req.requesterId}?matchRequestId=${req.matchRequestId}` as never,
+                          `/partner/${req.requesterId}?matchRequestId=${req.matchRequestId}` as never
                         )
                       }
                       style={({ pressed }) => ({
@@ -335,25 +374,25 @@ export default function MatchesScreen() {
                       })}
                     >
                       <Avatar
-                        name={req.requesterName}
-                        image={req.requesterPhotoUrl}
-                        size={52}
-                        fontSize={20}
                         color={DARK}
+                        fontSize={20}
+                        image={req.requesterPhotoUrl}
+                        name={req.requesterName}
+                        size={52}
                       />
                       <View style={{ flex: 1 }}>
                         <Text
                           className="font-jakarta"
-                          style={{ fontSize: 17, color: DARK }}
                           numberOfLines={1}
+                          style={{ fontSize: 17, color: DARK }}
                         >
                           {req.requesterName}
                         </Text>
                         {req.requesterOfferedLanguages.length > 0 && (
                           <Text
                             className="font-manrope"
-                            style={{ fontSize: 13, color: MUTED, marginTop: 2 }}
                             numberOfLines={1}
+                            style={{ fontSize: 13, color: MUTED, marginTop: 2 }}
                           >
                             Speaks {req.requesterOfferedLanguages.join(", ")}
                             {req.requesterTargetedLanguages.length > 0
@@ -369,10 +408,11 @@ export default function MatchesScreen() {
                       style={{ gap: 10, marginTop: 14 }}
                     >
                       <Pressable
-                        testID="accept-match-request"
                         disabled={pending}
                         onPress={() =>
-                          acceptMutation.mutate({ matchRequestId: req.matchRequestId })
+                          acceptMutation.mutate({
+                            matchRequestId: req.matchRequestId,
+                          })
                         }
                         style={({ pressed }) => ({
                           flex: 1,
@@ -383,6 +423,7 @@ export default function MatchesScreen() {
                           backgroundColor: GOLD,
                           opacity: pending ? 0.5 : pressed ? 0.85 : 1,
                         })}
+                        testID="accept-match-request"
                       >
                         <Text
                           className="font-manrope-semi"
@@ -392,10 +433,11 @@ export default function MatchesScreen() {
                         </Text>
                       </Pressable>
                       <Pressable
-                        testID="decline-match-request"
                         disabled={pending}
                         onPress={() =>
-                          declineMutation.mutate({ matchRequestId: req.matchRequestId })
+                          declineMutation.mutate({
+                            matchRequestId: req.matchRequestId,
+                          })
                         }
                         style={({ pressed }) => ({
                           flex: 1,
@@ -407,6 +449,7 @@ export default function MatchesScreen() {
                           borderColor: DIVIDER,
                           opacity: pending ? 0.5 : pressed ? 0.7 : 1,
                         })}
+                        testID="decline-match-request"
                       >
                         <Text
                           className="font-manrope-semi"
@@ -427,7 +470,6 @@ export default function MatchesScreen() {
         {matches.length > 0 && (
           <View style={{ paddingHorizontal: 24, marginBottom: 20 }}>
             <Pressable
-              testID="schedule-new-moment"
               accessibilityRole="button"
               onPress={scrollToMatchesList}
               style={({ pressed }) => ({
@@ -438,9 +480,13 @@ export default function MatchesScreen() {
                 backgroundColor: GOLD,
                 opacity: pressed ? 0.85 : 1,
               })}
+              testID="schedule-new-moment"
             >
-              <Text className="font-manrope-bold" style={{ fontSize: 15, color: DARK }}>
-                Schedule a new moment  →
+              <Text
+                className="font-manrope-bold"
+                style={{ fontSize: 15, color: DARK }}
+              >
+                Schedule a new moment →
               </Text>
             </Pressable>
           </View>
@@ -458,9 +504,9 @@ export default function MatchesScreen() {
               <View className="flex-row flex-wrap">
                 {newMatches.map((m) => (
                   <MatchTile
+                    isNew
                     key={m.matchId}
                     match={m}
-                    isNew
                     onPress={() => openPartner(m.partnerId)}
                   />
                 ))}
@@ -491,18 +537,15 @@ export default function MatchesScreen() {
 
         {/* Empty state */}
         {isEmpty && (
-          <View
-            className="items-center px-8"
-            style={{ paddingTop: 96 }}
-          >
+          <View className="items-center px-8" style={{ paddingTop: 96 }}>
             <View
-              className="items-center justify-center rounded-full mb-6"
+              className="mb-6 items-center justify-center rounded-full"
               style={{ width: 72, height: 72, backgroundColor: CARD }}
             >
               <Text style={{ fontSize: 32 }}>☕</Text>
             </View>
             <Text
-              className="font-jakarta text-center mb-2"
+              className="font-jakarta mb-2 text-center"
               style={{ fontSize: 24, color: DARK }}
             >
               No matches yet
@@ -511,7 +554,8 @@ export default function MatchesScreen() {
               className="font-manrope text-center"
               style={{ fontSize: 14, color: MUTED, lineHeight: 20 }}
             >
-              Find someone new from the home screen — when you both say hoi, they'll show up here.
+              Find someone new from the home screen — when you both say hoi,
+              they'll show up here.
             </Text>
           </View>
         )}

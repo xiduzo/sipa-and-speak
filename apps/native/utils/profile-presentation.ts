@@ -28,12 +28,14 @@ export function avatarTone(seed: string): string {
 /** First + last initial ("Anna de Vries" → "AV"); "?" when empty. */
 export function initials(name: string): string {
   const trimmed = name.trim();
-  if (!trimmed) return "?";
-  const parts = trimmed.split(/\s+/);
-  if (parts.length === 1) return parts[0]!.charAt(0).toUpperCase();
-  return (
-    parts[0]!.charAt(0) + parts[parts.length - 1]!.charAt(0)
-  ).toUpperCase();
+  if (!trimmed) {
+    return "?";
+  }
+  const parts = trimmed.split(/\s+/u);
+  if (parts.length === 1) {
+    return parts[0]!.charAt(0).toUpperCase();
+  }
+  return (parts[0]!.charAt(0) + parts.at(-1)!.charAt(0)).toUpperCase();
 }
 
 /** Single leading initial ("Anna" → "A"); "?" when empty. */
@@ -42,33 +44,33 @@ export function firstInitial(name: string): string {
   return trimmed ? trimmed.charAt(0).toUpperCase() : "?";
 }
 
-export type ProfileSectionItem = {
-  /** Stable identity — language name or interest slug. Use as list key. */
-  value: string;
-  /** Human label — language name or interest label (never a raw slug). */
-  label: string;
-  /** Language flag emoji; null for topics. */
-  flag: string | null;
+export interface ProfileSectionItem {
   /** Proficiency for spoken languages; null otherwise. */
   detail: string | null;
-};
+  /** Language flag emoji; null for topics. */
+  flag: string | null;
+  /** Human label — language name or interest label (never a raw slug). */
+  label: string;
+  /** Stable identity — language name or interest slug. Use as list key. */
+  value: string;
+}
 
-export type ProfileSection = {
-  title: string;
+export interface ProfileSection {
   items: ProfileSectionItem[];
-};
+  title: string;
+}
 
-export type ProfileSections = {
-  speaks: ProfileSection;
+export interface ProfileSections {
   learning: ProfileSection;
+  speaks: ProfileSection;
   topics: ProfileSection;
-};
+}
 
-export type ProfileSectionsInput = {
-  spokenLanguages: { language: string; proficiency: string | null }[];
-  learningLanguages: string[];
+export interface ProfileSectionsInput {
   interests: string[];
-};
+  learningLanguages: string[];
+  spokenLanguages: { language: string; proficiency: string | null }[];
+}
 
 /**
  * The Speaks/Learning/Topics view data for a partner profile. Screens own
@@ -76,7 +78,9 @@ export type ProfileSectionsInput = {
  * vs just {label}); the mapping from raw profile data to human labels lives
  * here, once.
  */
-export function profileSections(profile: ProfileSectionsInput): ProfileSections {
+export function profileSections(
+  profile: ProfileSectionsInput
+): ProfileSections {
   return {
     speaks: {
       title: "Speaks",

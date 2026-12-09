@@ -10,7 +10,7 @@
 
 <!-- Checklist derived from Gherkin scenario names. At minimum one item per observable behavior changed. -->
 
-- [ ] 
+- [ ]
 
 ## Schema changes
 

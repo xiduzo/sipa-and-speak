@@ -1,6 +1,5 @@
 import "@/lib/sentry";
 import "@/global.css";
-import Constants from "expo-constants";
 import { Caveat_700Bold } from "@expo-google-fonts/caveat";
 import {
   Manrope_400Regular,
@@ -14,27 +13,35 @@ import {
   PlusJakartaSans_700Bold,
   PlusJakartaSans_800ExtraBold,
 } from "@expo-google-fonts/plus-jakarta-sans";
-import { focusManager, QueryClientProvider, useMutation } from "@tanstack/react-query";
+import {
+  focusManager,
+  QueryClientProvider,
+  useMutation,
+} from "@tanstack/react-query";
+import Constants from "expo-constants";
 import { useFonts } from "expo-font";
-import { Stack, useRootNavigationState, useRouter, useSegments } from "expo-router";
+import {
+  Stack,
+  useRootNavigationState,
+  useRouter,
+  useSegments,
+} from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect, useState } from "react";
 import { HeroUINativeProvider } from "heroui-native";
+import { useEffect, useState } from "react";
+import { AppState, Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
-
-import * as Notifications from "@/lib/notifications";
-import { AppState, Platform } from "react-native";
-
-import { authClient } from "@/lib/auth-client";
-import { AppThemeProvider } from "@/contexts/app-theme-context";
-import { queryClient, trpc } from "@/utils/trpc";
-import { useNotificationTapHandler } from "@/hooks/use-notification-tap-handler";
 import { MatchCelebrationModal } from "@/components/match-celebration-modal";
-import { Sentry } from "@/lib/sentry";
 import { MeetupConfirmedModal } from "@/components/meetup-confirmed-modal";
 import { OnboardingModal } from "@/components/onboarding-modal"; // edge-case: complete but no identity
+import { AppThemeProvider } from "@/contexts/app-theme-context";
+import { useNotificationTapHandler } from "@/hooks/use-notification-tap-handler";
+import { authClient } from "@/lib/auth-client";
 import { combineLocal } from "@/lib/dates";
+import * as Notifications from "@/lib/notifications";
+import { Sentry } from "@/lib/sentry";
+import { queryClient, trpc } from "@/utils/trpc";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -45,7 +52,8 @@ function useNotificationCategories() {
     Notifications.setNotificationHandler({
       handleNotification: async (notification) => {
         const type = notification.request.content.data?.type;
-        const hasCustomModal = typeof type === "string" && CUSTOM_MODAL_TYPES.has(type);
+        const hasCustomModal =
+          typeof type === "string" && CUSTOM_MODAL_TYPES.has(type);
         return {
           shouldShowAlert: !hasCustomModal,
           shouldPlaySound: !hasCustomModal,
@@ -60,19 +68,34 @@ function useNotificationCategories() {
 }
 
 function useDeviceTokenRegistration(isLoggedIn: boolean) {
-  const registerToken = useMutation(trpc.profile.registerDeviceToken.mutationOptions());
+  const registerToken = useMutation(
+    trpc.profile.registerDeviceToken.mutationOptions()
+  );
 
   useEffect(() => {
-    if (!isLoggedIn) return;
+    if (!isLoggedIn) {
+      return;
+    }
 
     async function register() {
       try {
         const { status } = await Notifications.requestPermissionsAsync();
-        if (status !== "granted") return;
+        if (status !== "granted") {
+          return;
+        }
 
-        const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
-        const tokenData = await Notifications.getExpoPushTokenAsync({ projectId });
-        const platform = Platform.OS === "ios" ? "ios" : Platform.OS === "android" ? "android" : "web";
+        const projectId =
+          Constants.expoConfig?.extra?.eas?.projectId ??
+          Constants.easConfig?.projectId;
+        const tokenData = await Notifications.getExpoPushTokenAsync({
+          projectId,
+        });
+        const platform =
+          Platform.OS === "ios"
+            ? "ios"
+            : Platform.OS === "android"
+              ? "android"
+              : "web";
         registerToken.mutate({ token: tokenData.data, platform });
       } catch {
         // Push token unavailable (simulator or missing EAS projectId) — non-fatal
@@ -85,24 +108,36 @@ function useDeviceTokenRegistration(isLoggedIn: boolean) {
 }
 
 interface MatchAlert {
-  partnerName: string;
   partnerId: string;
+  partnerName: string;
 }
 
 function useForegroundMatchAlert(): [MatchAlert | null, () => void] {
   const [alert, setAlert] = useState<MatchAlert | null>(null);
 
   useEffect(() => {
-    const subscription = Notifications.addNotificationReceivedListener((notification) => {
-      const data = notification.request.content.data as Record<string, unknown> | undefined;
-      if (data?.type !== "match_accepted") return;
-      const partnerId = typeof data.matchedWithUserId === "string" ? data.matchedWithUserId : null;
-      if (!partnerId) return;
-      // Extract name from notification body ("X accepted your request")
-      const body = notification.request.content.body ?? "";
-      const partnerName = body.replace(" accepted your request", "") || "Your match";
-      setAlert({ partnerName, partnerId });
-    });
+    const subscription = Notifications.addNotificationReceivedListener(
+      (notification) => {
+        const data = notification.request.content.data as
+          | Record<string, unknown>
+          | undefined;
+        if (data?.type !== "match_accepted") {
+          return;
+        }
+        const partnerId =
+          typeof data.matchedWithUserId === "string"
+            ? data.matchedWithUserId
+            : null;
+        if (!partnerId) {
+          return;
+        }
+        // Extract name from notification body ("X accepted your request")
+        const body = notification.request.content.body ?? "";
+        const partnerName =
+          body.replace(" accepted your request", "") || "Your match";
+        setAlert({ partnerName, partnerId });
+      }
+    );
     return () => subscription.remove();
   }, []);
 
@@ -110,24 +145,33 @@ function useForegroundMatchAlert(): [MatchAlert | null, () => void] {
 }
 
 interface MeetupAlert {
-  venueName: string;
   date: string;
   time: string;
+  venueName: string;
 }
 
 function useForegroundMeetupAlert(): [MeetupAlert | null, () => void] {
   const [alert, setAlert] = useState<MeetupAlert | null>(null);
 
   useEffect(() => {
-    const subscription = Notifications.addNotificationReceivedListener((notification) => {
-      const data = notification.request.content.data as Record<string, unknown> | undefined;
-      if (data?.type !== "meetup_confirmed") return;
-      const venueName = typeof data.venueName === "string" ? data.venueName : null;
-      const date = typeof data.date === "string" ? data.date : null;
-      const time = typeof data.time === "string" ? data.time : null;
-      if (!venueName || !date || !time) return;
-      setAlert({ venueName, date, time });
-    });
+    const subscription = Notifications.addNotificationReceivedListener(
+      (notification) => {
+        const data = notification.request.content.data as
+          | Record<string, unknown>
+          | undefined;
+        if (data?.type !== "meetup_confirmed") {
+          return;
+        }
+        const venueName =
+          typeof data.venueName === "string" ? data.venueName : null;
+        const date = typeof data.date === "string" ? data.date : null;
+        const time = typeof data.time === "string" ? data.time : null;
+        if (!(venueName && date && time)) {
+          return;
+        }
+        setAlert({ venueName, date, time });
+      }
+    );
     return () => subscription.remove();
   }, []);
 
@@ -154,27 +198,39 @@ function AuthGuard() {
       console.log("[AuthGuard] state:", {
         navigationReady,
         isPending,
-        session: session ? "signed-in" : session === null ? "signed-out" : "loading",
+        session: session
+          ? "signed-in"
+          : session === null
+            ? "signed-out"
+            : "loading",
         segments,
       });
     }
 
-    if (!navigationReady || isPending) return;
+    if (!navigationReady || isPending) {
+      return;
+    }
 
     const inEnrolment = segments[0] === "enrolment";
     const atRoot = (segments as string[]).length === 0;
 
-    if (__DEV__) console.log("[AuthGuard] routing:", { inEnrolment, atRoot });
+    if (__DEV__) {
+      console.log("[AuthGuard] routing:", { inEnrolment, atRoot });
+    }
 
-    if (!session && !inEnrolment) {
-      if (__DEV__) console.log("[AuthGuard] → /enrolment (not signed in)");
+    if (!(session || inEnrolment)) {
+      if (__DEV__) {
+        console.log("[AuthGuard] → /enrolment (not signed in)");
+      }
       router.replace("/enrolment");
     } else if (session && inEnrolment) {
-      if (__DEV__) console.log("[AuthGuard] → /(tabs) (signed in)");
+      if (__DEV__) {
+        console.log("[AuthGuard] → /(tabs) (signed in)");
+      }
       queryClient.clear();
       router.replace("/(tabs)/home");
-    } else {
-      if (__DEV__) console.log("[AuthGuard] no redirect needed");
+    } else if (__DEV__) {
+      console.log("[AuthGuard] no redirect needed");
     }
   }, [navigationReady, isPending, session, segments]);
 
@@ -189,12 +245,30 @@ function StackLayout() {
       <Stack.Screen name="enrolment" options={{ headerShown: false }} />
 
       <Stack.Screen name="partner/[id]" options={{ headerShown: false }} />
-      <Stack.Screen name="chat/[conversationId]" options={{ headerShown: false }} />
-      <Stack.Screen name="chat/locked/[meetupId]" options={{ headerShown: false }} />
-      <Stack.Screen name="propose-meetup" options={{ headerShown: false, presentation: "modal" }} />
-      <Stack.Screen name="respond-meetup" options={{ headerShown: false, presentation: "modal" }} />
-      <Stack.Screen name="match" options={{ headerShown: false, presentation: "modal" }} />
-      <Stack.Screen name="profile" options={{ headerShown: false, presentation: "modal" }} />
+      <Stack.Screen
+        name="chat/[conversationId]"
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="chat/locked/[meetupId]"
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="propose-meetup"
+        options={{ headerShown: false, presentation: "modal" }}
+      />
+      <Stack.Screen
+        name="respond-meetup"
+        options={{ headerShown: false, presentation: "modal" }}
+      />
+      <Stack.Screen
+        name="match"
+        options={{ headerShown: false, presentation: "modal" }}
+      />
+      <Stack.Screen
+        name="profile"
+        options={{ headerShown: false, presentation: "modal" }}
+      />
     </Stack>
   );
 }
@@ -245,23 +319,27 @@ function Layout() {
               <OnboardingModal />
               {matchAlert && (
                 <MatchCelebrationModal
-                  visible
-                  partnerName={matchAlert.partnerName}
-                  partnerId={matchAlert.partnerId}
                   onDismiss={dismissMatchAlert}
+                  partnerId={matchAlert.partnerId}
+                  partnerName={matchAlert.partnerName}
+                  visible
                 />
               )}
-              {meetupAlert && (() => {
-                const scheduledAt = combineLocal(meetupAlert.date, meetupAlert.time);
-                return scheduledAt ? (
-                  <MeetupConfirmedModal
-                    visible
-                    venueName={meetupAlert.venueName}
-                    scheduledAt={scheduledAt}
-                    onDismiss={dismissMeetupAlert}
-                  />
-                ) : null;
-              })()}
+              {meetupAlert &&
+                (() => {
+                  const scheduledAt = combineLocal(
+                    meetupAlert.date,
+                    meetupAlert.time
+                  );
+                  return scheduledAt ? (
+                    <MeetupConfirmedModal
+                      onDismiss={dismissMeetupAlert}
+                      scheduledAt={scheduledAt}
+                      venueName={meetupAlert.venueName}
+                      visible
+                    />
+                  ) : null;
+                })()}
               <StackLayout />
             </HeroUINativeProvider>
           </AppThemeProvider>

@@ -5,5 +5,5 @@ export default defineConfig({
   format: "esm",
   outDir: "./dist",
   clean: true,
-  noExternal: [/@sip-and-speak\/.*/],
+  noExternal: [/@sip-and-speak\/.*/u],
 });

@@ -10,14 +10,20 @@
  * lives in `match-request-actions.test.tsx`.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
 import { Alert } from "react-native";
-import React from "react";
 
 // Mock expo-router (must be before any imports that use it)
 const mockBack = jest.fn();
 const mockPush = jest.fn();
-let mockSearchParams: { id: string; matchRequestId?: string } = { id: "candidate-123" };
+let mockSearchParams: { id: string; matchRequestId?: string } = {
+  id: "candidate-123",
+};
 jest.mock("expo-router", () => ({
   useLocalSearchParams: () => mockSearchParams,
   useRouter: () => ({ back: mockBack, push: mockPush }),
@@ -37,7 +43,9 @@ const mockUnmatch = jest.fn();
 const mockInvalidateQueries = jest.fn();
 
 jest.mock("@/utils/trpc", () => ({
-  queryClient: { invalidateQueries: (...args: unknown[]) => mockInvalidateQueries(...args) },
+  queryClient: {
+    invalidateQueries: (...args: unknown[]) => mockInvalidateQueries(...args),
+  },
   trpc: {
     matching: {
       getPartnerProfile: {
@@ -101,7 +109,7 @@ function renderScreen() {
   return render(
     <QueryClientProvider client={client}>
       <PartnerProfileScreen />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
 }
 
@@ -113,7 +121,9 @@ beforeEach(() => {
   mockInvalidateQueries.mockClear();
   mockProfileFn.mockReset().mockResolvedValue(defaultProfile);
   mockCommentsFn.mockReset().mockResolvedValue([]);
-  mockGetMatchRequestStatusFn.mockReset().mockResolvedValue({ matchRequestStatus: "none", isMatched: false });
+  mockGetMatchRequestStatusFn
+    .mockReset()
+    .mockResolvedValue({ matchRequestStatus: "none", isMatched: false });
 });
 
 // ─── #119: Comments section ────────────────────────────────────────────────
@@ -121,8 +131,16 @@ beforeEach(() => {
 describe("#119 — Comments section on candidate profile", () => {
   it("shows comments from previous connections", async () => {
     mockCommentsFn.mockResolvedValue([
-      { authorName: "Bob", content: "Great language partner!", createdAt: "2026-01-01T00:00:00.000Z" },
-      { authorName: "Carol", content: "Very patient teacher.", createdAt: "2026-01-02T00:00:00.000Z" },
+      {
+        authorName: "Bob",
+        content: "Great language partner!",
+        createdAt: "2026-01-01T00:00:00.000Z",
+      },
+      {
+        authorName: "Carol",
+        content: "Very patient teacher.",
+        createdAt: "2026-01-02T00:00:00.000Z",
+      },
     ]);
 
     renderScreen();
@@ -160,7 +178,7 @@ describe("#121 — Handle removed/unavailable candidate profile gracefully", () 
     renderScreen();
 
     await waitFor(() => {
-      expect(screen.getByText(/no longer available/i)).toBeTruthy();
+      expect(screen.getByText(/no longer available/iu)).toBeTruthy();
     });
   });
 });
@@ -169,7 +187,10 @@ describe("#121 — Handle removed/unavailable candidate profile gracefully", () 
 
 describe("#10 — Matched buddy actions on profile", () => {
   it("shows Propose + Unmatch when matched (status accepted)", async () => {
-    mockGetMatchRequestStatusFn.mockResolvedValue({ matchRequestStatus: "accepted", isMatched: true });
+    mockGetMatchRequestStatusFn.mockResolvedValue({
+      matchRequestStatus: "accepted",
+      isMatched: true,
+    });
 
     renderScreen();
 
@@ -197,7 +218,10 @@ describe("#10 — Matched buddy actions on profile", () => {
   });
 
   it("does not show matched actions when not matched", async () => {
-    mockGetMatchRequestStatusFn.mockResolvedValue({ matchRequestStatus: "none", isMatched: false });
+    mockGetMatchRequestStatusFn.mockResolvedValue({
+      matchRequestStatus: "none",
+      isMatched: false,
+    });
 
     renderScreen();
 
@@ -208,7 +232,10 @@ describe("#10 — Matched buddy actions on profile", () => {
 
   it("hides matched actions in the incoming-request context", async () => {
     mockSearchParams = { id: "candidate-123", matchRequestId: "req-abc" };
-    mockGetMatchRequestStatusFn.mockResolvedValue({ matchRequestStatus: "accepted", isMatched: true });
+    mockGetMatchRequestStatusFn.mockResolvedValue({
+      matchRequestStatus: "accepted",
+      isMatched: true,
+    });
 
     renderScreen();
 
@@ -217,7 +244,10 @@ describe("#10 — Matched buddy actions on profile", () => {
   });
 
   it("Propose opens the propose-meetup screen with partner params", async () => {
-    mockGetMatchRequestStatusFn.mockResolvedValue({ matchRequestStatus: "accepted", isMatched: true });
+    mockGetMatchRequestStatusFn.mockResolvedValue({
+      matchRequestStatus: "accepted",
+      isMatched: true,
+    });
 
     renderScreen();
 
@@ -231,7 +261,10 @@ describe("#10 — Matched buddy actions on profile", () => {
   });
 
   it("Unmatch confirms then calls the unmatch mutation", async () => {
-    mockGetMatchRequestStatusFn.mockResolvedValue({ matchRequestStatus: "accepted", isMatched: true });
+    mockGetMatchRequestStatusFn.mockResolvedValue({
+      matchRequestStatus: "accepted",
+      isMatched: true,
+    });
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
 
     renderScreen();
@@ -249,7 +282,9 @@ describe("#10 — Matched buddy actions on profile", () => {
 
     await waitFor(() => expect(mockUnmatch).toHaveBeenCalled());
     // TanStack Query v5 calls mutationFn(variables, context) — assert variables only.
-    expect(mockUnmatch.mock.calls[0]?.[0]).toEqual({ partnerId: "candidate-123" });
+    expect(mockUnmatch.mock.calls[0]?.[0]).toEqual({
+      partnerId: "candidate-123",
+    });
 
     alertSpy.mockRestore();
   });

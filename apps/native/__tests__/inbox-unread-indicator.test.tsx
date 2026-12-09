@@ -8,7 +8,7 @@
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react-native";
-import React from "react";
+import type React from "react";
 
 // ── FlatList mock ─────────────────────────────────────────────────────────────
 
@@ -23,7 +23,7 @@ jest.mock("react-native", () => {
     return React.createElement(
       RN.View,
       { testID },
-      data.map((item: any, index: number) => renderItem({ item, index })),
+      data.map((item: any, index: number) => renderItem({ item, index }))
     );
   };
   return RN;
@@ -71,7 +71,15 @@ beforeEach(() => {
 describe("#158 — Unread indicator in inbox", () => {
   it("shows unread indicator when conversation has unread messages", async () => {
     mockListEntries.mockResolvedValue([
-      { kind: "open", id: "conv-1", conversationId: "conv-1", meetupId: null, partner: { id: "u1", name: "Alice", image: null }, lastMessage: null, hasUnread: true },
+      {
+        kind: "open",
+        id: "conv-1",
+        conversationId: "conv-1",
+        meetupId: null,
+        partner: { id: "u1", name: "Alice", image: null },
+        lastMessage: null,
+        hasUnread: true,
+      },
     ]);
 
     renderWithClient(<ChatsScreen />);
@@ -83,7 +91,15 @@ describe("#158 — Unread indicator in inbox", () => {
 
   it("does not show unread indicator when all messages are read", async () => {
     mockListEntries.mockResolvedValue([
-      { kind: "open", id: "conv-1", conversationId: "conv-1", meetupId: null, partner: { id: "u1", name: "Alice", image: null }, lastMessage: null, hasUnread: false },
+      {
+        kind: "open",
+        id: "conv-1",
+        conversationId: "conv-1",
+        meetupId: null,
+        partner: { id: "u1", name: "Alice", image: null },
+        lastMessage: null,
+        hasUnread: false,
+      },
     ]);
 
     renderWithClient(<ChatsScreen />);
@@ -95,7 +111,15 @@ describe("#158 — Unread indicator in inbox", () => {
 
   it("no indicator after Student reads conversation (hasUnread becomes false on refetch)", async () => {
     mockListEntries.mockResolvedValue([
-      { kind: "open", id: "conv-read", conversationId: "conv-read", meetupId: null, partner: { id: "u2", name: "Bob", image: null }, lastMessage: null, hasUnread: false },
+      {
+        kind: "open",
+        id: "conv-read",
+        conversationId: "conv-read",
+        meetupId: null,
+        partner: { id: "u2", name: "Bob", image: null },
+        lastMessage: null,
+        hasUnread: false,
+      },
     ]);
 
     renderWithClient(<ChatsScreen />);
