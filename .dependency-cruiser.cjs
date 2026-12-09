@@ -332,7 +332,6 @@ module.exports = {
         pathNot: "^(bun:|node:|virtual:|expo-router/entry)",
       },
     },
-
   ],
   options: {
     doNotFollow: { path: "node_modules" },
