@@ -6,7 +6,7 @@ import { and, asc, count, desc, eq, isNull, ne } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import {
-  isModeratorEmail,
+  isModerator,
   moderatorProcedure,
   protectedProcedure,
   router,
@@ -127,14 +127,13 @@ async function persistStatusTransition(
 
 export const moderationRouter = router({
   /**
-   * Whether the current session belongs to a moderator (email is in the
-   * MODERATOR_EMAILS allowlist). Unlike the moderator-only procedures this is a
+   * Whether the current session belongs to a moderator (`user.role`). Unlike the moderator-only procedures this is a
    * plain protected query — it returns false rather than throwing — so the
    * signed-in shell can decide whether to show back-of-house navigation and the
    * post-sign-in redirect can route admins to /admin.
    */
   amIModerator: protectedProcedure.query(({ ctx }) =>
-    isModeratorEmail(ctx.session.user.email)
+    isModerator(ctx.session.user)
   ),
 
   /**

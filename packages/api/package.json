@@ -39,6 +39,7 @@
     "@trpc/server": "catalog:",
     "dotenv": "catalog:",
     "drizzle-orm": "^0.45.1",
+    "pg-boss": "^12",
     "zod": "catalog:"
   },
   "devDependencies": {

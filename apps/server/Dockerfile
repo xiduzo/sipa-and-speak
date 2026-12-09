@@ -19,6 +19,8 @@ WORKDIR /app/apps/server
 ENV NODE_ENV=production
 EXPOSE 3000
 
-# Run migrations then start the server
-CMD ["sh", "-c", "bun run ../../packages/db/src/migrate.ts && bun run start"]
+# One image, two roles: ROLE=api (default) or ROLE=worker. Migrations are NOT
+# run at boot — the deploy runs `bun run apps/server/src/migrate.ts` once
+# before the roles start (docs/runbooks/deploy-roles.md).
+CMD ["bun", "run", "src/main.ts"]
 

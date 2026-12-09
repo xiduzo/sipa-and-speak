@@ -10,45 +10,16 @@ import { and, count, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { protectedProcedure, router } from "../../index";
 import { must } from "../../lib/must";
-import type { BufferedEvent } from "../../unit-of-work";
 import { commitAndEmit } from "../../unit-of-work";
 import { isMatchedPair, promoteMatchOnMomentCompleted } from "../matching";
-import type {
-  DomainEventToEmit,
-  MeetupSnapshot,
-  VenueSnapshot,
-} from "./meetup-aggregate";
+import type { MeetupSnapshot, VenueSnapshot } from "./meetup-aggregate";
 import { Meetup, MeetupRuleError } from "./meetup-aggregate";
+import { toBuffered } from "./meetup-events";
 import type { MessagingStateLookup } from "./meetup-read-model";
 import {
   getConfirmedMeetupsForUser,
   listMeetupsForUser,
 } from "./meetup-read-model";
-
-/**
- * Format a UTC Date as wall-clock parts in the given IANA timezone.
- * Used to enrich domain events with display-friendly date/time strings for
- * push notification builders. Uses Intl (no external dep).
- */
-function wallClockIn(date: Date, tz: string): { date: string; time: string } {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: tz,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).formatToParts(date);
-  const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
-  return {
-    date: `${map.year}-${map.month}-${map.day}`,
-    time: `${map.hour}:${map.minute}`,
-  };
-}
-
-/** Canonical zone for push notification body strings. */
-const NOTIFICATION_ZONE = "Europe/Amsterdam";
 
 /** Convert aggregate rule violations into the right tRPC error code. */
 function toTrpcError(err: unknown): never {
@@ -86,48 +57,6 @@ async function assertPartnerActive(partnerId: string): Promise<void> {
   if (!row || row.deletedAt !== null) {
     throw new TRPCError({ code: "CONFLICT", message: PARTNER_DELETED_MESSAGE });
   }
-}
-
-/**
- * For events that carry `scheduledAt` (Date), enrich the payload with
- * `date`/`time` strings formatted in the canonical zone so notification
- * builders can keep using string interpolation without timezone work.
- */
-function enrichPayload(
-  payload: Record<string, unknown>
-): Record<string, unknown> {
-  const out: Record<string, unknown> = { ...payload };
-  if (out.scheduledAt instanceof Date) {
-    const wc = wallClockIn(out.scheduledAt, NOTIFICATION_ZONE);
-    out.date = wc.date;
-    out.time = wc.time;
-  }
-  if (out.newScheduledAt instanceof Date) {
-    const wc = wallClockIn(out.newScheduledAt, NOTIFICATION_ZONE);
-    out.newDate = wc.date;
-    out.newTime = wc.time;
-  }
-  if (out.originalScheduledAt instanceof Date) {
-    const wc = wallClockIn(out.originalScheduledAt, NOTIFICATION_ZONE);
-    out.originalDate = wc.date;
-    out.originalTime = wc.time;
-  }
-  return out;
-}
-
-/**
- * Map aggregate events to buffered events, applying payload enrichment. The
- * buffer is handed to `commitAndEmit`, which records them in the outbox in
- * the same transaction — so a rolled-back transition records nothing.
- */
-function toBuffered(
-  events: DomainEventToEmit[],
-  extraPayload: Record<string, unknown> = {}
-): BufferedEvent[] {
-  return events.map((e) => ({
-    name: e.name,
-    payload: enrichPayload({ ...e.payload, ...extraPayload }),
-  }));
 }
 
 /** Load the venue snapshot the aggregate needs for proposal-style transitions. */
@@ -939,7 +868,7 @@ export const createMeetupRouter = (deps: MeetupRouterDeps) =>
   });
 
 // Re-export for tests that want to assert on the helper.
-export { wallClockIn as __wallClockInForTests };
+export { wallClockIn as __wallClockInForTests } from "./meetup-events";
 
 // Suppress unused-import warning if `inArray` was tree-shaken.
 void inArray;

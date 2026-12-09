@@ -22,28 +22,141 @@ and `AccountDeleted` cascades). Enforced by dependency-cruiser; see ADR-0005.
 Public surface per context:
 
 - **identity** — `profileRouter`, `alumniAdminRouter`; queries
-  `getMatchingProfiles`, `getDiscoverableProfiles`, `getLanguagesForUsers`.
+  `getMatchingProfiles`, `getDiscoverableProfiles`, `getLanguagesForUsers`;
+  command `ensureModeratorRoles(emails)`; retention
+  (`createRetentionJobHandlers(deps)`, `runRetention`,
+  `selectInactiveAccounts`, `selectAccountsDueForPurge`).
 - **matching** — `createMatchingRouter(deps)`; query `isMatchedPair`; command
-  `promoteMatchOnMomentCompleted(tx, a, b)`.
+  `promoteMatchOnMomentCompleted(tx, a, b)`; jobs
+  `createMatchRequestJobSubscribers(jobs)`, `matchingJobHandlers`,
+  `MATCH_REQUEST_EXPIRY_DAYS`.
 - **scheduling** — `createMeetupRouter(deps)`, `venueRouter`,
-  `adminVenueRouter`, `schedulingSubscribers`; queries
+  `adminVenueRouter`, `schedulingSubscribers`; jobs
+  `createMeetupJobSubscribers(jobs)`, `meetupJobHandlers` and the timing
+  constants (`PROPOSAL_EXPIRY_HOURS`, …); queries
   `getMeetupStatsForStudent`, `getActiveMeetupPartnerIds`,
   `getMeetupParticipants`, `getSharedMeetupIds`,
   `getMeetupContextForConversations`.
 - **conversation** — `chatRouter`, `messagingRouter`,
-  `conversationSubscribers`; query `getMessagingStateForMeetups`.
+  `conversationSubscribers`; query `getMessagingStateForMeetups`; retention
+  purger `authoredMessagesPurger`.
 - **moderation** — `moderationRouter`, `moderationSubscribers`,
   `isEmailBlocklisted`, `addEmailToBlocklist`; query
-  `getPublicCommentsForUser`.
+  `getPublicCommentsForUser`; retention purger `commentsPurger`.
 - **conversation-practice** — `contentRouter`, starter content.
 
-### Composition root
+### Process roles and the server composition root
+
+One image, two roles (runbook: `docs/runbooks/deploy-roles.md`).
+`apps/server/src/main.ts` reads `ROLE`: **api** (default — `api.ts`, the Hono
+app: auth gate, Better-Auth, tRPC, CORS; it records events but never delivers
+them), **worker** (`worker.ts` — outbox relay with LISTEN + 1 s poll, pg-boss
+job workers and the nightly schedules; graceful stop on SIGTERM/SIGINT), or
+**all** (both, `bun run dev` only). `migrate.ts` is the one-shot migration
+step; the container no longer migrates at boot.
+
+`apps/server/src/compose.ts` is the only place that reads the server env and
+builds infrastructure: env → pg pool → db client (`configureDb`) → token store
+→ api app or (worker) pg-boss, `createWorkerWiring`, event bus. Both roles run
+`ensureModeratorRoles(MODERATOR_EMAILS)` at startup. Enforced by the
+`only-server-composes`, `apps-server-roles` and `apps-server-worker-not-api`
+dependency-cruiser rules, and the `pg-boss-behind-the-job-port` check in
+`scripts/check-arch.sh`.
+
+**Known gaps (import-time reads that remain):**
+
+- `packages/auth` builds Better-Auth from `@sip-and-speak/env/server` when it
+  is imported (`export const auth = createAuth()`); the api `context.ts` and
+  apps/server import that instance. It is the one allowed exception in
+  `only-server-composes`.
+- The contexts still `import { db } from "@sip-and-speak/db"`. That `db` is
+  now a lazy handle: nothing connects or reads env at import; each access
+  resolves to the client `configureDb` installed (or, for one-off scripts with
+  no composition root, a client built on first use from `DATABASE_URL`).
+  Passing `db` into every context function would touch every router and the
+  pg-mem harness, which mocks `@sip-and-speak/db`; it is deferred.
+
+### Job runner
+
+`packages/api/src/jobs/`: shared code below every context. `registry.ts` names
+each job and its JSON payload (`JobMap`), the `JobQueue` port contexts send
+through (`send(name, payload, { key, startAfter })`), `JobHandlers` (one per
+name) and the nightly `CRON_JOBS` (Europe/Amsterdam). `pg-boss.ts` is the only
+pg-boss adapter: `createPgBossQueue(boss)` and `startJobWorkers(boss,
+handlers)` (queues with 5 retries, exponential from 30 s). The `PgBoss`
+instance is created in apps/server/src/compose.ts (schema `pgboss`).
+`composition/worker.ts` maps each name to the owning context's handler.
+
+Rules: contexts schedule jobs from **outbox subscribers**, never from routers,
+so a job exists only for a committed change. pg-boss `singletonKey` does not
+dedupe; the send `key` becomes a deterministic job id (`jobId(name, key)`,
+UUID v5 layout), and a duplicate id is dropped. Nothing cancels a job: every
+handler re-reads the current state and goes through the owning aggregate,
+which returns null when the job is stale.
+
+| Job                       | Owner      | Scheduled by                                                  | Runs at                                 | Effect                                                                                  |
+| ------------------------- | ---------- | ------------------------------------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------- |
+| `meetup.reminder`         | scheduling | `MeetupConfirmed`, `MeetupRescheduled`                        | T − 24 h (skipped if already closer)    | `Meetup.remind` → `MeetupReminderDue` → push to both                                    |
+| `meetup.attendancePrompt` | scheduling | same                                                          | T + 2 h                                 | `Meetup.promptAttendance` → `AttendancePromptDue` → push to those who have not reported |
+| `meetup.closeUnreported`  | scheduling | same                                                          | T + 7 d (`CLOSE_UNREPORTED_AFTER_DAYS`) | confirmed → `not_attended`, `MeetupClosedUnreported` (no push)                          |
+| `meetup.expireProposal`   | scheduling | `MeetupProposed` (round 1), `MeetupCounterProposed` (round n) | + 72 h (`PROPOSAL_EXPIRY_HOURS`)        | pending (same round) → `cancelled`, `MeetupExpired` → push to proposer                  |
+| `matching.expireRequest`  | matching   | `MatchRequestSent`                                            | + 14 d (`MATCH_REQUEST_EXPIRY_DAYS`)    | pending → `expired` (may be re-sent), `MatchRequestExpired` → push to requester         |
+| `identity.retention`      | identity   | cron 03:00                                                    | nightly                                 | see Retention                                                                           |
+| `outbox.housekeeping`     | outbox     | cron 03:30                                                    | nightly                                 | delete processed outbox rows > 30 days                                                  |
+
+Meetup time jobs are pinned to `scheduledAt` (a reschedule makes the old ones
+no-ops); the proposal expiry is pinned to the proposal `round`. The 72 h and
+14 d values are proposals pending a product decision. Proven against real
+Postgres (pg-boss on Bun: queues, schedules, one job end to end, duplicate
+dropped) in `jobs/__tests__/pg-boss.pg.test.ts`.
+
+### Retention
+
+`packages/api/src/contexts/identity/retention.ts`, nightly `identity.retention`
+(SPEC "Data Retention & Privacy").
+
+- **Inactive** (`INACTIVE_AFTER_DAYS` = 365): a student (`role = student`, not
+  deleted) whose `created_at`, `updated_at` and every session `updated_at` are
+  all older than a year. Better-Auth refreshes a session's `updated_at` when it
+  is used (at most daily), so it is the "last seen" signal. → soft delete
+  through `softDeleteAccount` (scrub, revoke, `AccountDeleted`).
+- **Purge** (`PURGE_AFTER_DELETION_DAYS` = 60): accounts soft-deleted at least
+  60 days ago with `purged_at` null → in one transaction, delete Identity's
+  profile rows (language profile, languages, interests) and device tokens, plus
+  each injected `PersonalDataPurger` (Conversation: messages they sent;
+  Moderation: comments by or about them), then stamp `user.purged_at`. The
+  scrubbed `user` row stays because the other student's meetups, matches and
+  conversations reference it.
+- **Mode**: `RETENTION_MODE` = `dry-run` (default) logs `[retention] dry-run`
+  with counts per category and changes nothing; `enforce` acts.
+- Not yet implemented: SPEC's "retained for 2 years after last interaction"
+  rule for connections and messages of active accounts.
+
+### Moderator role
+
+`user.role` (`student` | `moderator`, default `student`; migration 0024, which
+also adds `user.purged_at`). Better-Auth exposes it on the session user as an
+`additionalFields` entry with `input: false`, so no client can set it.
+`moderatorProcedure` and `amIModerator` call `isModerator(sessionUser)`, which
+reads `role` from the session or, when absent, from the user row.
+`MODERATOR_EMAILS` is a bootstrap list only: `ensureModeratorRoles` promotes
+those emails at api and worker startup, idempotently, and never demotes. The
+api's sign-in gate still lets those emails request an OTP although they are
+not TU/e or alumni addresses: the gate runs before a first sign-in has a user
+row (and so a role).
+
+### Composition root (api)
 
 `packages/api/src/routers/index.ts`. Builds the `AppRouter` from the contexts'
 `index.ts` files and injects the two reads that point upstream against the
 acyclic context graph (identity ← matching ← scheduling ← conversation):
 Scheduling's meetup stats / active partners into `createMatchingRouter`, and
 Conversation's `getMessagingStateForMeetups` into `createMeetupRouter`.
+
+`packages/api/src/composition/worker.ts` is the second composition root (worker
+role): `createWorkerWiring({ db, jobs, retentionMode })` returns the context
+subscribers and the job handler per job name, and injects Conversation's and
+Moderation's retention purgers into Identity's retention job.
 
 ### Meetup aggregate
 
@@ -63,6 +176,10 @@ Aggregate methods correspond 1:1 to Meetup lifecycle transitions:
 - `reportAttendance` → `AttendanceReported`, plus
   `SipAndSpeakMomentCompleted` or `MeetupNotAttended` when the union of
   reports decides the outcome.
+- Time-based (job handlers; each returns null when the job is stale):
+  `remind` → `MeetupReminderDue`, `promptAttendance` → `AttendancePromptDue`,
+  `expireProposal` (pending → cancelled) → `MeetupExpired`,
+  `closeUnreported` (confirmed → not_attended) → `MeetupClosedUnreported`.
 
 `MeetupRuleError` is the aggregate's invariant-violation error; the tRPC
 router translates it into a `TRPCError` with the matching code.
@@ -116,6 +233,8 @@ domain events to emit. Lifecycle:
 - `decline` → `MatchRequestDeclined`
 - `withdraw` (pending → row hard-deleted; no event)
 - `unmatch` (→ `voided`, plus the StudentMatch to drop)
+- `expire` (pending → `expired`, job handler; null when no longer pending) →
+  `MatchRequestExpired`
 
 `MatchRuleError` is its invariant-violation error; the tRPC router translates
 it into a `TRPCError` with the matching code.
@@ -150,8 +269,11 @@ translates it into a `TRPCError` with the matching code.
 domain events happen together: it runs a transition's writes in one
 transaction and inserts one **Outbox** row per buffered event in that same
 transaction, so an event exists iff its state change committed. After the
-commit it only nudges the **Relay** (`outboxRelay.kick()`); it never calls a
-subscriber itself. Every mutation that records an event goes through it —
+commit it only signals the **Relay**: the transaction runs
+`pg_notify('outbox_event', '')` (Postgres delivers it on commit only; the
+worker LISTENs and drains at once), and `outboxRelay.kick()` nudges a relay
+running in the same process (none in the api role — a no-op there). It never
+calls a subscriber itself. Every mutation that records an event goes through it —
 there is no other way to publish one. `domainEvent(name, payload)` builds a
 buffered event checked against `DomainEventMap`. (The transactional rollback is
 a Postgres guarantee pg-mem does not emulate — see ADR-0002; it is proven
@@ -174,7 +296,8 @@ and is queryable in the outbox): `LanguageProfileUpdated`,
 eligible), `StudentProfileCompleted` and `StudentProfileUpdated` (identity
 name+surname set for the first time / changed — a different fact from
 `ProfileCompleted`, so not a duplicate), `MeetupWithdrawn` and
-`AttendanceReported` (the job runner will subscribe), `MessagingAccepted`,
+`AttendanceReported` (time-based jobs re-read the meetup instead),
+`MeetupClosedUnreported`, `MessagingAccepted`,
 `MessagingDeclined`, `StudentFlagged`. No event was removed: none duplicates
 another event's fact.
 
@@ -189,8 +312,10 @@ are recorded, `attempts + 1`, retry after `2^attempts` s (capped at 10 min);
 after 8 attempts the row is parked with `dead_at` and logged as
 `[outbox] dead`. Delivery is **at-least-once**: a crash between a subscriber's
 success and its bookkeeping re-runs it after the lease expires. `startRelay`
-polls (1 s) and drains on `kick()`; drains never overlap. It runs in-process in
-apps/server for now; a worker role will own it later.
+polls (1 s) and drains on `kick()`; drains never overlap. It runs in the
+**worker role** only (`apps/server/src/worker.ts`), which also kicks it on
+every `outbox_event` NOTIFY. Processed rows older than 30 days are deleted by
+the nightly `outbox.housekeeping` job (`purgeProcessedOutbox`); dead rows stay.
 
 ### Subscriber
 
@@ -203,8 +328,12 @@ pending events. Subscribers are plain data with no registration side effects:
 (api — each context reacts by changing only its own tables, ADR-0005) and
 `notificationSubscribers` (notifications, which imports contracts, never api —
 enforced by the `notifications-never-imports-api` dependency-cruiser rule).
-apps/server passes all lists to `createEventBus` (`outbox/bus.ts`, rejects
-duplicate ids) and `startRelay`, cascades before notifications.
+The worker composition (`packages/api/src/composition/worker.ts`) lists the
+context subscribers — cascades first, then the job schedulers
+(`createMeetupJobSubscribers(jobs)`, `createMatchRequestJobSubscribers(jobs)`)
+— and apps/server/src/compose.ts appends `notificationSubscribers` and passes
+the lot to `createEventBus` (`outbox/bus.ts`, rejects duplicate ids) and
+`startRelay`.
 
 A subscriber must be idempotent or tolerate a repeat:
 
@@ -216,10 +345,18 @@ A subscriber must be idempotent or tolerate a repeat:
   action (e.g. a StudentSuspended retry after the suspension was lifted).
   Each cascade writes through `commitAndEmit`, so cancelling proposals and
   recording `ProposalsCancelledByCascade` commit together.
-- **Notifications** accept at-least-once: a push can repeat in the rare
-  crash/lease-expiry case. `dispatch` logs and swallows push-transport
-  failures, so a notification subscriber only throws (and is retried) when
-  loading device tokens fails — before anything was sent.
+- **Job schedulers** send jobs with a deterministic key (→ the pg-boss job id),
+  so a repeat delivery creates no second job.
+- **Notifications** accept at-least-once. `dispatch` THROWS on a transient
+  push failure (network error, Expo HTTP 5xx or 429), so the relay retries the
+  subscriber with backoff; a `DeviceNotRegistered` ticket prunes the token and
+  does not throw; other transport failures (e.g. a 400) and other ticket errors
+  are logged. Each subscriber passes the outbox `eventId` to `dispatch`, and an
+  in-memory `SentLedger` remembers which messages of that event already reached
+  Expo, so a retry in the same worker process re-sends only the rest. Across a
+  worker restart a push can repeat (at-least-once). `ExpoPushDelivery` sends in
+  batches of 100 (Expo's limit); a failing batch reports the tickets of the
+  batches before it.
 
 ### Meetup read model
 
@@ -323,8 +460,9 @@ two pure transforms and two adapters:
 - `staleTokenIds(tickets, tokenIds)` — pure; selects `DeviceNotRegistered`
   tokens to prune.
 - `TokenStore` (`getTokenStore` / `setTokenStore`) — the device-token seam,
-  mirroring the `Delivery` seam. `DbTokenStore` defers its `@sip-and-speak/db`
-  import to call time, so importing the module does not trigger env validation;
+  mirroring the `Delivery` seam. `DbTokenStore` takes the db client in its
+  constructor; apps/server's composition root installs
+  `new DbTokenStore(db)`. `getTokenStore` throws until one is installed.
   `InMemoryTokenStore` is the test double. Together with `InMemoryDelivery` this
   lets notification tests run with **no** `mock.module` (resolves the ADR-0002
   mock-leak follow-up).

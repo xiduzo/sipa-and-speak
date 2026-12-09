@@ -39,6 +39,7 @@ import { MeetupConfirmedModal } from "@/components/meetup-confirmed-modal";
 import { OnboardingModal } from "@/components/onboarding-modal"; // edge-case: complete but no identity
 import { AppThemeProvider } from "@/contexts/app-theme-context";
 import { useNotificationTapHandler } from "@/hooks/use-notification-tap-handler";
+import { usePushQueryInvalidation } from "@/hooks/use-push-query-invalidation";
 import { authClient } from "@/lib/auth-client";
 import { combineLocal } from "@/lib/dates";
 import * as Notifications from "@/lib/notifications";
@@ -209,6 +210,7 @@ function AuthGuard() {
   useNotificationCategories();
   useDeviceTokenRegistration(!!session);
   useNotificationTapHandler();
+  usePushQueryInvalidation();
 
   // Refetch stale queries on route change
   // biome-ignore lint/correctness/useExhaustiveDependencies: `segments` is the trigger — the effect exists to run on every route change.

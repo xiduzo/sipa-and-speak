@@ -47,6 +47,7 @@ describe("harness smoke", () => {
           proposerId: "u-1",
           receiverId: "u-2",
           venueName: "Test Cafe",
+          scheduledAt: new Date("2030-01-01T11:00:00Z"),
           date: "2030-01-01",
           time: "12:00",
           proposedAt: new Date(),

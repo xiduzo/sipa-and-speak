@@ -66,7 +66,7 @@ module.exports = {
       name: "api-context-public-api-from-outside",
       severity: "error",
       comment:
-        "Code outside the contexts (the routers composition root, apps/server) also reaches a context only through its index.ts.",
+        "Code outside the contexts (the routers/ and composition/ roots, apps/server) also reaches a context only through its index.ts.",
       from: {
         pathNot: "^packages/api/src/contexts/|(__tests__|__test-support__)/",
       },
@@ -79,9 +79,9 @@ module.exports = {
       name: "api-shared-never-imports-contexts",
       severity: "error",
       comment:
-        "Shared api code (lib, outbox, unit-of-work, the tRPC init in src/index.ts, context.ts) sits below every context. Only the routers composition root may import contexts.",
+        "Shared api code (lib, outbox, jobs, unit-of-work, the tRPC init in src/index.ts, context.ts) sits below every context. Only the composition roots (routers/ for the AppRouter, composition/ for the worker) may import contexts.",
       from: {
-        path: "^packages/api/src/(lib/|outbox/|unit-of-work\\.ts$|index\\.ts$|context\\.ts$)",
+        path: "^packages/api/src/(lib/|outbox/|jobs/|unit-of-work\\.ts$|index\\.ts$|context\\.ts$)",
         pathNot: "(__tests__|__test-support__)/",
       },
       to: { path: "^packages/api/src/contexts/" },
@@ -126,6 +126,34 @@ module.exports = {
           "^packages/api/src/(outbox/|unit-of-work\\.ts$)|(__tests__|__test-support__)/",
       },
       to: { path: "^packages/db/src/schema/platform\\.ts$" },
+    },
+    // ── Composition root & process roles (docs/CONTEXT.md) ───────────────
+    {
+      name: "only-server-composes",
+      severity: "error",
+      comment:
+        "apps/server/src/compose.ts reads the server env and builds the db client, then passes both down. packages/auth is the one known exception (Better-Auth is built from env at import; see docs/CONTEXT.md, known gaps). Take a value as an argument instead.",
+      from: {
+        pathNot: "^(apps/server/|packages/auth/src/)",
+      },
+      to: { path: "^packages/env/src/server\\.ts$" },
+    },
+    {
+      name: "apps-server-roles",
+      severity: "error",
+      comment:
+        "The api role (api.ts) serves requests only: it never starts the outbox relay or the job runner, and the worker role (worker.ts) never builds the HTTP app. compose.ts and main.ts wire both.",
+      from: { path: "^apps/server/src/api\\.ts$" },
+      to: {
+        path: "^apps/server/src/worker\\.ts$|^packages/api/src/(outbox/relay|jobs/pg-boss|composition/)",
+      },
+    },
+    {
+      name: "apps-server-worker-not-api",
+      severity: "error",
+      comment: "The worker role never builds the HTTP app.",
+      from: { path: "^apps/server/src/worker\\.ts$" },
+      to: { path: "^apps/server/src/api\\.ts$" },
     },
     {
       name: "clients-only-type-import-server",

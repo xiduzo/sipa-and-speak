@@ -28,6 +28,10 @@ export const PUSH_TYPES = [
   "suspension_lifted",
   "student_removed",
   "proposal_cancelled",
+  "meetup_reminder",
+  "meetup_attendance_prompt",
+  "meetup_proposal_expired",
+  "match_request_expired",
 ] as const satisfies readonly PushData["type"][];
 
 export type PushType = (typeof PUSH_TYPES)[number];
@@ -42,7 +46,10 @@ type MeetupOnlyPushType =
   | "meetup_reschedule_declined"
   | "sip_and_speak_moment_completed"
   | "meetup_not_attended"
-  | "messaging_decline_outcome";
+  | "messaging_decline_outcome"
+  | "meetup_reminder"
+  | "meetup_attendance_prompt"
+  | "meetup_proposal_expired";
 
 /** Pushes whose payload carries no fields besides `type`. */
 type BarePushType =
@@ -59,7 +66,10 @@ export type PushData =
       matchedWithUserId: string;
       partnerName: string;
     }
-  | { type: "match_declined"; matchRequestId: string }
+  | {
+      type: "match_declined" | "match_request_expired";
+      matchRequestId: string;
+    }
   | { type: MeetupOnlyPushType; meetupId: string }
   | {
       type: "meetup_confirmed";

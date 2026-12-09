@@ -5,12 +5,11 @@
  * only — this package never imports api. apps/server hands the list to the
  * relay, which awaits each handler and retries it on a throw.
  *
- * Idempotency: delivery is at-least-once and pushes are not deduplicated. A
- * push repeats only if a handler succeeded but its success was not recorded
- * (relay crash, or a handler outliving its lease) — acceptable for now.
- * `dispatch` logs and swallows push-transport failures, so a handler throws
- * (and is retried) only when loading device tokens fails, i.e. before any push
- * went out.
+ * Retries: `dispatch` THROWS on a transient push failure (network error,
+ * Expo 5xx / 429) so the relay retries the subscriber with backoff; other
+ * transport failures are logged. Each handler passes the outbox `eventId`, so
+ * a retry in the same worker process skips the messages that already went out.
+ * Across a worker restart delivery is at-least-once: a push can repeat.
  *
  * NOTE: the proposal cascades (moderation and account deletion) live in the
  * Scheduling context (@sip-and-speak/api, contexts/scheduling/cascades.ts).
@@ -19,18 +18,22 @@
  */
 
 import type {
+  AttendancePromptDueEvent,
   ConversationOpenedEvent,
   DomainEventMap,
   DomainEventName,
   MatchRequestAcceptedEvent,
   MatchRequestDeclinedEvent,
+  MatchRequestExpiredEvent,
   MatchRequestSentEvent,
   MeetupCancelledEvent,
   MeetupConfirmedEvent,
   MeetupCounterProposedEvent,
   MeetupDeclinedEvent,
+  MeetupExpiredEvent,
   MeetupNotAttendedEvent,
   MeetupProposedEvent,
+  MeetupReminderDueEvent,
   MeetupRescheduleDeclinedEvent,
   MeetupRescheduledEvent,
   MeetupRescheduleProposedEvent,
@@ -44,20 +47,25 @@ import type {
   StudentSuspendedEvent,
   StudentWarnedEvent,
   Subscriber,
+  SubscriberContext,
   SubscriberMap,
   SuspensionLiftedEvent,
 } from "@sip-and-speak/contracts/events";
 import {
+  buildAttendancePromptRecipes,
   buildConversationOpenedRecipes,
   buildMatchRequestAcceptedRecipes,
   buildMatchRequestDeclinedRecipes,
+  buildMatchRequestExpiredRecipes,
   buildMatchRequestSentRecipes,
   buildMeetupCancelledRecipes,
   buildMeetupConfirmedRecipes,
   buildMeetupCounterProposedRecipes,
   buildMeetupDeclinedRecipes,
+  buildMeetupExpiredRecipes,
   buildMeetupNotAttendedRecipes,
   buildMeetupProposedRecipes,
+  buildMeetupReminderRecipes,
   buildMeetupRescheduleDeclinedRecipes,
   buildMeetupRescheduledRecipes,
   buildMeetupRescheduleProposedRecipes,
@@ -75,148 +83,241 @@ import {
 import { dispatch } from "./recipe";
 
 export async function handleMatchRequestSent(
-  event: MatchRequestSentEvent
+  event: MatchRequestSentEvent,
+  ctx?: SubscriberContext
 ): Promise<void> {
-  await dispatch(buildMatchRequestSentRecipes(event));
+  await dispatch(buildMatchRequestSentRecipes(event), {
+    eventId: ctx?.eventId,
+  });
 }
 
 export async function handleMatchRequestAccepted(
-  event: MatchRequestAcceptedEvent
+  event: MatchRequestAcceptedEvent,
+  ctx?: SubscriberContext
 ): Promise<void> {
-  await dispatch(buildMatchRequestAcceptedRecipes(event));
+  await dispatch(buildMatchRequestAcceptedRecipes(event), {
+    eventId: ctx?.eventId,
+  });
 }
 
 export async function handleMatchRequestDeclined(
-  event: MatchRequestDeclinedEvent
+  event: MatchRequestDeclinedEvent,
+  ctx?: SubscriberContext
 ): Promise<void> {
-  await dispatch(buildMatchRequestDeclinedRecipes(event));
+  await dispatch(buildMatchRequestDeclinedRecipes(event), {
+    eventId: ctx?.eventId,
+  });
 }
 
-async function handleMeetupProposed(event: MeetupProposedEvent): Promise<void> {
-  await dispatch(buildMeetupProposedRecipes(event));
+async function handleMeetupProposed(
+  event: MeetupProposedEvent,
+  ctx?: SubscriberContext
+): Promise<void> {
+  await dispatch(buildMeetupProposedRecipes(event), { eventId: ctx?.eventId });
 }
 
 async function handleMeetupConfirmed(
-  event: MeetupConfirmedEvent
+  event: MeetupConfirmedEvent,
+  ctx?: SubscriberContext
 ): Promise<void> {
-  await dispatch(buildMeetupConfirmedRecipes(event));
+  await dispatch(buildMeetupConfirmedRecipes(event), { eventId: ctx?.eventId });
 }
 
 async function handleMeetupCounterProposed(
-  event: MeetupCounterProposedEvent
+  event: MeetupCounterProposedEvent,
+  ctx?: SubscriberContext
 ): Promise<void> {
-  await dispatch(buildMeetupCounterProposedRecipes(event));
+  await dispatch(buildMeetupCounterProposedRecipes(event), {
+    eventId: ctx?.eventId,
+  });
 }
 
-async function handleMeetupDeclined(event: MeetupDeclinedEvent): Promise<void> {
-  await dispatch(buildMeetupDeclinedRecipes(event));
+async function handleMeetupDeclined(
+  event: MeetupDeclinedEvent,
+  ctx?: SubscriberContext
+): Promise<void> {
+  await dispatch(buildMeetupDeclinedRecipes(event), { eventId: ctx?.eventId });
 }
 
 async function handleMeetupCancelled(
-  event: MeetupCancelledEvent
+  event: MeetupCancelledEvent,
+  ctx?: SubscriberContext
 ): Promise<void> {
-  await dispatch(buildMeetupCancelledRecipes(event));
+  await dispatch(buildMeetupCancelledRecipes(event), { eventId: ctx?.eventId });
 }
 
 async function handleMeetupRescheduleProposed(
-  event: MeetupRescheduleProposedEvent
+  event: MeetupRescheduleProposedEvent,
+  ctx?: SubscriberContext
 ): Promise<void> {
-  await dispatch(buildMeetupRescheduleProposedRecipes(event));
+  await dispatch(buildMeetupRescheduleProposedRecipes(event), {
+    eventId: ctx?.eventId,
+  });
 }
 
 async function handleMeetupRescheduled(
-  event: MeetupRescheduledEvent
+  event: MeetupRescheduledEvent,
+  ctx?: SubscriberContext
 ): Promise<void> {
-  await dispatch(buildMeetupRescheduledRecipes(event));
+  await dispatch(buildMeetupRescheduledRecipes(event), {
+    eventId: ctx?.eventId,
+  });
 }
 
 async function handleMeetupRescheduleDeclined(
-  event: MeetupRescheduleDeclinedEvent
+  event: MeetupRescheduleDeclinedEvent,
+  ctx?: SubscriberContext
 ): Promise<void> {
-  await dispatch(buildMeetupRescheduleDeclinedRecipes(event));
+  await dispatch(buildMeetupRescheduleDeclinedRecipes(event), {
+    eventId: ctx?.eventId,
+  });
 }
 
 async function handleSipAndSpeakMomentCompleted(
-  event: SipAndSpeakMomentCompletedEvent
+  event: SipAndSpeakMomentCompletedEvent,
+  ctx?: SubscriberContext
 ): Promise<void> {
-  await dispatch(buildSipAndSpeakMomentCompletedRecipes(event));
+  await dispatch(buildSipAndSpeakMomentCompletedRecipes(event), {
+    eventId: ctx?.eventId,
+  });
 }
 
 async function handleMeetupNotAttended(
-  event: MeetupNotAttendedEvent
+  event: MeetupNotAttendedEvent,
+  ctx?: SubscriberContext
 ): Promise<void> {
-  await dispatch(buildMeetupNotAttendedRecipes(event));
+  await dispatch(buildMeetupNotAttendedRecipes(event), {
+    eventId: ctx?.eventId,
+  });
 }
 
 export async function handleMessagingOptInPrompted(
-  event: MessagingOptInPromptedEvent
+  event: MessagingOptInPromptedEvent,
+  ctx?: SubscriberContext
 ): Promise<void> {
-  await dispatch(buildMessagingOptInPromptedRecipes(event));
+  await dispatch(buildMessagingOptInPromptedRecipes(event), {
+    eventId: ctx?.eventId,
+  });
 }
 
 export async function handleMessagingNudge(
-  event: MessagingNudgeNeededEvent
+  event: MessagingNudgeNeededEvent,
+  ctx?: SubscriberContext
 ): Promise<void> {
-  await dispatch(buildMessagingNudgeRecipes(event));
+  await dispatch(buildMessagingNudgeRecipes(event), { eventId: ctx?.eventId });
 }
 
 export async function handleConversationOpened(
-  event: ConversationOpenedEvent
+  event: ConversationOpenedEvent,
+  ctx?: SubscriberContext
 ): Promise<void> {
-  await dispatch(buildConversationOpenedRecipes(event));
+  await dispatch(buildConversationOpenedRecipes(event), {
+    eventId: ctx?.eventId,
+  });
 }
 
 export async function handleMessagingDeclineOutcome(
-  event: MessagingDeclineOutcomeEvent
+  event: MessagingDeclineOutcomeEvent,
+  ctx?: SubscriberContext
 ): Promise<void> {
-  await dispatch(buildMessagingDeclineOutcomeRecipes(event));
+  await dispatch(buildMessagingDeclineOutcomeRecipes(event), {
+    eventId: ctx?.eventId,
+  });
 }
 
 export async function handleMessageSent(
-  event: MessageSentEvent
+  event: MessageSentEvent,
+  ctx?: SubscriberContext
 ): Promise<void> {
   if (event.recipientIsPresent) {
     return;
   }
-  await dispatch(buildMessageSentRecipes(event));
+  await dispatch(buildMessageSentRecipes(event), { eventId: ctx?.eventId });
 }
 
-async function handleStudentWarned(event: StudentWarnedEvent): Promise<void> {
-  await dispatch(buildStudentWarnedRecipes(event));
+async function handleStudentWarned(
+  event: StudentWarnedEvent,
+  ctx?: SubscriberContext
+): Promise<void> {
+  await dispatch(buildStudentWarnedRecipes(event), { eventId: ctx?.eventId });
 }
 
 async function handleStudentSuspendedNotify(
-  event: StudentSuspendedEvent
+  event: StudentSuspendedEvent,
+  ctx?: SubscriberContext
 ): Promise<void> {
-  await dispatch(buildStudentSuspendedNotifyRecipes(event));
+  await dispatch(buildStudentSuspendedNotifyRecipes(event), {
+    eventId: ctx?.eventId,
+  });
 }
 
 async function handleSuspensionLifted(
-  event: SuspensionLiftedEvent
+  event: SuspensionLiftedEvent,
+  ctx?: SubscriberContext
 ): Promise<void> {
-  await dispatch(buildSuspensionLiftedRecipes(event));
+  await dispatch(buildSuspensionLiftedRecipes(event), {
+    eventId: ctx?.eventId,
+  });
 }
 
 async function handleStudentRemovedNotify(
-  event: StudentRemovedEvent
+  event: StudentRemovedEvent,
+  ctx?: SubscriberContext
 ): Promise<void> {
-  await dispatch(buildStudentRemovedNotifyRecipes(event));
+  await dispatch(buildStudentRemovedNotifyRecipes(event), {
+    eventId: ctx?.eventId,
+  });
 }
 
 async function handleProposalsCancelledByCascade(
-  event: ProposalsCancelledByCascadeEvent
+  event: ProposalsCancelledByCascadeEvent,
+  ctx?: SubscriberContext
 ): Promise<void> {
   if (event.peerIds.length === 0) {
     return;
   }
-  await dispatch(buildProposalCancelledRecipes(event.peerIds));
+  await dispatch(buildProposalCancelledRecipes(event.peerIds), {
+    eventId: ctx?.eventId,
+  });
+}
+
+async function handleMeetupReminderDue(
+  event: MeetupReminderDueEvent,
+  ctx?: SubscriberContext
+): Promise<void> {
+  await dispatch(buildMeetupReminderRecipes(event), { eventId: ctx?.eventId });
+}
+
+async function handleAttendancePromptDue(
+  event: AttendancePromptDueEvent,
+  ctx?: SubscriberContext
+): Promise<void> {
+  await dispatch(buildAttendancePromptRecipes(event), {
+    eventId: ctx?.eventId,
+  });
+}
+
+async function handleMeetupExpired(
+  event: MeetupExpiredEvent,
+  ctx?: SubscriberContext
+): Promise<void> {
+  await dispatch(buildMeetupExpiredRecipes(event), { eventId: ctx?.eventId });
+}
+
+async function handleMatchRequestExpired(
+  event: MatchRequestExpiredEvent,
+  ctx?: SubscriberContext
+): Promise<void> {
+  await dispatch(buildMatchRequestExpiredRecipes(event), {
+    eventId: ctx?.eventId,
+  });
 }
 
 /** A subscriber with a stable `notifications.<id>` id. */
 function on<K extends DomainEventName>(
   event: K,
   id: string,
-  handle: (payload: DomainEventMap[K]) => Promise<void>
+  handle: (payload: DomainEventMap[K], ctx: SubscriberContext) => Promise<void>
 ): Subscriber<K> {
   return { id: `notifications.${id}`, event, handle };
 }
@@ -282,4 +383,8 @@ export const notificationSubscribers: SubscriberMap = [
     "proposalsCancelledByCascade",
     handleProposalsCancelledByCascade
   ),
+  on("MeetupReminderDue", "meetupReminderDue", handleMeetupReminderDue),
+  on("AttendancePromptDue", "attendancePromptDue", handleAttendancePromptDue),
+  on("MeetupExpired", "meetupExpired", handleMeetupExpired),
+  on("MatchRequestExpired", "matchRequestExpired", handleMatchRequestExpired),
 ];

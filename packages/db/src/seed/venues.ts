@@ -1,3 +1,4 @@
+import type { Db } from "../index";
 import { db } from "../index";
 import { venue } from "../schema";
 
@@ -58,16 +59,16 @@ const venues = [
   },
 ];
 
-export async function seedVenues() {
+export async function seedVenues(database: Db = db) {
   console.log("Seeding venues...");
 
-  const existing = await db.select({ id: venue.id }).from(venue).limit(1);
+  const existing = await database.select({ id: venue.id }).from(venue).limit(1);
 
   if (existing.length > 0) {
     console.log("Venues already exist, skipping.");
     return;
   }
 
-  await db.insert(venue).values(venues);
+  await database.insert(venue).values(venues);
   console.log(`Inserted ${venues.length} venues.`);
 }

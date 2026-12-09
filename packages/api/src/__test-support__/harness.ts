@@ -26,19 +26,11 @@ import type { DrainResult } from "../outbox/relay";
 import { drainOnce } from "../outbox/relay";
 
 /**
- * moderatorProcedure reads the MODERATOR_EMAILS allowlist ONCE, when
- * `packages/api/src/index.ts` first evaluates. The harness is imported before
- * any router in every integration test file, so registering the test
- * moderator email here guarantees `buildSessionContext(id, TEST_MODERATOR_EMAIL)`
- * sessions pass the moderator gate regardless of test-file ordering.
+ * Sessions built with this email carry `role: "moderator"` (see
+ * `buildSessionContext`), so they pass `moderatorProcedure` like a user whose
+ * `user.role` column is `moderator`.
  */
 export const TEST_MODERATOR_EMAIL = "moderator@test.example.com";
-process.env.MODERATOR_EMAILS = [
-  process.env.MODERATOR_EMAILS,
-  TEST_MODERATOR_EMAIL,
-]
-  .filter(Boolean)
-  .join(",");
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = join(HERE, "../../../db/src/migrations");
@@ -57,6 +49,15 @@ function buildMemoryDb(): IMemoryDb {
     name: "now",
     returns: DataType.timestamp,
     implementation: () => new Date(),
+    impure: true,
+  });
+  // commitAndEmit wakes the worker with `pg_notify('outbox_event', '')`;
+  // nothing listens in tests.
+  mem.public.registerFunction({
+    name: "pg_notify",
+    args: [DataType.text, DataType.text],
+    returns: DataType.text,
+    implementation: () => null,
     impure: true,
   });
 
@@ -175,6 +176,8 @@ const testDb = drizzle(pool, { schema });
 mock.module("@sip-and-speak/db", () => ({
   db: testDb,
   createDb: () => testDb,
+  configureDb: () => undefined,
+  getDb: () => testDb,
 }));
 
 export { memDb, testDb };
@@ -287,6 +290,7 @@ export function buildSessionContext(
         name: email,
         emailVerified: true,
         image: null,
+        role: email === TEST_MODERATOR_EMAIL ? "moderator" : "student",
         createdAt: new Date(),
         updatedAt: new Date(),
       },

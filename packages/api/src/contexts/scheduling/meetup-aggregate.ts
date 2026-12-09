@@ -56,7 +56,11 @@ export type MeetupEventName =
   | "MeetupRescheduleDeclined"
   | "AttendanceReported"
   | "SipAndSpeakMomentCompleted"
-  | "MeetupNotAttended";
+  | "MeetupNotAttended"
+  | "MeetupReminderDue"
+  | "AttendancePromptDue"
+  | "MeetupExpired"
+  | "MeetupClosedUnreported";
 
 export interface DomainEventToEmit {
   name: MeetupEventName;
@@ -80,6 +84,20 @@ export class MeetupRuleError extends Error {
 }
 
 const MAX_ROUND = 5;
+
+/**
+ * A time-based job is stale when the meetup moved on since it was scheduled:
+ * a different status, or a reschedule changed the time the job is pinned to.
+ */
+function isAtScheduledTime(
+  state: MeetupSnapshot,
+  jobScheduledAt: Date
+): boolean {
+  return (
+    state.status === "confirmed" &&
+    state.scheduledAt.getTime() === jobScheduledAt.getTime()
+  );
+}
 
 function ensureParticipant(s: MeetupSnapshot, actorId: string): void {
   if (s.proposerId !== actorId && s.receiverId !== actorId) {
@@ -709,6 +727,130 @@ export const Meetup = {
       },
       outcome,
       events,
+    };
+  },
+  // ── Time-based transitions (job handlers, packages/api/src/jobs) ─────────
+  // Each returns null when the job is stale, so a late, repeated or
+  // superseded job does nothing.
+
+  /** Reminder before a confirmed meetup, for both students. */
+  remind(
+    state: MeetupSnapshot,
+    args: { jobScheduledAt: Date; venueName: string; now: Date }
+  ): { events: DomainEventToEmit[] } | null {
+    if (
+      !isAtScheduledTime(state, args.jobScheduledAt) ||
+      state.scheduledAt <= args.now
+    ) {
+      return null;
+    }
+    return {
+      events: [
+        {
+          name: "MeetupReminderDue",
+          payload: {
+            meetupId: state.id,
+            studentAId: state.proposerId,
+            studentBId: state.receiverId,
+            venueName: args.venueName,
+            scheduledAt: state.scheduledAt,
+          },
+        },
+      ],
+    };
+  },
+
+  /** Ask the students who have not reported yet how the meetup went. */
+  promptAttendance(
+    state: MeetupSnapshot,
+    args: {
+      jobScheduledAt: Date;
+      existingReports: AttendanceReportSnapshot[];
+    }
+  ): { events: DomainEventToEmit[] } | null {
+    if (!isAtScheduledTime(state, args.jobScheduledAt)) {
+      return null;
+    }
+    const reported = new Set(args.existingReports.map((r) => r.studentId));
+    const studentIds = [state.proposerId, state.receiverId].filter(
+      (id) => !reported.has(id)
+    );
+    if (studentIds.length === 0) {
+      return null;
+    }
+    return {
+      events: [
+        {
+          name: "AttendancePromptDue",
+          payload: {
+            meetupId: state.id,
+            scheduledAt: state.scheduledAt,
+            studentIds,
+          },
+        },
+      ],
+    };
+  },
+
+  /**
+   * Close a proposal nobody answered (pending → cancelled). Pinned to the
+   * proposal round: a counter-proposal starts a new round with its own expiry.
+   */
+  expireProposal(
+    state: MeetupSnapshot,
+    args: { round: number; now: Date }
+  ): { state: MeetupSnapshot; events: DomainEventToEmit[] } | null {
+    if (state.status !== "pending" || state.round !== args.round) {
+      return null;
+    }
+    return {
+      state: { ...state, status: "cancelled" },
+      events: [
+        {
+          name: "MeetupExpired",
+          payload: {
+            meetupId: state.id,
+            proposerId: state.proposerId,
+            receiverId: state.receiverId,
+            expiredAt: args.now,
+          },
+        },
+      ],
+    };
+  },
+
+  /**
+   * Close a confirmed meetup whose outcome was never decided (confirmed →
+   * not_attended): nobody reported, or only one student reported attending.
+   */
+  closeUnreported(
+    state: MeetupSnapshot,
+    args: {
+      jobScheduledAt: Date;
+      existingReports: AttendanceReportSnapshot[];
+      now: Date;
+    }
+  ): { state: MeetupSnapshot; events: DomainEventToEmit[] } | null {
+    if (
+      !isAtScheduledTime(state, args.jobScheduledAt) ||
+      state.scheduledAt > args.now
+    ) {
+      return null;
+    }
+    return {
+      state: { ...state, status: "not_attended" },
+      events: [
+        {
+          name: "MeetupClosedUnreported",
+          payload: {
+            meetupId: state.id,
+            studentAId: state.proposerId,
+            studentBId: state.receiverId,
+            reportCount: args.existingReports.length,
+            closedAt: args.now,
+          },
+        },
+      ],
     };
   },
 };

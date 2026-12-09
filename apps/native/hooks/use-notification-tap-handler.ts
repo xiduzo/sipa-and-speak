@@ -48,9 +48,13 @@ function routeForNotification(data: NotificationData): string | null {
         ? `/propose-meetup?partnerId=${push.matchedWithUserId}`
         : null;
     case "match_declined":
+    case "match_request_expired":
     case "meetup_proposed":
       return "/suggestions";
     case "meetup_declined":
+    case "meetup_reminder":
+    case "meetup_attendance_prompt":
+    case "meetup_proposal_expired":
       return "/";
     case "message_received":
       return push.conversationId ? `/chat/${push.conversationId}` : null;

@@ -27,4 +27,19 @@ if grep -nE "^(export|\}).*from ['\"]\./schema|^export \{[^}]*\bschema\b|^export
 else
   echo "✔ packages/db/src/index.ts exports no tables"
 fi
+# npm packages are excluded from the dependency-cruiser graph, so this rule is a
+# grep: contexts schedule jobs through the JobQueue port
+# (packages/api/src/jobs/registry.ts); only the pg-boss adapter, its tests and
+# the server's composition root / worker import pg-boss.
+echo "▸ pg-boss-behind-the-job-port"
+offenders=$(grep -rlE "from ['\"]pg-boss['\"]|import\(['\"]pg-boss['\"]\)" packages apps --include='*.ts' --include='*.tsx' \
+  --exclude-dir=node_modules --exclude-dir=dist \
+  | grep -vE '^(packages/api/src/jobs/(pg-boss\.ts|__tests__/)|apps/server/src/(compose|worker)\.ts$)' || true)
+if [ -n "$offenders" ]; then
+  echo "$offenders" | sed 's/^/  error pg-boss-behind-the-job-port: /'
+  echo "  Schedule jobs through the JobQueue port (packages/api/src/jobs/registry.ts)."
+  status=1
+else
+  echo "✔ pg-boss is imported only behind the job port"
+fi
 exit $status

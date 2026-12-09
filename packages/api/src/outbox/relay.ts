@@ -21,10 +21,26 @@
  */
 import type { Db } from "@sip-and-speak/db";
 import { outboxEvent } from "@sip-and-speak/db/schema/platform";
-import { and, asc, eq, inArray, isNull, lt, lte, or } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  or,
+} from "drizzle-orm";
 import { inSequence } from "../lib/in-sequence";
 import type { EventBus } from "./bus";
 import { reviveDates } from "./payload";
+
+/**
+ * Postgres NOTIFY channel `commitAndEmit` signals on commit. The worker role
+ * LISTENs on it and drains at once; the 1 s poll stays as the fallback.
+ */
+export const OUTBOX_CHANNEL = "outbox_event";
 
 /** Failed deliveries after which a row is parked as dead. */
 export const MAX_ATTEMPTS = 8;
@@ -210,7 +226,8 @@ let activeRelay: RelayHandle | null = null;
  * overlap: a kick during a drain schedules exactly one follow-up drain, and a
  * full batch drains again immediately.
  *
- * In-process for now; a dedicated worker role will own it later.
+ * Runs in the worker role only (apps/server/src/worker.ts), which also kicks
+ * it on every `OUTBOX_CHANNEL` notification.
  */
 export function startRelay({
   db,
@@ -272,11 +289,35 @@ export function startRelay({
 
 /**
  * Process-wide nudge used by `commitAndEmit` after a commit. A no-op when no
- * relay runs in this process (tests, or a future api-only role) — the rows are
- * durable, so whichever relay polls next delivers them.
+ * relay runs in this process (tests, the api role) — the rows are durable, and
+ * the worker learns of them through NOTIFY or its next poll.
  */
 export const outboxRelay = {
   kick(): void {
     activeRelay?.kick();
   },
 };
+
+/** Processed rows older than this are deleted by `outbox.housekeeping`. */
+export const OUTBOX_RETENTION_DAYS = 30;
+
+/**
+ * Delete processed outbox rows older than `OUTBOX_RETENTION_DAYS`. Dead rows
+ * (`dead_at`) and pending rows are kept. Returns the number of rows deleted.
+ */
+export async function purgeProcessedOutbox(
+  database: Db,
+  now: Date = new Date()
+): Promise<number> {
+  const cutoff = new Date(now.getTime() - OUTBOX_RETENTION_DAYS * 86_400_000);
+  const deleted = await database
+    .delete(outboxEvent)
+    .where(
+      and(
+        isNotNull(outboxEvent.processedAt),
+        lt(outboxEvent.processedAt, cutoff)
+      )
+    )
+    .returning({ id: outboxEvent.id });
+  return deleted.length;
+}

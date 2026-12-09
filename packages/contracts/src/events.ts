@@ -51,6 +51,8 @@ export interface MeetupProposedEvent {
   proposedAt: Date;
   proposerId: string;
   receiverId: string;
+  /** The proposed meetup instant (UTC). `date`/`time` are its display form. */
+  scheduledAt: Date;
   time: string;
   venueName: string;
 }
@@ -61,6 +63,8 @@ export interface MeetupConfirmedEvent {
   meetupId: string;
   proposerId: string;
   receiverId: string;
+  /** The confirmed meetup instant (UTC). `date`/`time` are its display form. */
+  scheduledAt: Date;
   time: string;
   venueName: string;
 }
@@ -74,6 +78,8 @@ export interface MeetupCounterProposedEvent {
   /** The student who must now respond (new receiver after role swap) */
   newReceiverId: string;
   round: number;
+  /** The counter-proposed meetup instant (UTC). */
+  scheduledAt: Date;
   time: string;
   venueName: string;
 }
@@ -119,6 +125,8 @@ export interface MeetupRescheduleProposedEvent {
 export interface MeetupRescheduledEvent {
   meetupId: string;
   newDate: string;
+  /** The new meetup instant (UTC). `newDate`/`newTime` are its display form. */
+  newScheduledAt: Date;
   newTime: string;
   proposerId: string;
   receiverId: string;
@@ -258,6 +266,53 @@ export interface StudentRemovedEvent {
   targetId: string;
 }
 
+// ── Time-based events, recorded by job handlers (packages/api/src/jobs) ──
+
+// Scheduling: 24 h before a confirmed meetup. Both students get a reminder.
+export interface MeetupReminderDueEvent {
+  date: string;
+  meetupId: string;
+  scheduledAt: Date;
+  studentAId: string;
+  studentBId: string;
+  time: string;
+  venueName: string;
+}
+
+// Scheduling: 2 h after a confirmed meetup. `studentIds` are the participants
+// who have not reported attendance yet.
+export interface AttendancePromptDueEvent {
+  meetupId: string;
+  scheduledAt: Date;
+  studentIds: string[];
+}
+
+// Scheduling: a pending proposal got no answer in time and was closed.
+export interface MeetupExpiredEvent {
+  expiredAt: Date;
+  meetupId: string;
+  proposerId: string;
+  receiverId: string;
+}
+
+// Scheduling: a confirmed meetup still had no decided outcome a week after its
+// time. It is closed as `not_attended`; `reportCount` is 0 or 1.
+export interface MeetupClosedUnreportedEvent {
+  closedAt: Date;
+  meetupId: string;
+  reportCount: number;
+  studentAId: string;
+  studentBId: string;
+}
+
+// Matching: a pending match request got no answer in time.
+export interface MatchRequestExpiredEvent {
+  expiredAt: Date;
+  matchRequestId: string;
+  receiverId: string;
+  requesterId: string;
+}
+
 // #447/#446 — a Student soft-deleted their own account. Identity records it;
 // Scheduling (cancel active proposals) and Conversation (close open
 // conversations) each clean up their own data in a subscriber.
@@ -288,19 +343,24 @@ export interface StudentProfileUpdatedEvent {
 /** Event name → payload. */
 export interface DomainEventMap {
   AccountDeleted: AccountDeletedEvent;
+  AttendancePromptDue: AttendancePromptDueEvent;
   AttendanceReported: AttendanceReportedEvent;
   ConversationOpened: ConversationOpenedEvent;
   InterestProfileUpdated: InterestProfileUpdatedEvent;
   LanguageProfileUpdated: LanguageProfileUpdatedEvent;
   MatchRequestAccepted: MatchRequestAcceptedEvent;
   MatchRequestDeclined: MatchRequestDeclinedEvent;
+  MatchRequestExpired: MatchRequestExpiredEvent;
   MatchRequestSent: MatchRequestSentEvent;
   MeetupCancelled: MeetupCancelledEvent;
+  MeetupClosedUnreported: MeetupClosedUnreportedEvent;
   MeetupConfirmed: MeetupConfirmedEvent;
   MeetupCounterProposed: MeetupCounterProposedEvent;
   MeetupDeclined: MeetupDeclinedEvent;
+  MeetupExpired: MeetupExpiredEvent;
   MeetupNotAttended: MeetupNotAttendedEvent;
   MeetupProposed: MeetupProposedEvent;
+  MeetupReminderDue: MeetupReminderDueEvent;
   MeetupRescheduleDeclined: MeetupRescheduleDeclinedEvent;
   MeetupRescheduled: MeetupRescheduledEvent;
   MeetupRescheduleProposed: MeetupRescheduleProposedEvent;

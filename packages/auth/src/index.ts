@@ -1,6 +1,6 @@
 import { expo } from "@better-auth/expo";
 import { checkout, polar, portal } from "@polar-sh/better-auth";
-import { createDb } from "@sip-and-speak/db";
+import { db } from "@sip-and-speak/db";
 import * as schema from "@sip-and-speak/db/schema/auth";
 import { env } from "@sip-and-speak/env/server";
 import { betterAuth } from "better-auth";
@@ -15,14 +15,27 @@ import { polarClient } from "./lib/payments";
 const resend = env.RESEND_API_KEY ? new Resend(env.RESEND_API_KEY) : null;
 
 export function createAuth() {
-  const db = createDb();
-
+  // `db` resolves the client the composition root configured (apps/server
+  // compose.ts) on first use, so auth shares the one pool.
   return betterAuth({
     database: drizzleAdapter(db, {
       provider: "pg",
 
       schema,
     }),
+    user: {
+      additionalFields: {
+        // Authorization role ("student" | "moderator"). `input: false`: no
+        // client can set it at sign-up or through updateUser. Set server-side
+        // only — `ensureModeratorRoles` bootstraps it from MODERATOR_EMAILS.
+        role: {
+          type: "string",
+          required: false,
+          defaultValue: "student",
+          input: false,
+        },
+      },
+    },
     databaseHooks: {
       session: {
         create: {

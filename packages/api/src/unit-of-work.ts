@@ -5,7 +5,8 @@ import type {
 import type { Db } from "@sip-and-speak/db";
 import { db } from "@sip-and-speak/db";
 import { outboxEvent } from "@sip-and-speak/db/schema/platform";
-import { outboxRelay } from "./outbox/relay";
+import { sql } from "drizzle-orm";
+import { OUTBOX_CHANNEL, outboxRelay } from "./outbox/relay";
 
 /**
  * A domain event captured during a unit of work. Written to the outbox inside
@@ -45,9 +46,12 @@ export type Queryable = Db | Tx;
  *   - the events commit or roll back with them — a committed state change
  *     always has its events, a rolled-back one never does.
  *
- * Delivery is the relay's job (`outbox/relay.ts`): after the commit we only
- * nudge it (`outboxRelay.kick()`) for low latency; subscribers run outside the
- * request, at-least-once, with retries.
+ * Delivery is the relay's job (`outbox/relay.ts`), which runs in the worker
+ * role. For low latency the transaction also sends `pg_notify(OUTBOX_CHANNEL)`
+ * — Postgres delivers it only on commit, and the worker LISTENs and drains at
+ * once — and after the commit we `outboxRelay.kick()` a relay running in THIS
+ * process (none in the api role, so a no-op there). Subscribers run outside
+ * the request, at-least-once, with retries.
  */
 export function commitAndEmit<T>(work: UnitOfWork<T>): Promise<T> {
   return commitAndEmitOn(db, work);
@@ -79,6 +83,7 @@ export async function commitAndEmitOn<T>(
           occurredAt: new Date(base + i),
         }))
       );
+      await tx.execute(sql`select pg_notify(${OUTBOX_CHANNEL}, '')`);
     }
     return { result: value, hasEvents: events.length > 0 };
   });
