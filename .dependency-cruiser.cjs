@@ -37,6 +37,14 @@ module.exports = {
       to: { pathNot: "^packages/contracts/" },
     },
     {
+      name: "notifications-never-imports-api",
+      severity: "error",
+      comment:
+        "Notifications reacts to domain events through Subscribers typed with @sip-and-speak/contracts; the outbox relay in api calls it, never the other way round. Importing api would recreate the cycle the outbox removed.",
+      from: { path: "^packages/notifications/" },
+      to: { path: "^packages/api/" },
+    },
+    {
       name: "clients-only-type-import-server",
       severity: "error",
       comment:
