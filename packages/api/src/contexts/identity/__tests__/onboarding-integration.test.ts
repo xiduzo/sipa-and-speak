@@ -17,6 +17,9 @@ import {
 } from "../../../__test-support__/harness";
 import { appRouter } from "../../../routers";
 
+const INCOMPLETE_RE = /incomplete/u;
+const AT_LEAST_ONE_LANGUAGE_IN_RE = /at least one language in this category/u;
+
 const USER_ID = "u-onb";
 
 async function seedUser(
@@ -101,7 +104,7 @@ describe("onboarding integration — submitProfile", () => {
   it("rejects with BAD_REQUEST when profile data incomplete", async () => {
     await seedUser({ name: "Ada", surname: "Lovelace" });
     const caller = appRouter.createCaller(buildSessionContext(USER_ID));
-    await expect(caller.profile.submitProfile()).rejects.toThrow(/incomplete/u);
+    await expect(caller.profile.submitProfile()).rejects.toThrow(INCOMPLETE_RE);
   });
 
   it("emits ProfileCompleted on first successful submit", async () => {
@@ -159,7 +162,7 @@ describe("profile integration — removeLanguage min-one guard", () => {
     const caller = appRouter.createCaller(buildSessionContext(USER_ID));
     await expect(
       caller.profile.removeLanguage({ language: "en", type: "spoken" })
-    ).rejects.toThrow(/at least one language in this category/u);
+    ).rejects.toThrow(AT_LEAST_ONE_LANGUAGE_IN_RE);
 
     const remaining = await db.select().from(userLanguage);
     expect(
@@ -187,7 +190,7 @@ describe("profile integration — removeLanguage min-one guard", () => {
     const caller = appRouter.createCaller(buildSessionContext(USER_ID));
     await expect(
       caller.profile.removeLanguage({ language: "nl", type: "learning" })
-    ).rejects.toThrow(/at least one language in this category/u);
+    ).rejects.toThrow(AT_LEAST_ONE_LANGUAGE_IN_RE);
   });
 
   it("allows removing one when several remain in the category", async () => {

@@ -6,6 +6,7 @@ import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MatchCard } from "@/components/match-card";
+import { colors } from "@/lib/colors";
 import { getLanguageFlag } from "@/utils/language-flags";
 import { trpc } from "@/utils/trpc";
 
@@ -50,7 +51,7 @@ function EmptyDeck({
               style={{
                 width: 64,
                 height: 64,
-                backgroundColor: "#FFFFFF",
+                backgroundColor: colors.white,
               }}
             >
               <Text style={{ fontSize: 28 }}>
@@ -70,7 +71,7 @@ function EmptyDeck({
                 height: 64,
                 borderWidth: 2,
                 borderStyle: "dashed",
-                borderColor: "rgba(0,0,0,0.25)",
+                borderColor: colors.black25,
               }}
               testID="empty-deck-pending-slot"
             >
@@ -108,7 +109,7 @@ function EmptyDeck({
       {/* Status band */}
       <View
         className="flex-row items-center px-6 py-3"
-        style={{ backgroundColor: "#FFFFFF", gap: 8 }}
+        style={{ backgroundColor: colors.white, gap: 8 }}
       >
         <View
           style={{
@@ -185,15 +186,19 @@ export default function MatchModalScreen() {
   }
 
   const current = partners[index];
-  const isLoading = discoverQuery.isPending || profileQuery.isPending;
+  const isLoading =
+    discoverQuery.status === "pending" || profileQuery.status === "pending";
 
-  return (
-    <View className="bg-background flex-1">
-      {isLoading ? (
+  const renderDeck = () => {
+    if (isLoading) {
+      return (
         <View className="flex-1 items-center justify-center">
           <Spinner />
         </View>
-      ) : current ? (
+      );
+    }
+    if (current) {
+      return (
         <MatchCard
           candidate={current}
           onAccept={() => setIndex((i) => i + 1)}
@@ -202,16 +207,23 @@ export default function MatchModalScreen() {
           }
           onDecline={() => setIndex((i) => i + 1)}
         />
-      ) : (
-        <EmptyDeck
-          isRefreshing={discoverQuery.isFetching}
-          onRefresh={() => {
-            setIndex(0);
-            void discoverQuery.refetch();
-          }}
-          yourLanguage={yourLanguage}
-        />
-      )}
+      );
+    }
+    return (
+      <EmptyDeck
+        isRefreshing={discoverQuery.isFetching}
+        onRefresh={() => {
+          setIndex(0);
+          void discoverQuery.refetch();
+        }}
+        yourLanguage={yourLanguage}
+      />
+    );
+  };
+
+  return (
+    <View className="bg-background flex-1">
+      {renderDeck()}
 
       <Pressable
         accessibilityLabel="Close"
@@ -222,7 +234,7 @@ export default function MatchModalScreen() {
           right: 16,
           width: 40,
           height: 40,
-          backgroundColor: "rgba(255,255,255,0.85)",
+          backgroundColor: colors.white85,
         }}
         testID="close-deck"
       >

@@ -5,6 +5,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react-native";
 import type React from "react";
+import RespondMeetupScreen from "../app/respond-meetup";
 
 // ── Router mock ───────────────────────────────────────────────────────────────
 
@@ -99,8 +100,6 @@ jest.mock("@/utils/trpc", () => ({
   },
   queryClient: { invalidateQueries: mockInvalidate },
 }));
-
-import RespondMeetupScreen from "../app/respond-meetup";
 
 function renderWithQuery(ui: React.ReactElement) {
   const client = new QueryClient({

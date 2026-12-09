@@ -1,4 +1,3 @@
-import { relations } from "drizzle-orm";
 import {
   boolean,
   doublePrecision,
@@ -133,27 +132,3 @@ export const userDeviceToken = pgTable(
     ),
   ]
 );
-
-export const languageProfileRelations = relations(
-  languageProfile,
-  ({ one }) => ({
-    user: one(user, {
-      fields: [languageProfile.userId],
-      references: [user.id],
-    }),
-  })
-);
-
-export const userLanguageRelations = relations(userLanguage, ({ one }) => ({
-  user: one(user, {
-    fields: [userLanguage.userId],
-    references: [user.id],
-  }),
-}));
-
-export const userInterestRelations = relations(userInterest, ({ one }) => ({
-  user: one(user, {
-    fields: [userInterest.userId],
-    references: [user.id],
-  }),
-}));

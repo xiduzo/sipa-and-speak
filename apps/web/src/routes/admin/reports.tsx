@@ -34,11 +34,15 @@ function reasonLabel(reason: string): string {
 }
 
 function AdminReportsScreen() {
-  const { data: reports = [], isLoading } = useQuery(
-    trpc.moderation.listAllFlags.queryOptions()
-  );
+  const {
+    data: reports = [],
+    status,
+    fetchStatus,
+  } = useQuery(trpc.moderation.listAllFlags.queryOptions());
 
-  if (isLoading) {
+  // Equivalent to react-query's `isLoading`; spelled out because Biome's type
+  // inference misreads the destructured flag as always false.
+  if (status === "pending" && fetchStatus === "fetching") {
     return <p className="text-muted-foreground p-6">Loading reports…</p>;
   }
 
@@ -89,11 +93,11 @@ function AdminReportsScreen() {
                     {" · reported by "}
                     {report.reporterName ?? "deleted user"}
                   </p>
-                  {report.detail && (
+                  {report.detail ? (
                     <p className="text-foreground/80 line-clamp-2 text-sm">
                       {report.detail}
                     </p>
-                  )}
+                  ) : null}
                 </div>
                 <time className="text-muted-foreground text-xs whitespace-nowrap">
                   {new Date(report.createdAt).toLocaleString()}

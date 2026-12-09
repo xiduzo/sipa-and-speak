@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { must } from "../../../lib/must";
 import type {
   FlagSnapshot,
   StudentAccountSnapshot,
@@ -7,6 +8,8 @@ import {
   ModerationRuleError,
   StudentAccount,
 } from "../student-account-aggregate";
+
+const FLAG_ALREADY_RESOLVED_RE = /Flag already resolved/u;
 
 const NOW = new Date("2030-06-01T10:00:00Z");
 const MOD = "mod-1";
@@ -44,8 +47,8 @@ describe("StudentAccount.suspend", () => {
     expect(status).toBe("suspended");
     expect(resolveFlag).toEqual({ flagId: "f-1", outcome: "suspended" });
     expect(events).toHaveLength(1);
-    expect(events[0]!.name).toBe("StudentSuspended");
-    expect(events[0]!.payload).toEqual({
+    expect(must(events[0]).name).toBe("StudentSuspended");
+    expect(must(events[0]).payload).toEqual({
       flagId: "f-1",
       targetId: "u-1",
       moderatorId: MOD,
@@ -60,7 +63,7 @@ describe("StudentAccount.suspend", () => {
       now: NOW,
     });
     expect(resolveFlag).toBeNull();
-    expect(events[0]!.payload.flagId).toBeNull();
+    expect(must(events[0]).payload.flagId).toBeNull();
   });
 
   it("rejects a missing flag with NOT_FOUND", () => {
@@ -154,7 +157,7 @@ describe("StudentAccount.suspend", () => {
         moderatorId: MOD,
         now: NOW,
       })
-    ).toThrow(/Flag already resolved/u);
+    ).toThrow(FLAG_ALREADY_RESOLVED_RE);
   });
 });
 
@@ -167,8 +170,8 @@ describe("StudentAccount.liftSuspension", () => {
     });
     expect(status).toBe("active");
     expect(events).toHaveLength(1);
-    expect(events[0]!.name).toBe("SuspensionLifted");
-    expect(events[0]!.payload).toEqual({
+    expect(must(events[0]).name).toBe("SuspensionLifted");
+    expect(must(events[0]).payload).toEqual({
       targetId: "u-1",
       moderatorId: MOD,
       liftedAt: NOW,
@@ -227,8 +230,8 @@ describe("StudentAccount.remove", () => {
       outcome: "removed",
     });
     expect(transition.events).toHaveLength(1);
-    expect(transition.events[0]!.name).toBe("StudentRemoved");
-    expect(transition.events[0]!.payload).toEqual({
+    expect(must(transition.events[0]).name).toBe("StudentRemoved");
+    expect(must(transition.events[0]).payload).toEqual({
       flagId: "f-1",
       targetId: "u-1",
       moderatorId: MOD,
@@ -255,7 +258,7 @@ describe("StudentAccount.remove", () => {
     expect(transition.noop).toBe(false);
     if (!transition.noop) {
       expect(transition.resolveFlag).toBeNull();
-      expect(transition.events[0]!.payload.flagId).toBeNull();
+      expect(must(transition.events[0]).payload.flagId).toBeNull();
     }
   });
 

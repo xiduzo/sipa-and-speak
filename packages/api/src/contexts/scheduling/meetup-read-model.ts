@@ -185,9 +185,10 @@ export async function getConfirmedMeetupsForUser(userId: string) {
       rescheduleIsFromMe: row.meetup.rescheduleProposerId === userId,
       reschedule:
         row.meetup.rescheduleProposerId !== null &&
+        row.meetup.rescheduleVenueId !== null &&
         row.meetup.rescheduleScheduledAt
           ? {
-              venueId: row.meetup.rescheduleVenueId!,
+              venueId: row.meetup.rescheduleVenueId,
               scheduledAt: row.meetup.rescheduleScheduledAt,
             }
           : null,

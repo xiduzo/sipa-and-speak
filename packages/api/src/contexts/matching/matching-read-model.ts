@@ -136,13 +136,15 @@ export async function getRankedCandidates(
   }
 
   // Build candidate list (suspended users absent from userMap are excluded)
-  const candidates = otherProfiles
-    .filter((profile) => userMap.has(profile.userId))
-    .map((profile) => {
-      const langs = langByUser.get(profile.userId) ?? [];
-      const interests = interestByUser.get(profile.userId) ?? [];
-      const userInfo = userMap.get(profile.userId)!;
-      return {
+  const candidates = otherProfiles.flatMap((profile) => {
+    const userInfo = userMap.get(profile.userId);
+    if (!userInfo) {
+      return [];
+    }
+    const langs = langByUser.get(profile.userId) ?? [];
+    const interests = interestByUser.get(profile.userId) ?? [];
+    return [
+      {
         userId: profile.userId,
         name: userInfo.name ?? "Unknown",
         image: userInfo.image ?? null,
@@ -156,8 +158,9 @@ export async function getRankedCandidates(
           .filter((l) => l.type === "learning")
           .map((l) => l.language),
         interests: interests.map((i) => i.interest),
-      };
-    });
+      },
+    ];
+  });
 
   const scored = scoreCandidates(
     { spoken: mySpoken, learning: myLearning },

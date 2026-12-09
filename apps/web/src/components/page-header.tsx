@@ -18,21 +18,21 @@ export function PageHeader({
   return (
     <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        {eyebrow && (
+        {eyebrow ? (
           <p className="font-caveat text-primary text-2xl leading-none font-bold">
             {eyebrow}
           </p>
-        )}
+        ) : null}
         <h1 className="font-heading text-foreground mt-1 text-3xl font-extrabold tracking-tight">
           {title}
         </h1>
-        {description && (
+        {description ? (
           <p className="text-muted-foreground mt-2 max-w-prose text-sm">
             {description}
           </p>
-        )}
+        ) : null}
       </div>
-      {action && <div className="shrink-0">{action}</div>}
+      {action ? <div className="shrink-0">{action}</div> : null}
     </div>
   );
 }

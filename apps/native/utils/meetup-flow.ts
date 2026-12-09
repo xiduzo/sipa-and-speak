@@ -25,6 +25,8 @@ import {
 } from "@/lib/dates";
 
 /** All bookable half-hour slots from 08:00 to 20:00 (wall-clock in device tz). */
+const TIME_FORMAT_RE = /^\d{2}:\d{2}$/u;
+
 export const ALL_SLOTS = Array.from({ length: 25 }, (_, i) => {
   const totalMinutes = 8 * 60 + i * 30;
   const h = String(Math.floor(totalMinutes / 60)).padStart(2, "0");
@@ -59,7 +61,7 @@ export function timeFromDate(d: Date): string {
  * SHAPE only, not range — `combineLocal` is what rejects impossible values.
  */
 export function isValidTimeFormat(time: string): boolean {
-  return /^\d{2}:\d{2}$/u.test(time);
+  return TIME_FORMAT_RE.test(time);
 }
 
 /** The three default suggested slots: +1/+2/+4 days at 10:30/14:00/15:00. */

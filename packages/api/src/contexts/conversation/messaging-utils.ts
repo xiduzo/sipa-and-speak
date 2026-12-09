@@ -45,19 +45,20 @@ export function computeMarkReadAt(
 
 /**
  * #146 — Checks whether a sender is allowed to post in a conversation.
- * Returns `{ allowed: true }` or `{ allowed: false, error }`.
+ * Returns `{ allowed: true, conv }` (the narrowed conversation) or
+ * `{ allowed: false, error }`.
  */
-export function checkConversationAccess(
-  conv:
-    | {
-        user1Id: string;
-        user2Id: string;
-        status: "open" | "suspended" | "closed";
-      }
-    | undefined,
+export function checkConversationAccess<
+  C extends {
+    user1Id: string;
+    user2Id: string;
+    status: "open" | "suspended" | "closed";
+  },
+>(
+  conv: C | undefined,
   senderId: string
 ):
-  | { allowed: true }
+  | { allowed: true; conv: C }
   | {
       allowed: false;
       error:
@@ -75,7 +76,7 @@ export function checkConversationAccess(
   if (conv.status !== "open") {
     return { allowed: false, error: "CONVERSATION_NOT_OPEN" };
   }
-  return { allowed: true };
+  return { allowed: true, conv };
 }
 
 /**

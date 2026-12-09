@@ -8,12 +8,14 @@
  *     in-memory store's pruned token ids — no DB, drizzle, or fetch mocking.
  */
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
+import { must } from "@sip-and-speak/api/lib/must";
 import type { DeliveryTicket, NotificationDelivery } from "../delivery";
-import { InMemoryDelivery, setDelivery } from "../delivery";
+import { setDelivery } from "../delivery";
+import { InMemoryDelivery } from "../in-memory-delivery";
+import { InMemoryTokenStore } from "../in-memory-token-store";
 import type { Recipe, TokenRow } from "../recipe";
 import {
   dispatch,
-  InMemoryTokenStore,
   setTokenStore,
   staleTokenIds,
   toDeliveryMessages,
@@ -166,12 +168,12 @@ describe("dispatch", () => {
     ]);
 
     expect(delivery.sent).toHaveLength(1);
-    const batch = delivery.sent[0]!;
+    const batch = must(delivery.sent[0]);
     expect(batch.map((m) => m.to)).toEqual([
       "ExponentPushToken[a]",
       "ExponentPushToken[b]",
     ]);
-    expect(batch[0]!.title).toBe("Hello");
+    expect(must(batch[0]).title).toBe("Hello");
     expect(store.removed).toHaveLength(0);
   });
 

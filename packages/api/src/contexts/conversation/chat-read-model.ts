@@ -77,7 +77,7 @@ export async function listConversationsForUser(userId: string) {
         .limit(1);
 
       const lastMsg = lastMessage[0] ?? null;
-      const readEntry = readStatus[0];
+      const [readEntry] = readStatus;
       const hasUnread =
         lastMsg !== null &&
         (readEntry === undefined || lastMsg.createdAt > readEntry.lastReadAt);
@@ -117,39 +117,40 @@ export async function unreadCountForUser(userId: string) {
     return { count: 0 };
   }
 
-  let unreadCount = 0;
+  // Read-only per-conversation lookups — run them concurrently.
+  const unreadFlags = await Promise.all(
+    conversations.map(async (conv) => {
+      const lastMsg = await db
+        .select({ createdAt: message.createdAt })
+        .from(message)
+        .where(eq(message.conversationId, conv.id))
+        .orderBy(desc(message.createdAt))
+        .limit(1);
 
-  for (const conv of conversations) {
-    const lastMsg = await db
-      .select({ createdAt: message.createdAt })
-      .from(message)
-      .where(eq(message.conversationId, conv.id))
-      .orderBy(desc(message.createdAt))
-      .limit(1);
+      const [lastEntry] = lastMsg;
+      if (!lastEntry) {
+        return false;
+      }
 
-    const lastEntry = lastMsg[0];
-    if (!lastEntry) {
-      continue;
-    }
-
-    const readStatus = await db
-      .select({ lastReadAt: messageReadStatus.lastReadAt })
-      .from(messageReadStatus)
-      .where(
-        and(
-          eq(messageReadStatus.conversationId, conv.id),
-          eq(messageReadStatus.userId, userId)
+      const readStatus = await db
+        .select({ lastReadAt: messageReadStatus.lastReadAt })
+        .from(messageReadStatus)
+        .where(
+          and(
+            eq(messageReadStatus.conversationId, conv.id),
+            eq(messageReadStatus.userId, userId)
+          )
         )
-      )
-      .limit(1);
+        .limit(1);
 
-    const readEntry = readStatus[0];
-    if (readEntry === undefined || lastEntry.createdAt > readEntry.lastReadAt) {
-      unreadCount++;
-    }
-  }
+      const [readEntry] = readStatus;
+      return (
+        readEntry === undefined || lastEntry.createdAt > readEntry.lastReadAt
+      );
+    })
+  );
 
-  return { count: unreadCount };
+  return { count: unreadFlags.filter(Boolean).length };
 }
 
 /**

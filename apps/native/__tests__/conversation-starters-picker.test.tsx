@@ -18,6 +18,7 @@ import {
   waitFor,
 } from "@testing-library/react-native";
 import type React from "react";
+import ConversationStartersScreen from "../app/(tabs)/conversation-starters";
 
 const mockPush = jest.fn();
 
@@ -61,9 +62,6 @@ jest.mock("@/utils/trpc", () => ({
     },
   },
 }));
-
-// eslint-disable-next-line import/first
-import ConversationStartersScreen from "../app/(tabs)/conversation-starters";
 
 const ENTRY_POINT_TEST_ID = "conversation-starters-entry-point";
 const PICKER_TEST_ID = "card-language-picker";

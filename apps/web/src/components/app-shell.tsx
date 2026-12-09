@@ -198,7 +198,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       {/* Mobile drawer */}
-      {open && (
+      {open ? (
         <div className="fixed inset-0 z-50 lg:hidden">
           <button
             aria-label="Close menu"
@@ -219,7 +219,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <SidebarContent onNavigate={() => setOpen(false)} />
           </div>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

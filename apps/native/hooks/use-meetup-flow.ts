@@ -179,7 +179,7 @@ export function useProposeFlow({
   return {
     partnerName,
     venues,
-    venuesLoading: venuesQuery.isPending,
+    venuesLoading: venuesQuery.status === "pending",
     selectedVenueId,
     selectVenue,
     suggestions: suggestionCards,
@@ -403,7 +403,7 @@ export function useRespondFlow({
   }
 
   return {
-    isLoading: proposalQuery.isPending,
+    isLoading: proposalQuery.status === "pending",
     proposal,
     hasProposal: !!proposal && !!activeMeetupId,
     proposalScheduled,
@@ -413,7 +413,7 @@ export function useRespondFlow({
     startCounter,
     exitCounter,
     venues: venuesQuery.data ?? [],
-    venuesLoading: venuesQuery.isPending,
+    venuesLoading: venuesQuery.status === "pending",
     selectedVenueId,
     selectVenue,
     date,
@@ -513,7 +513,7 @@ export function useRescheduleFlow({
 
   return {
     venues: venuesQuery.data ?? [],
-    venuesLoading: venuesQuery.isPending,
+    venuesLoading: venuesQuery.status === "pending",
     venueId,
     selectVenue,
     date,

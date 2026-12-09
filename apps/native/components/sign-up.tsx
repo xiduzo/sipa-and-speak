@@ -127,6 +127,7 @@ export function SignUp() {
                 <form.Field name="name">
                   {(field) => (
                     <TextField>
+                      {/* biome-ignore lint/a11y/noLabelWithoutControl: React Native has no htmlFor; heroui-native TextField links this Label to its sibling Input via context. */}
                       <Label>Name</Label>
                       <Input
                         autoComplete="name"
@@ -148,6 +149,7 @@ export function SignUp() {
                 <form.Field name="email">
                   {(field) => (
                     <TextField>
+                      {/* biome-ignore lint/a11y/noLabelWithoutControl: React Native has no htmlFor; heroui-native TextField links this Label to its sibling Input via context. */}
                       <Label>Email</Label>
                       <Input
                         autoCapitalize="none"
@@ -172,6 +174,7 @@ export function SignUp() {
                 <form.Field name="password">
                   {(field) => (
                     <TextField>
+                      {/* biome-ignore lint/a11y/noLabelWithoutControl: React Native has no htmlFor; heroui-native TextField links this Label to its sibling Input via context. */}
                       <Label>Password</Label>
                       <Input
                         autoComplete="new-password"
@@ -197,7 +200,7 @@ export function SignUp() {
                   {isSubmitting ? (
                     <Spinner color="default" size="sm" />
                   ) : (
-                    <Button.Label>Create Account</Button.Label>
+                    "Create Account"
                   )}
                 </Button>
               </View>

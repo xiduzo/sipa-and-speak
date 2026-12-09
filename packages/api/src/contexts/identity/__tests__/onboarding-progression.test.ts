@@ -5,6 +5,11 @@ import {
   OnboardingRuleError,
 } from "../onboarding-progression";
 
+const INCOMPLETE_RE = /incomplete/u;
+const AT_LEAST_ONE_LANGUAGE_IN_RE = /at least one language in this category/u;
+const NATIVE_SPOKEN_LANGUAGE_S_AS_RE =
+  /native-spoken language\(s\) as learning: en/u;
+
 function snapshot(
   overrides: Partial<OnboardingSnapshot> = {}
 ): OnboardingSnapshot {
@@ -87,7 +92,7 @@ describe("OnboardingProgression.assertCanSubmit", () => {
   it("throws when no interest", () => {
     expect(() =>
       OnboardingProgression.assertCanSubmit(snapshot({ interestCount: 0 }))
-    ).toThrow(/incomplete/u);
+    ).toThrow(INCOMPLETE_RE);
   });
 });
 
@@ -98,7 +103,7 @@ describe("OnboardingProgression.assertCanRemoveLanguage", () => {
     ).toThrow(OnboardingRuleError);
     expect(() =>
       OnboardingProgression.assertCanRemoveLanguage("learning", 1)
-    ).toThrow(/at least one language in this category/u);
+    ).toThrow(AT_LEAST_ONE_LANGUAGE_IN_RE);
   });
 
   it("throws defensively when the category is already empty", () => {
@@ -133,7 +138,7 @@ describe("OnboardingProgression.assertNoNativeSpokenLearningConflict", () => {
         spoken: [{ language: "en", proficiency: "native" }],
         learning: [{ language: "en" }],
       })
-    ).toThrow(/native-spoken language\(s\) as learning: en/u);
+    ).toThrow(NATIVE_SPOKEN_LANGUAGE_S_AS_RE);
   });
 
   it("ignores non-native spoken proficiency", () => {

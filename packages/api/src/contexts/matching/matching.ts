@@ -24,6 +24,15 @@ function toTrpcError(err: unknown): never {
   throw err;
 }
 
+/** Run a pure aggregate decision, translating rule violations to TRPCError. */
+function decide<T>(fn: () => T): T {
+  try {
+    return fn();
+  } catch (err) {
+    return toTrpcError(err);
+  }
+}
+
 /** Load the MatchRequest snapshot the aggregate needs for status transitions. */
 async function loadMatchRequestSnapshot(
   id: string
@@ -307,7 +316,7 @@ export const matchingRouter = router({
         ),
       });
 
-      return { matchRequestStatus, isMatched: match != null };
+      return { matchRequestStatus, isMatched: match !== undefined };
     }),
 
   sendMatchRequest: protectedProcedure
@@ -345,25 +354,22 @@ export const matchingRouter = router({
             .where(eq(userLanguage.userId, requesterId)),
         ]);
 
-      let decision;
-      try {
-        decision = MatchRequest.send({
+      const decision = decide(() =>
+        MatchRequest.send({
           requesterId,
           requesterName: requesterRow[0]?.name ?? "Someone",
           receiverId: input.receiverId,
-          receiverExists: receiverProfile != null,
+          receiverExists: receiverProfile !== undefined,
           offeredLanguage:
             requesterLanguages.find((l) => l.type === "spoken")?.language ??
             null,
           targetedLanguage:
             requesterLanguages.find((l) => l.type === "learning")?.language ??
             null,
-          hasActiveRequest: existing != null,
+          hasActiveRequest: existing !== undefined,
           now: new Date(),
-        });
-      } catch (err) {
-        toTrpcError(err);
-      }
+        })
+      );
 
       const matchRequestId = await commitAndEmit(async (tx) => {
         const [created] = await tx
@@ -414,16 +420,13 @@ export const matchingRouter = router({
         .where(eq(user.id, receiverId))
         .limit(1);
 
-      let decision;
-      try {
-        decision = MatchRequest.accept(existing, {
+      const decision = decide(() =>
+        MatchRequest.accept(existing, {
           actorId: receiverId,
           receiverName: receiverRow?.name ?? "Someone",
           now: new Date(),
-        });
-      } catch (err) {
-        toTrpcError(err);
-      }
+        })
+      );
 
       // Marking the request accepted and creating the match commit together —
       // the aggregate hands both writes to one unit of work, so we can never get
@@ -466,15 +469,12 @@ export const matchingRouter = router({
         });
       }
 
-      let decision;
-      try {
-        decision = MatchRequest.decline(existing, {
+      const decision = decide(() =>
+        MatchRequest.decline(existing, {
           actorId: receiverId,
           now: new Date(),
-        });
-      } catch (err) {
-        toTrpcError(err);
-      }
+        })
+      );
 
       await commitAndEmit(async (tx) => {
         await tx
@@ -509,11 +509,7 @@ export const matchingRouter = router({
         });
       }
 
-      try {
-        MatchRequest.withdraw(existing, { actorId: requesterId });
-      } catch (err) {
-        toTrpcError(err);
-      }
+      decide(() => MatchRequest.withdraw(existing, { actorId: requesterId }));
 
       await commitAndEmit(async (tx) => {
         await tx.delete(matchRequest).where(eq(matchRequest.id, existing.id));
@@ -549,14 +545,20 @@ export const matchingRouter = router({
         ),
       });
 
-      try {
+      decide(() =>
         MatchRequest.unmatch({
           actorId: userId,
           partnerId: input.partnerId,
-          matchExists: match != null,
+          matchExists: match !== undefined,
+        })
+      );
+      if (!match) {
+        // Unreachable: unmatch() above already rejects a missing match with
+        // NOT_FOUND. Narrows `match` for the writes below.
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "You are not matched with this person.",
         });
-      } catch (err) {
-        toTrpcError(err);
       }
 
       // Voiding the request and dropping the match commit together.
@@ -564,15 +566,15 @@ export const matchingRouter = router({
         await tx
           .update(matchRequest)
           .set({ status: "voided" })
-          .where(eq(matchRequest.id, match!.matchRequestId));
-        await tx.delete(studentMatch).where(eq(studentMatch.id, match!.id));
+          .where(eq(matchRequest.id, match.matchRequestId));
+        await tx.delete(studentMatch).where(eq(studentMatch.id, match.id));
         return { result: undefined, events: [] };
       });
 
       console.info("[Unmatched]", {
         userId,
         partnerId: input.partnerId,
-        matchId: match!.id,
+        matchId: match.id,
       });
 
       return { success: true as const };

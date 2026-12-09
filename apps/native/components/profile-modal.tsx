@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LanguagePickerModal } from "@/components/language-picker-modal";
 import { authClient } from "@/lib/auth-client";
+import { colors } from "@/lib/colors";
 import { INTERESTS } from "@/utils/interest-labels";
 import { getLanguageFlag } from "@/utils/language-flags";
 import { pickAndEncodeProfilePicture } from "@/utils/profile-picture";
@@ -37,11 +38,23 @@ function SectionLabel({ children }: { children: string }) {
   return (
     <Text
       className="font-manrope-semi mb-3 text-[11px] tracking-[2px] uppercase"
-      style={{ color: "#8A7570" }}
+      style={{ color: colors.mutedText }}
     >
       {children}
     </Text>
   );
+}
+
+/** " (123)" from the iOS build number or Android version code, if any. */
+function buildNumberSuffix(): string | null {
+  const config = Constants.expoConfig;
+  if (config?.ios?.buildNumber) {
+    return ` (${config.ios.buildNumber})`;
+  }
+  if (config?.android?.versionCode) {
+    return ` (${config.android.versionCode})`;
+  }
+  return null;
 }
 
 interface ProfileModalProps {
@@ -52,7 +65,7 @@ interface ProfileModalProps {
 export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
   const insets = useSafeAreaInsets();
   const { toast } = useToast();
-  const { data: session } = authClient.useSession();
+  authClient.useSession();
 
   const profileQuery = useQuery(trpc.profile.getMyProfile.queryOptions());
 
@@ -81,7 +94,7 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
     }
     Updates.checkForUpdateAsync()
       .then(({ isAvailable }) => setUpdateAvailable(isAvailable))
-      .catch(() => {});
+      .catch(() => undefined);
   }, []);
 
   async function handleUpdate() {
@@ -102,7 +115,7 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
     if (!profileQuery.data) {
       return;
     }
-    const identity = profileQuery.data.identity;
+    const { identity } = profileQuery.data;
     const serverName = identity?.name ?? null;
     const serverSurname = identity?.surname ?? null;
     const serverImage = identity?.image ?? null;
@@ -258,7 +271,7 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
             <Pressable onPress={onDismiss}>
               <Text
                 className="font-manrope text-[14px]"
-                style={{ color: "#8A7570" }}
+                style={{ color: colors.mutedText }}
               >
                 Close
               </Text>
@@ -291,7 +304,7 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
                       borderRadius: 40,
                       borderWidth: 2.5,
                       borderColor: GOLD,
-                      backgroundColor: "#F5EFE8",
+                      backgroundColor: colors.brandInput,
                       alignItems: "center",
                       justifyContent: "center",
                     }}
@@ -304,7 +317,7 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
                 <View className="gap-1.5">
                   <Text
                     className="font-manrope-semi text-[11px] tracking-[1.8px] uppercase"
-                    style={{ color: "#8A7570" }}
+                    style={{ color: colors.mutedText }}
                   >
                     First name
                   </Text>
@@ -331,7 +344,7 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
                 <View className="gap-1.5">
                   <Text
                     className="font-manrope-semi text-[11px] tracking-[1.8px] uppercase"
-                    style={{ color: "#8A7570" }}
+                    style={{ color: colors.mutedText }}
                   >
                     Surname
                   </Text>
@@ -358,7 +371,7 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
                 {identity?.email ? (
                   <Text
                     className="font-manrope text-[13px]"
-                    style={{ color: "#8A7570" }}
+                    style={{ color: colors.mutedText }}
                   >
                     {identity.email}
                   </Text>
@@ -371,7 +384,7 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
               {spokenLanguages.length === 0 && (
                 <Text
                   className="font-manrope mb-3 text-[13px]"
-                  style={{ color: "#C0876A" }}
+                  style={{ color: colors.warningText }}
                 >
                   Add at least one spoken language to activate matching
                 </Text>
@@ -399,7 +412,7 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
                       >
                         <Text
                           className="font-manrope text-[13px]"
-                          style={{ color: "#C0876A" }}
+                          style={{ color: colors.warningText }}
                         >
                           Remove
                         </Text>
@@ -424,7 +437,7 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
                             backgroundColor:
                               sl.proficiency === lvl.value
                                 ? GOLD
-                                : "transparent",
+                                : colors.transparent,
                             borderWidth: 1.5,
                             borderColor:
                               sl.proficiency === lvl.value ? GOLD : BORDER,
@@ -435,8 +448,8 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
                             style={{
                               color:
                                 sl.proficiency === lvl.value
-                                  ? "#2C1810"
-                                  : "#8A7570",
+                                  ? colors.brandForeground
+                                  : colors.mutedText,
                             }}
                           >
                             {lvl.label}
@@ -446,7 +459,7 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
                             style={{
                               color:
                                 sl.proficiency === lvl.value
-                                  ? "#2C1810"
+                                  ? colors.brandForeground
                                   : BORDER,
                             }}
                           >
@@ -476,7 +489,7 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
               {learningLanguages.length === 0 && (
                 <Text
                   className="font-manrope mb-3 text-[13px]"
-                  style={{ color: "#C0876A" }}
+                  style={{ color: colors.warningText }}
                 >
                   Add at least one language you are learning to activate
                   matching
@@ -505,7 +518,7 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
                       >
                         <Text
                           className="font-manrope text-[13px]"
-                          style={{ color: "#C0876A" }}
+                          style={{ color: colors.warningText }}
                         >
                           Remove
                         </Text>
@@ -530,7 +543,7 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
                             backgroundColor:
                               ll.proficiency === lvl.value
                                 ? GOLD
-                                : "transparent",
+                                : colors.transparent,
                             borderWidth: 1.5,
                             borderColor:
                               ll.proficiency === lvl.value ? GOLD : BORDER,
@@ -541,8 +554,8 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
                             style={{
                               color:
                                 ll.proficiency === lvl.value
-                                  ? "#2C1810"
-                                  : "#8A7570",
+                                  ? colors.brandForeground
+                                  : colors.mutedText,
                             }}
                           >
                             {lvl.label}
@@ -552,7 +565,7 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
                             style={{
                               color:
                                 ll.proficiency === lvl.value
-                                  ? "#2C1810"
+                                  ? colors.brandForeground
                                   : BORDER,
                             }}
                           >
@@ -582,7 +595,7 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
                 <SectionLabel>Interests</SectionLabel>
                 <Text
                   className="font-manrope text-[13px]"
-                  style={{ color: "#8A7570" }}
+                  style={{ color: colors.mutedText }}
                 >
                   {savedInterests.length} / {MAX_INTERESTS}
                 </Text>
@@ -606,15 +619,17 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
                         paddingHorizontal: 16,
                         paddingVertical: 9,
                         borderRadius: 50,
-                        backgroundColor: selected ? "#2C1810" : "transparent",
+                        backgroundColor: selected
+                          ? colors.brandForeground
+                          : colors.transparent,
                         borderWidth: 1.5,
-                        borderColor: selected ? "#2C1810" : BORDER,
+                        borderColor: selected ? colors.brandForeground : BORDER,
                         opacity: atMax ? 0.4 : 1,
                       }}
                     >
                       <Text
                         className="font-manrope-semi text-[14px]"
-                        style={{ color: selected ? GOLD : "#5C4A3F" }}
+                        style={{ color: selected ? GOLD : colors.bodyText }}
                       >
                         {item.label}
                       </Text>
@@ -625,7 +640,7 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
               {savedInterests.length < MIN_INTERESTS && (
                 <Text
                   className="font-manrope mt-3 text-[13px]"
-                  style={{ color: "#C0876A" }}
+                  style={{ color: colors.warningText }}
                 >
                   Pick at least {MIN_INTERESTS} to activate matching
                 </Text>
@@ -634,7 +649,7 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
           </View>
 
           <View className="items-center gap-1 px-6 pt-8">
-            {updateAvailable && (
+            {updateAvailable ? (
               <Pressable
                 disabled={isUpdating}
                 onPress={handleUpdate}
@@ -647,26 +662,19 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
                   opacity: isUpdating ? 0.6 : 1,
                 }}
               >
-                <Text
-                  className="font-manrope-bold text-[14px]"
-                  style={{ color: "#2C1810" }}
-                >
+                <Text className="font-manrope-bold text-brand-foreground text-[14px]">
                   {isUpdating
                     ? "Updating…"
                     : "Update available — tap to restart"}
                 </Text>
               </Pressable>
-            )}
+            ) : null}
             <Text
               className="font-manrope text-[12px]"
               style={{ color: BORDER }}
             >
               v{Constants.expoConfig?.version}
-              {Constants.expoConfig?.ios?.buildNumber
-                ? ` (${Constants.expoConfig.ios.buildNumber})`
-                : Constants.expoConfig?.android?.versionCode
-                  ? ` (${Constants.expoConfig.android.versionCode})`
-                  : null}
+              {buildNumberSuffix()}
             </Text>
             {Updates.updateId ? (
               <Text
@@ -700,12 +708,12 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
                 borderRadius: 14,
                 alignItems: "center",
                 borderWidth: 1.5,
-                borderColor: "#E57373",
+                borderColor: colors.errorSoft,
               }}
             >
               <Text
                 className="font-manrope-semi text-[15px]"
-                style={{ color: "#E57373" }}
+                style={{ color: colors.errorSoft }}
               >
                 Sign out
               </Text>
@@ -736,7 +744,10 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
             >
               <Text
                 className="font-manrope text-[13px]"
-                style={{ color: "#B0463C", textDecorationLine: "underline" }}
+                style={{
+                  color: colors.destructiveLink,
+                  textDecorationLine: "underline",
+                }}
               >
                 {deleteAccountMutation.isPending
                   ? "Deleting…"
@@ -751,11 +762,13 @@ export function ProfileModal({ visible, onDismiss }: ProfileModalProps) {
         disabledLanguages={allSelectedLanguages}
         onClose={() => setAddingType(null)}
         onSelect={(lang) => {
-          upsertLangMutation.mutate({
-            language: lang,
-            type: addingType!,
-            proficiency: "beginner",
-          });
+          if (addingType) {
+            upsertLangMutation.mutate({
+              language: lang,
+              type: addingType,
+              proficiency: "beginner",
+            });
+          }
           setAddingType(null);
         }}
         title={

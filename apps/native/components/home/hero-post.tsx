@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { Alert, Pressable, Text, View } from "react-native";
-
+import { colors } from "@/lib/colors";
 import { queryClient, trpc } from "@/utils/trpc";
 import type { ConfirmedMeetup } from "./home-state";
 import { GOLD } from "./tokens";
@@ -75,9 +75,8 @@ export function HeroPost({
     if (conversationId) {
       return (
         <Pressable
-          className="mt-5 flex-row items-center justify-between rounded-2xl p-4"
+          className="mt-5 flex-row items-center justify-between rounded-2xl bg-white p-4"
           onPress={() => onOpenChat(conversationId)}
-          style={{ backgroundColor: "#FFFFFF" }}
           testID="chat-unlocked"
         >
           <View>
@@ -89,7 +88,7 @@ export function HeroPost({
             </Text>
             <Text
               className="font-manrope-bold mt-1"
-              style={{ fontSize: 16, color: "#1A1A1A" }}
+              style={{ fontSize: 16, color: colors.ink }}
             >
               Chat with {meetup.partner.name}
             </Text>
@@ -102,9 +101,8 @@ export function HeroPost({
     if (mine === null) {
       return (
         <Pressable
-          className="mt-5 flex-row items-center justify-between rounded-2xl p-4"
+          className="mt-5 flex-row items-center justify-between rounded-2xl bg-white p-4"
           onPress={() => onOpenLocked(meetup.meetupId)}
-          style={{ backgroundColor: "#FFFFFF" }}
           testID="opt-in-cta"
         >
           <View>
@@ -116,7 +114,7 @@ export function HeroPost({
             </Text>
             <Text
               className="font-manrope-bold mt-1"
-              style={{ fontSize: 16, color: "#1A1A1A" }}
+              style={{ fontSize: 16, color: colors.ink }}
             >
               Chat with {meetup.partner.name} 🔒
             </Text>
@@ -128,11 +126,7 @@ export function HeroPost({
 
     if (mine === "accept" && partner !== "accept" && partner !== "decline") {
       return (
-        <View
-          className="mt-5 rounded-2xl p-4"
-          style={{ backgroundColor: "#FFFFFF" }}
-          testID="opt-in-waiting"
-        >
+        <View className="mt-5 rounded-2xl bg-white p-4" testID="opt-in-waiting">
           <Text
             className="font-manrope-semi tracking-widest"
             style={{ fontSize: 11, color: DARK_GREEN }}
@@ -141,7 +135,7 @@ export function HeroPost({
           </Text>
           <Text
             className="font-manrope mt-1"
-            style={{ fontSize: 14, color: "#1A1A1A" }}
+            style={{ fontSize: 14, color: colors.ink }}
           >
             We&apos;ll let you know when {meetup.partner.name} accepts.
           </Text>
@@ -163,7 +157,7 @@ export function HeroPost({
           className="items-center justify-center rounded-full"
           style={{ width: 56, height: 56, backgroundColor: DARK_GREEN }}
         >
-          <Text style={{ fontSize: 26, color: "#FFFFFF" }}>✓</Text>
+          <Text style={{ fontSize: 26, color: colors.white }}>✓</Text>
         </View>
 
         <Text

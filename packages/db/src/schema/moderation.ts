@@ -1,4 +1,3 @@
-import { relations } from "drizzle-orm";
 import { index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 
@@ -70,16 +69,3 @@ export const userFlag = pgTable(
     index("user_flag_status_idx").on(table.status),
   ]
 );
-
-export const studentCommentRelations = relations(studentComment, ({ one }) => ({
-  author: one(user, {
-    fields: [studentComment.authorId],
-    references: [user.id],
-    relationName: "commentAuthor",
-  }),
-  target: one(user, {
-    fields: [studentComment.targetId],
-    references: [user.id],
-    relationName: "commentTarget",
-  }),
-}));

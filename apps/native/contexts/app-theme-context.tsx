@@ -52,7 +52,7 @@ export const AppThemeProvider = ({
       setTheme,
       toggleTheme,
     }),
-    [theme, isLight, isDark, setTheme, toggleTheme]
+    [theme, setTheme, toggleTheme]
   );
 
   return (

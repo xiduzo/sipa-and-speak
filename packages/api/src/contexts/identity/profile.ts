@@ -131,21 +131,54 @@ const partialProfileInput = z.object({
   interests: z.array(interestEnum).optional(),
 });
 
+/** Translate a rule violation from the aggregate into the matching TRPCError. */
+function toTrpcError(err: unknown): never {
+  if (err instanceof OnboardingRuleError) {
+    throw new TRPCError({ code: err.code, message: err.message });
+  }
+  throw err;
+}
+
+/** Run an onboarding rule check, translating rule violations to TRPCError. */
+function decide(fn: () => void): void {
+  try {
+    fn();
+  } catch (err) {
+    toTrpcError(err);
+  }
+}
+
+const PROFILE_FIELDS = [
+  "bio",
+  "university",
+  "age",
+  "latitude",
+  "longitude",
+] as const;
+
+/** The language-profile columns present in a partial update, in column order. */
+function pickProfileData(
+  input: Partial<Record<(typeof PROFILE_FIELDS)[number], unknown>>
+): Record<string, unknown> {
+  const profileData: Record<string, unknown> = {};
+  for (const key of PROFILE_FIELDS) {
+    if (input[key] !== undefined) {
+      profileData[key] = input[key];
+    }
+  }
+  return profileData;
+}
+
 function assertNoNativeSpokenLearningConflict(
   spokenLanguages: { language: string; proficiency: string }[],
   learningLanguages: { language: string }[]
 ) {
-  try {
+  decide(() =>
     OnboardingProgression.assertNoNativeSpokenLearningConflict({
       spoken: spokenLanguages,
       learning: learningLanguages,
-    });
-  } catch (err) {
-    if (err instanceof OnboardingRuleError) {
-      throw new TRPCError({ code: err.code, message: err.message });
-    }
-    throw err;
-  }
+    })
+  );
 }
 
 async function syncMatchingEligibility(userId: string): Promise<boolean> {
@@ -436,22 +469,7 @@ export const profileRouter = router({
           where: eq(languageProfile.userId, userId),
         });
 
-        const profileData: Record<string, unknown> = {};
-        if (input.bio !== undefined) {
-          profileData.bio = input.bio;
-        }
-        if (input.university !== undefined) {
-          profileData.university = input.university;
-        }
-        if (input.age !== undefined) {
-          profileData.age = input.age;
-        }
-        if (input.latitude !== undefined) {
-          profileData.latitude = input.latitude;
-        }
-        if (input.longitude !== undefined) {
-          profileData.longitude = input.longitude;
-        }
+        const profileData = pickProfileData(input);
 
         if (existing) {
           if (Object.keys(profileData).length > 0) {
@@ -530,7 +548,7 @@ export const profileRouter = router({
     const state = OnboardingProgression.evaluate(snapshot);
     return {
       complete: profile?.onboardingComplete ?? false,
-      hasProfile: profile !== null,
+      hasProfile: profile !== undefined,
       identityProfileComplete: state.identityComplete,
       // New surface: which phase the Student is in + what's still missing.
       phase: state.phase,
@@ -549,14 +567,7 @@ export const profileRouter = router({
       }),
     ]);
 
-    try {
-      OnboardingProgression.assertCanSubmit(snapshot);
-    } catch (err) {
-      if (err instanceof OnboardingRuleError) {
-        throw new TRPCError({ code: err.code, message: err.message });
-      }
-      throw err;
-    }
+    decide(() => OnboardingProgression.assertCanSubmit(snapshot));
 
     const wasAlreadyEligible = existing?.onboardingComplete ?? false;
 
@@ -694,17 +705,12 @@ export const profileRouter = router({
         (r) => r.language === input.language
       );
       if (removingExisting) {
-        try {
+        decide(() =>
           OnboardingProgression.assertCanRemoveLanguage(
             input.type,
             ofType.length
-          );
-        } catch (err) {
-          if (err instanceof OnboardingRuleError) {
-            throw new TRPCError({ code: err.code, message: err.message });
-          }
-          throw err;
-        }
+          )
+        );
       }
 
       await db

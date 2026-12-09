@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { Alert, Image, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { colors } from "@/lib/colors";
 import { getLanguageCode, getLanguageFlag } from "@/utils/language-flags";
 import { firstInitial, profileSections } from "@/utils/profile-presentation";
 import { trpc } from "@/utils/trpc";
@@ -47,10 +48,10 @@ export function MatchCard({
   });
 
   const matchPct = Math.round(candidate.score * 100);
-  const initial = firstInitial(candidate.name ?? "");
+  const initial = firstInitial(candidate.name);
   const compatible = new Set(candidate.compatibleLanguages ?? []);
   const sections = profileSections(candidate);
-  const partnerLabel = (candidate.name ?? "They").toUpperCase();
+  const partnerLabel = candidate.name.toUpperCase();
 
   function handleAccept() {
     sendRequestMutation.mutate(
@@ -89,7 +90,7 @@ export function MatchCard({
                 height: 64,
                 borderRadius: 32,
                 borderWidth: 2,
-                borderColor: "rgba(255,255,255,0.85)",
+                borderColor: colors.white85,
               }}
               testID="match-card-photo"
             />
@@ -101,8 +102,8 @@ export function MatchCard({
                 height: 64,
                 borderRadius: 32,
                 borderWidth: 2,
-                borderColor: "rgba(255,255,255,0.85)",
-                backgroundColor: "rgba(255,255,255,0.12)",
+                borderColor: colors.white85,
+                backgroundColor: colors.white12,
               }}
               testID="match-card-photo-placeholder"
             >
@@ -120,16 +121,16 @@ export function MatchCard({
               style={{ fontSize: 26, lineHeight: 30 }}
             >
               {candidate.name}
-              {candidate.age == null ? "" : `, ${candidate.age}`}
+              {typeof candidate.age === "number" ? `, ${candidate.age}` : ""}
             </Text>
-            {candidate.university && (
+            {candidate.university ? (
               <Text
                 className="font-manrope text-white"
                 style={{ fontSize: 13, opacity: 0.85, marginTop: 2 }}
               >
                 {candidate.university}
               </Text>
-            )}
+            ) : null}
           </View>
         </View>
 
@@ -157,7 +158,7 @@ export function MatchCard({
                   className="rounded-full px-3 py-1"
                   key={item.value}
                   style={{
-                    backgroundColor: isMatch ? GOLD : "rgba(255,255,255,0.18)",
+                    backgroundColor: isMatch ? GOLD : colors.white18,
                   }}
                   testID={
                     isMatch
@@ -169,7 +170,7 @@ export function MatchCard({
                     className="font-manrope-semi"
                     style={{
                       fontSize: 13,
-                      color: isMatch ? "#2C1810" : "#FFFFFF",
+                      color: isMatch ? colors.brandForeground : colors.white,
                     }}
                   >
                     {item.flag} {item.label}
@@ -202,9 +203,9 @@ export function MatchCard({
                     className="rounded-full px-3 py-1"
                     key={item.value}
                     style={{
-                      backgroundColor: isMatch ? GOLD : "transparent",
+                      backgroundColor: isMatch ? GOLD : colors.transparent,
                       borderWidth: 1.5,
-                      borderColor: isMatch ? GOLD : "rgba(255,255,255,0.55)",
+                      borderColor: isMatch ? GOLD : colors.white55,
                       borderStyle: isMatch ? "solid" : "dashed",
                     }}
                     testID={
@@ -217,7 +218,7 @@ export function MatchCard({
                       className="font-manrope-semi"
                       style={{
                         fontSize: 13,
-                        color: isMatch ? "#2C1810" : "#FFFFFF",
+                        color: isMatch ? colors.brandForeground : colors.white,
                       }}
                     >
                       {item.flag} {item.label}
@@ -231,11 +232,7 @@ export function MatchCard({
       </View>
 
       {/* Swap band — matching languages */}
-      <View
-        className="px-4 py-3"
-        style={{ backgroundColor: "#FFFFFF" }}
-        testID="match-overlap-band"
-      >
+      <View className="bg-white px-4 py-3" testID="match-overlap-band">
         <View className="flex-row items-center justify-between">
           <Text
             className="font-manrope-semi text-brand-muted-foreground tracking-widest"
@@ -340,7 +337,7 @@ export function MatchCard({
         className="flex-row items-center gap-3 px-6 pt-2"
         style={{ backgroundColor: CREAM, paddingBottom: insets.bottom + 16 }}
       >
-        {onBack && (
+        {onBack ? (
           <Pressable
             className="items-center justify-center"
             onPress={onBack}
@@ -348,7 +345,7 @@ export function MatchCard({
               width: 56,
               height: 56,
               borderRadius: 28,
-              backgroundColor: "#F0E5DA",
+              backgroundColor: colors.chipBg,
             }}
             testID="back-button"
           >
@@ -359,7 +356,7 @@ export function MatchCard({
               ←
             </Text>
           </Pressable>
-        )}
+        ) : null}
         <Pressable
           className="items-center justify-center"
           onPress={onDecline}
@@ -367,7 +364,7 @@ export function MatchCard({
             width: 56,
             height: 56,
             borderRadius: 28,
-            backgroundColor: "#F0E5DA",
+            backgroundColor: colors.chipBg,
           }}
           testID="decline-button"
         >

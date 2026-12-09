@@ -17,6 +17,7 @@ import {
 } from "@sip-and-speak/db/schema/conversation";
 
 import { resetDb } from "../../../__test-support__/harness";
+import { must } from "../../../lib/must";
 import {
   listConversationsForUser,
   unreadCountForUser,
@@ -70,15 +71,19 @@ describe("chat read model — listConversationsForUser", () => {
 
     // Sorted by last-message desc: carol (T2) before bob (T1).
     expect(result.map((c) => c.id)).toEqual(["conv-carol", "conv-bob"]);
-    expect(result[0]!.partner).toEqual({
+    expect(must(result[0]).partner).toEqual({
       id: "carol",
       name: "carol",
       image: null,
     });
-    expect(result[1]!.partner).toEqual({ id: "bob", name: "bob", image: null });
+    expect(must(result[1]).partner).toEqual({
+      id: "bob",
+      name: "bob",
+      image: null,
+    });
     // No read record for alice → both unread.
-    expect(result[0]!.hasUnread).toBe(true);
-    expect(result[1]!.hasUnread).toBe(true);
+    expect(must(result[0]).hasUnread).toBe(true);
+    expect(must(result[1]).hasUnread).toBe(true);
   });
 
   it("clears hasUnread once lastReadAt is at/after the last message", async () => {
@@ -100,7 +105,7 @@ describe("chat read model — listConversationsForUser", () => {
       .values({ conversationId: "conv-bob", userId: "alice", lastReadAt: T2 });
 
     const [conv] = await listConversationsForUser("alice");
-    expect(conv!.hasUnread).toBe(false);
+    expect(must(conv).hasUnread).toBe(false);
   });
 
   it("excludes suspended conversations (#157)", async () => {

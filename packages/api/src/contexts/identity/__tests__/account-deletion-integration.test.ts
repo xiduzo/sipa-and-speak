@@ -32,6 +32,7 @@ import {
   captureEvents,
   resetDb,
 } from "../../../__test-support__/harness";
+import { must } from "../../../lib/must";
 import { appRouter } from "../../../routers";
 
 const A = "del-A"; // the account being deleted
@@ -77,8 +78,8 @@ async function seedPairWithMeetup(): Promise<{
     { userId: B, language: "en", type: "learning" },
   ]);
   await db.insert(userInterest).values([
-    { userId: A, interest: "music" },
-    { userId: B, interest: "music" },
+    { userId: A, interest: "jazz_music" },
+    { userId: B, interest: "jazz_music" },
   ]);
   await db.insert(session).values({
     id: "sess-A",
@@ -114,7 +115,7 @@ async function seedPairWithMeetup(): Promise<{
     .values({
       proposerId: A,
       receiverId: B,
-      venueId: v!.id,
+      venueId: must(v).id,
       scheduledAt: FUTURE_AT,
       status: "confirmed",
     })
@@ -124,11 +125,15 @@ async function seedPairWithMeetup(): Promise<{
     .values({
       user1Id: A,
       user2Id: B,
-      meetupId: m!.id,
+      meetupId: must(m).id,
       status: "open",
     })
     .returning();
-  return { venueId: v!.id, meetupId: m!.id, conversationId: c!.id };
+  return {
+    venueId: must(v).id,
+    meetupId: must(m).id,
+    conversationId: must(c).id,
+  };
 }
 
 describe("account deletion — soft delete (#447/#446)", () => {
@@ -144,12 +149,12 @@ describe("account deletion — soft delete (#447/#446)", () => {
 
     const [row] = await db.select().from(user).where(eq(user.id, A));
     expect(row).toBeDefined();
-    expect(row!.deletedAt).not.toBeNull();
-    expect(row!.studentStatus).toBe("removed");
-    expect(row!.name).toBe("Deleted user");
-    expect(row!.surname).toBeNull();
-    expect(row!.image).toBeNull();
-    expect(row!.email).not.toBe("alice@example.com");
+    expect(must(row).deletedAt).not.toBeNull();
+    expect(must(row).studentStatus).toBe("removed");
+    expect(must(row).name).toBe("Deleted user");
+    expect(must(row).surname).toBeNull();
+    expect(must(row).image).toBeNull();
+    expect(must(row).email).not.toBe("alice@example.com");
   });
 
   it("cancels in-progress meetups and notifies the partner", async () => {
@@ -161,13 +166,13 @@ describe("account deletion — soft delete (#447/#446)", () => {
     capture.stop();
 
     const [m] = await db.select().from(meetup).where(eq(meetup.id, meetupId));
-    expect(m!.status).toBe("cancelled");
+    expect(must(m).status).toBe("cancelled");
 
     const cascade = capture.events.filter(
       (e) => e.name === "ProposalsCancelledByCascade"
     );
     expect(cascade).toHaveLength(1);
-    const payload = cascade[0]!.payload as {
+    const payload = must(cascade[0]).payload as {
       targetId: string;
       peerIds: string[];
     };
@@ -185,7 +190,7 @@ describe("account deletion — soft delete (#447/#446)", () => {
       .select()
       .from(conversation)
       .where(eq(conversation.id, conversationId));
-    expect(c!.status).toBe("closed");
+    expect(must(c).status).toBe("closed");
 
     expect(
       await db.select().from(session).where(eq(session.userId, A))
@@ -204,7 +209,7 @@ describe("account deletion — soft delete (#447/#446)", () => {
       .select()
       .from(languageProfile)
       .where(eq(languageProfile.userId, A));
-    expect(lp!.onboardingComplete).toBe(false);
+    expect(must(lp).onboardingComplete).toBe(false);
   });
 
   it("excludes the deleted user from discover", async () => {
@@ -235,7 +240,7 @@ describe("account deletion — soft delete (#447/#446)", () => {
     await db.insert(studentMatch).values({
       studentAId: A,
       studentBId: B,
-      matchRequestId: req!.id,
+      matchRequestId: must(req).id,
       status: "matched",
     });
 

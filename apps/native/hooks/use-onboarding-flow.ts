@@ -113,7 +113,7 @@ export function useOnboardingFlow({
     if (initialized || !profileQuery.data || !statusQuery.data) {
       return;
     }
-    const identity = profileQuery.data.identity;
+    const { identity } = profileQuery.data;
     if (identity?.name || identity?.surname) {
       setNameInput(identity.name ?? "");
       setSurnameInput(identity.surname ?? "");
@@ -371,8 +371,8 @@ export function useOnboardingFlow({
 
   return {
     // status
-    statusPending: statusQuery.isPending,
-    statusFetching: statusQuery.isFetching,
+    statusPending: statusQuery.status === "pending",
+    statusFetching: statusQuery.fetchStatus === "fetching",
     statusComplete: statusQuery.data?.complete === true,
     identityProfileComplete,
     needsFullOnboarding,

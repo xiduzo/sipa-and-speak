@@ -45,7 +45,7 @@ function MatchAvatar({
         name={name}
         size={size}
       />
-      {isNew && (
+      {isNew ? (
         <View
           accessibilityLabel="new match"
           style={{
@@ -60,7 +60,7 @@ function MatchAvatar({
             borderColor: CREAM_BORDER,
           }}
         />
-      )}
+      ) : null}
     </View>
   );
 }
@@ -102,6 +102,18 @@ function MatchTile({
       </Text>
     </Pressable>
   );
+}
+
+/** Dimmed while a request is in flight, otherwise the usual press feedback. */
+function pressOpacity(
+  pending: boolean,
+  pressed: boolean,
+  pressedOpacity: number
+): number {
+  if (pending) {
+    return 0.5;
+  }
+  return pressed ? pressedOpacity : 1;
 }
 
 function SectionLabel({ children }: { children: string }) {
@@ -318,7 +330,7 @@ export default function MatchesScreen() {
                           borderRadius: 20,
                           borderWidth: 1,
                           borderColor: DIVIDER,
-                          opacity: pending ? 0.5 : pressed ? 0.7 : 1,
+                          opacity: pressOpacity(pending, pressed, 0.7),
                         })}
                         testID="withdraw-match-request"
                       >
@@ -421,7 +433,7 @@ export default function MatchesScreen() {
                           height: 40,
                           borderRadius: 20,
                           backgroundColor: GOLD,
-                          opacity: pending ? 0.5 : pressed ? 0.85 : 1,
+                          opacity: pressOpacity(pending, pressed, 0.85),
                         })}
                         testID="accept-match-request"
                       >
@@ -447,7 +459,7 @@ export default function MatchesScreen() {
                           borderRadius: 20,
                           borderWidth: 1,
                           borderColor: DIVIDER,
-                          opacity: pending ? 0.5 : pressed ? 0.7 : 1,
+                          opacity: pressOpacity(pending, pressed, 0.7),
                         })}
                         testID="decline-match-request"
                       >
@@ -536,7 +548,7 @@ export default function MatchesScreen() {
         </View>
 
         {/* Empty state */}
-        {isEmpty && (
+        {isEmpty ? (
           <View className="items-center px-8" style={{ paddingTop: 96 }}>
             <View
               className="mb-6 items-center justify-center rounded-full"
@@ -558,7 +570,7 @@ export default function MatchesScreen() {
               they'll show up here.
             </Text>
           </View>
-        )}
+        ) : null}
       </ScrollView>
     </Container>
   );

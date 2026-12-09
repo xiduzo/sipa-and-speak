@@ -19,11 +19,15 @@ export const Route = createFileRoute("/moderator/flags")({
 });
 
 function ModeratorflagsScreen() {
-  const { data: flags = [], isLoading } = useQuery(
-    trpc.moderation.listOpenFlags.queryOptions()
-  );
+  const {
+    data: flags = [],
+    status,
+    fetchStatus,
+  } = useQuery(trpc.moderation.listOpenFlags.queryOptions());
 
-  if (isLoading) {
+  // Equivalent to react-query's `isLoading`; spelled out because Biome's type
+  // inference misreads the destructured flag as always false.
+  if (status === "pending" && fetchStatus === "fetching") {
     return <p className="text-muted-foreground p-6">Loading flag queue…</p>;
   }
 

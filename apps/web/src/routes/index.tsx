@@ -255,6 +255,11 @@ function PersonRow({
   );
 }
 
+const LANG_PILL_TINT = {
+  primary: "bg-primary/15 text-primary",
+  secondary: "bg-secondary/15 text-secondary",
+} as const;
+
 function LangPill({
   label,
   code,
@@ -264,12 +269,7 @@ function LangPill({
   code: string;
   tone?: "primary" | "secondary";
 }) {
-  const codeTint =
-    tone === "primary"
-      ? "bg-primary/15 text-primary"
-      : tone === "secondary"
-        ? "bg-secondary/15 text-secondary"
-        : "bg-muted text-foreground";
+  const codeTint = tone ? LANG_PILL_TINT[tone] : "bg-muted text-foreground";
   return (
     <span className="border-border/70 bg-card text-muted-foreground inline-flex items-center gap-1 rounded-full border py-0.5 pr-1 pl-2 text-xs">
       {label}
@@ -339,6 +339,17 @@ function HowItWorks() {
   );
 }
 
+// A few chips carry a brand tint so the row has life without noise.
+function interestAccent(index: number): string {
+  if (index % 7 === 2) {
+    return "border-primary/30 bg-primary/10 text-primary";
+  }
+  if (index % 7 === 5) {
+    return "border-secondary/30 bg-secondary/10 text-secondary";
+  }
+  return "border-border bg-card text-foreground";
+}
+
 function Interests() {
   return (
     <section className="border-border/60 border-t">
@@ -350,13 +361,7 @@ function Interests() {
         />
         <ul className="mt-10 flex flex-wrap gap-2.5">
           {INTERESTS.map((interest, i) => {
-            // A few chips carry a brand tint so the row has life without noise.
-            const accent =
-              i % 7 === 2
-                ? "border-primary/30 bg-primary/10 text-primary"
-                : i % 7 === 5
-                  ? "border-secondary/30 bg-secondary/10 text-secondary"
-                  : "border-border bg-card text-foreground";
+            const accent = interestAccent(i);
             return (
               <li
                 className={`rounded-full border px-4 py-1.5 text-sm font-medium ${accent}`}

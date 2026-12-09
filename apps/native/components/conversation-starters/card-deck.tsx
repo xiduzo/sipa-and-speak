@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import { trpc } from "@/utils/trpc";
@@ -25,7 +25,7 @@ export function CardDeck({ language }: CardDeckProps) {
     trpc.content.starters.listByLanguage.queryOptions({ language })
   );
 
-  if (cardsQuery.isPending) {
+  if (cardsQuery.status === "pending") {
     return <DeckLoading />;
   }
 
@@ -42,6 +42,18 @@ export function CardDeck({ language }: CardDeckProps) {
   return <DeckBrowser cards={cards} language={language} />;
 }
 
+function cardAccessibilityLabel(
+  canTranslate: boolean,
+  showTranslation: boolean
+): string | undefined {
+  if (!canTranslate) {
+    return;
+  }
+  return showTranslation
+    ? "Card, showing English translation. Tap to show the original."
+    : "Card. Tap to reveal the English translation.";
+}
+
 interface Card {
   id: string;
   text: string;
@@ -49,14 +61,19 @@ interface Card {
 }
 
 function DeckBrowser({ cards, language }: { cards: Card[]; language: string }) {
-  const [index, setIndex] = useState(0);
+  // The index is stored together with the language it belongs to. Defensive
+  // reset: if the same mounted deck ever receives a card set for a new
+  // language, the stale index is ignored and browsing starts at the first card.
+  const [position, setPosition] = useState({ language, index: 0 });
+  const index = position.language === language ? position.index : 0;
   const lastIndex = cards.length - 1;
 
-  // Defensive reset: if the same mounted deck ever receives a shorter card set
-  // for a new language, keep the index inside bounds and back at the start.
-  useEffect(() => {
-    setIndex(0);
-  }, [language]);
+  function setIndex(next: (i: number) => number) {
+    setPosition((p) => ({
+      language,
+      index: next(p.language === language ? p.index : 0),
+    }));
+  }
 
   const safeIndex = Math.min(index, lastIndex);
   const current = cards[safeIndex];
@@ -66,10 +83,11 @@ function DeckBrowser({ cards, language }: { cards: Card[]; language: string }) {
   // Per-card reveal: tapping flips between the chosen-language `text` and the
   // English `translation`. Reset to the chosen language whenever the active
   // card changes so the reveal never leaks across Next/Previous.
-  const [revealed, setRevealed] = useState(false);
-  useEffect(() => {
-    setRevealed(false);
-  }, [safeIndex, language]);
+  // The reveal is keyed by the card it was made on, so any card change (or
+  // language change) reads as "not revealed" without a reset effect.
+  const cardKey = `${language}:${safeIndex}`;
+  const [revealedKey, setRevealedKey] = useState<string | null>(null);
+  const revealed = revealedKey === cardKey;
 
   // When the chosen language is English there is nothing to translate — the
   // card already carries identical `text`/`translation`. Hide the affordance
@@ -81,19 +99,16 @@ function DeckBrowser({ cards, language }: { cards: Card[]; language: string }) {
     if (!canTranslate) {
       return;
     }
-    setRevealed((r) => !r);
+    setRevealedKey(revealed ? null : cardKey);
   }
 
   return (
     <View className="w-full items-center" testID="card-deck">
       <Pressable
-        accessibilityLabel={
-          canTranslate
-            ? showTranslation
-              ? "Card, showing English translation. Tap to show the original."
-              : "Card. Tap to reveal the English translation."
-            : undefined
-        }
+        accessibilityLabel={cardAccessibilityLabel(
+          canTranslate,
+          showTranslation
+        )}
         accessibilityRole="button"
         accessibilityState={{
           expanded: canTranslate ? showTranslation : false,

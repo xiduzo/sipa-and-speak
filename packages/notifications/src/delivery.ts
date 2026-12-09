@@ -14,14 +14,20 @@ export interface DeliveryTicket {
 }
 
 export interface NotificationDelivery {
-  send(messages: DeliveryMessage[]): Promise<DeliveryTicket[]>;
+  send: (messages: DeliveryMessage[]) => Promise<DeliveryTicket[]>;
 }
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 
 export class ExpoPushDelivery implements NotificationDelivery {
+  private readonly endpoint: string;
+
+  constructor(endpoint: string = EXPO_PUSH_URL) {
+    this.endpoint = endpoint;
+  }
+
   async send(messages: DeliveryMessage[]): Promise<DeliveryTicket[]> {
-    const response = await fetch(EXPO_PUSH_URL, {
+    const response = await fetch(this.endpoint, {
       method: "POST",
       headers: {
         Accept: "application/json",
@@ -38,35 +44,9 @@ export class ExpoPushDelivery implements NotificationDelivery {
         `Expo push request failed: ${response.status} ${response.statusText} ${detail}`.trim()
       );
     }
-    const json = (await response.json()) as { data: DeliveryTicket[] };
+    // Untrusted response body: `data` may be missing on a malformed reply.
+    const json = (await response.json()) as { data?: DeliveryTicket[] };
     return json.data ?? [];
-  }
-}
-
-export class InMemoryDelivery implements NotificationDelivery {
-  readonly sent: DeliveryMessage[][] = [];
-  private nextTickets: DeliveryTicket[] | null = null;
-
-  async send(messages: DeliveryMessage[]): Promise<DeliveryTicket[]> {
-    this.sent.push(messages);
-    if (this.nextTickets) {
-      const tickets = this.nextTickets;
-      this.nextTickets = null;
-      return tickets;
-    }
-    return messages.map((_, i) => ({
-      status: "ok" as const,
-      id: `inmem-${i}`,
-    }));
-  }
-
-  setNextTickets(tickets: DeliveryTicket[]): void {
-    this.nextTickets = tickets;
-  }
-
-  reset(): void {
-    this.sent.length = 0;
-    this.nextTickets = null;
   }
 }
 

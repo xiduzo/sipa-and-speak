@@ -12,6 +12,9 @@ import {
   waitFor,
 } from "@testing-library/react-native";
 import type React from "react";
+import MatchesScreen from "../app/(tabs)/matches";
+
+const NO_MATCHES_YET_RE = /No matches yet/iu;
 
 const mockPush = jest.fn();
 jest.mock("expo-router", () => ({
@@ -88,8 +91,6 @@ function makeClient() {
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
 }
-
-import MatchesScreen from "../app/(tabs)/matches";
 
 function renderScreen() {
   const client = makeClient();
@@ -226,7 +227,7 @@ describe("#9 — empty state", () => {
     renderScreen();
 
     await waitFor(() =>
-      expect(screen.getByText(/No matches yet/iu)).toBeTruthy()
+      expect(screen.getByText(NO_MATCHES_YET_RE)).toBeTruthy()
     );
   });
 });

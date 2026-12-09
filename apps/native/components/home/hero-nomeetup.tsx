@@ -23,6 +23,15 @@ interface Props {
   partners: DiscoverPartner[];
 }
 
+function sublineFor(daysIdle: Props["daysIdle"], matchCount: number): string {
+  if (daysIdle && daysIdle >= 7) {
+    return `You haven't scheduled an S&S moment in ${daysIdle} days.`;
+  }
+  return matchCount > 0
+    ? "Pick a buddy and break the ice."
+    : "No new matches just now — check back soon.";
+}
+
 export function HeroNoMeetup({
   matchCount,
   partners,
@@ -30,12 +39,7 @@ export function HeroNoMeetup({
   onFindPartner,
 }: Props) {
   const langCodes = uniqueLanguageCodes(partners).slice(0, 4);
-  const subline =
-    daysIdle && daysIdle >= 7
-      ? `You haven't scheduled an S&S moment in ${daysIdle} days.`
-      : matchCount > 0
-        ? "Pick a buddy and break the ice."
-        : "No new matches just now — check back soon.";
+  const subline = sublineFor(daysIdle, matchCount);
 
   return (
     <View>

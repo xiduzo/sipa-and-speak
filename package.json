@@ -29,6 +29,7 @@
   "scripts": {
     "build": "turbo build",
     "check": "ultracite check",
+    "check:arch": "bash scripts/check-arch.sh",
     "check-types": "turbo check-types",
     "db:down": "turbo -F @sip-and-speak/db db:down",
     "db:generate": "turbo -F @sip-and-speak/db db:generate",
@@ -63,6 +64,7 @@
     "@sip-and-speak/config": "workspace:*",
     "@types/bun": "catalog:",
     "babel-preset-expo": "^55.0.19",
+    "dependency-cruiser": "^18.9.1",
     "lefthook": "^2.3.2",
     "turbo": "^2.8.12",
     "typescript": "^5",

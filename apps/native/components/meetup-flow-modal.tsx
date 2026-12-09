@@ -13,11 +13,13 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MeetupConfirmedModal } from "@/components/meetup-confirmed-modal";
+import type { SuggestionCard } from "@/hooks/use-meetup-flow";
 import {
   useProposeFlow,
   useRescheduleFlow,
   useRespondFlow,
 } from "@/hooks/use-meetup-flow";
+import { colors, goldButtonBackground } from "@/lib/colors";
 import {
   combineLocal,
   formatDayTime,
@@ -46,6 +48,14 @@ export type MeetupFlowMode =
 // Behaviour (queries, mutations, validation, cascades) lives in
 // `@/hooks/use-meetup-flow`; pure date/slot logic in `@/utils/meetup-flow`.
 
+/** Second line of a suggested-time card. */
+function suggestionSubtitle(s: SuggestionCard): string {
+  if (!s.isFree) {
+    return "Tap or pick another time";
+  }
+  return s.hint ? `Both free · ${s.hint}` : "Both free";
+}
+
 function GoldButton({
   onPress,
   disabled,
@@ -64,8 +74,7 @@ function GoldButton({
       disabled={disabled || loading}
       onPress={onPress}
       style={({ pressed }) => ({
-        backgroundColor:
-          disabled || loading ? "#D4C898" : pressed ? "#DFB83A" : GOLD,
+        backgroundColor: goldButtonBackground(disabled || loading, pressed),
         borderRadius: 50,
         paddingVertical: 18,
         alignItems: "center",
@@ -76,7 +85,7 @@ function GoldButton({
       })}
       testID={testID}
     >
-      {loading && <Spinner color="default" size="sm" />}
+      {loading ? <Spinner color="default" size="sm" /> : null}
       <Text
         className="font-manrope-bold text-[17px]"
         style={{ color: disabled || loading ? MUTED : DARK }}
@@ -101,14 +110,14 @@ function ErrorBanner({
     <View
       className="mb-4 rounded-xl px-4 py-3"
       style={{
-        backgroundColor: "#FDF0ED",
+        backgroundColor: colors.warningBg,
         borderWidth: 1,
-        borderColor: "#C0876A",
+        borderColor: colors.warningText,
       }}
     >
       <Text
         className="font-manrope text-[13px]"
-        style={{ color: "#C0876A" }}
+        style={{ color: colors.warningText }}
         testID={testID}
       >
         {error}
@@ -140,7 +149,7 @@ function VenuePicker({
       <View
         className="mb-6 rounded-2xl px-5 py-4"
         style={{
-          backgroundColor: "#F5EFE8",
+          backgroundColor: colors.brandInput,
           borderWidth: 1.5,
           borderColor: MUTED_BORDER,
         }}
@@ -162,7 +171,7 @@ function VenuePicker({
             key={v.id}
             onPress={() => onSelect(v.id)}
             style={{
-              backgroundColor: "#FFFFFF",
+              backgroundColor: colors.white,
               borderWidth: picked ? 2 : 1.5,
               borderColor: picked ? GOLD : MUTED_BORDER,
             }}
@@ -272,11 +281,7 @@ export function ProposeContent({
       <View className="mb-3 gap-3">
         {f.suggestions.map((s, idx) => {
           const selected = !f.customMode && f.selectedSuggestionIdx === idx;
-          const subtitle = s.isFree
-            ? s.hint
-              ? `Both free · ${s.hint}`
-              : "Both free"
-            : "Tap or pick another time";
+          const subtitle = suggestionSubtitle(s);
           return (
             <TouchableOpacity
               activeOpacity={0.85}
@@ -284,7 +289,7 @@ export function ProposeContent({
               key={`${s.date}-${s.time}`}
               onPress={() => f.selectSuggestion(idx)}
               style={{
-                backgroundColor: selected ? GOLD : "#FFFFFF",
+                backgroundColor: selected ? GOLD : colors.white,
                 borderWidth: 1.5,
                 borderColor: selected ? GOLD : MUTED_BORDER,
               }}
@@ -326,13 +331,13 @@ export function ProposeContent({
         </Text>
       </Pressable>
 
-      {f.customMode && (
+      {f.customMode ? (
         <View className="mb-6 gap-3">
           <Pressable
             className="rounded-2xl px-5 py-4"
             onPress={() => f.setShowDatePicker(true)}
             style={{
-              backgroundColor: "#FFFFFF",
+              backgroundColor: colors.white,
               borderWidth: 1.5,
               borderColor: MUTED_BORDER,
             }}
@@ -351,7 +356,7 @@ export function ProposeContent({
               {f.customDate ? formatLongDayDate(f.customDate) : "Select a date"}
             </Text>
           </Pressable>
-          {f.showDatePicker && (
+          {f.showDatePicker ? (
             <DateTimePicker
               display={Platform.OS === "ios" ? "inline" : "default"}
               minimumDate={new Date()}
@@ -365,12 +370,12 @@ export function ProposeContent({
               testID="date-picker"
               value={f.customDate ?? new Date()}
             />
-          )}
+          ) : null}
 
           <View
             className="rounded-2xl px-5 py-4"
             style={{
-              backgroundColor: "#FFFFFF",
+              backgroundColor: colors.white,
               borderWidth: 1.5,
               borderColor: MUTED_BORDER,
             }}
@@ -389,7 +394,8 @@ export function ProposeContent({
                     key={slot}
                     onPress={() => f.setCustomTime(slot)}
                     style={{
-                      backgroundColor: f.customTime === slot ? GOLD : "#F5EFE8",
+                      backgroundColor:
+                        f.customTime === slot ? GOLD : colors.brandInput,
                       borderWidth: 1.5,
                       borderColor: f.customTime === slot ? GOLD : MUTED_BORDER,
                     }}
@@ -399,7 +405,7 @@ export function ProposeContent({
                       className="font-manrope-semi"
                       style={{
                         fontSize: 14,
-                        color: f.customTime === slot ? DARK : "#5C4A3F",
+                        color: f.customTime === slot ? DARK : colors.bodyText,
                       }}
                     >
                       {slot}
@@ -423,7 +429,7 @@ export function ProposeContent({
             )}
           </View>
         </View>
-      )}
+      ) : null}
 
       <ErrorBanner error={f.error} testID="proposal-error" />
       <GoldButton
@@ -482,7 +488,7 @@ export function RespondContent({
     );
   }
 
-  const proposal = f.proposal;
+  const { proposal } = f;
 
   if (f.counterMode) {
     return (
@@ -526,7 +532,7 @@ export function RespondContent({
           className="mb-3 rounded-2xl px-5 py-4"
           onPress={() => f.setShowDatePicker(true)}
           style={{
-            backgroundColor: "#FFFFFF",
+            backgroundColor: colors.white,
             borderWidth: 1.5,
             borderColor: MUTED_BORDER,
           }}
@@ -536,7 +542,7 @@ export function RespondContent({
             {f.date ? formatLongDate(f.date) : "Select a date"}
           </Text>
         </TouchableOpacity>
-        {f.showDatePicker && (
+        {f.showDatePicker ? (
           <DateTimePicker
             display={Platform.OS === "ios" ? "inline" : "default"}
             minimumDate={new Date()}
@@ -550,7 +556,7 @@ export function RespondContent({
             testID="counter-date-picker"
             value={toDate(f.date) ?? new Date()}
           />
-        )}
+        ) : null}
 
         <Text
           className="font-manrope-semi mt-4 mb-2 text-[11px] tracking-[2px] uppercase"
@@ -566,7 +572,7 @@ export function RespondContent({
                 key={slot}
                 onPress={() => f.setTime(slot)}
                 style={{
-                  backgroundColor: f.time === slot ? GOLD : "#F5EFE8",
+                  backgroundColor: f.time === slot ? GOLD : colors.brandInput,
                   borderWidth: 1.5,
                   borderColor: f.time === slot ? GOLD : MUTED_BORDER,
                 }}
@@ -576,7 +582,7 @@ export function RespondContent({
                   className="font-manrope-semi"
                   style={{
                     fontSize: 14,
-                    color: f.time === slot ? DARK : "#5C4A3F",
+                    color: f.time === slot ? DARK : colors.bodyText,
                   }}
                 >
                   {slot}
@@ -607,7 +613,7 @@ export function RespondContent({
     );
   }
 
-  const proposalScheduled = f.proposalScheduled;
+  const { proposalScheduled } = f;
 
   return (
     <ScrollView
@@ -630,7 +636,7 @@ export function RespondContent({
       <View
         className="mb-6 rounded-2xl p-4"
         style={{
-          backgroundColor: "#FFFFFF",
+          backgroundColor: colors.white,
           borderWidth: 1.5,
           borderColor: MUTED_BORDER,
         }}
@@ -676,14 +682,14 @@ export function RespondContent({
           onPress={f.accept}
           testID="accept-btn"
         />
-        {proposal.canCounterPropose && (
+        {proposal.canCounterPropose ? (
           <Pressable
             className="items-center rounded-full"
             disabled={f.isPending}
             onPress={f.startCounter}
             style={{
               paddingVertical: 18,
-              backgroundColor: "#F5EFE8",
+              backgroundColor: colors.brandInput,
               borderWidth: 1.5,
               borderColor: MUTED_BORDER,
             }}
@@ -696,7 +702,7 @@ export function RespondContent({
               Counter-propose
             </Text>
           </Pressable>
-        )}
+        ) : null}
         <Pressable
           className="items-center py-4"
           disabled={f.isPending}
@@ -772,7 +778,7 @@ function RescheduleContent({
               key={v.id}
               onPress={() => f.selectVenue(v.id)}
               style={{
-                backgroundColor: "#FFFFFF",
+                backgroundColor: colors.white,
                 borderWidth: f.venueId === v.id ? 2 : 1.5,
                 borderColor: f.venueId === v.id ? GOLD : MUTED_BORDER,
               }}
@@ -821,7 +827,7 @@ function RescheduleContent({
         className="mb-4 rounded-2xl px-5 py-4"
         onPress={() => f.setShowDatePicker(true)}
         style={{
-          backgroundColor: "#FFFFFF",
+          backgroundColor: colors.white,
           borderWidth: 1.5,
           borderColor: MUTED_BORDER,
         }}
@@ -831,7 +837,7 @@ function RescheduleContent({
           {f.date ? formatLongDayDate(f.date) : "Select a date"}
         </Text>
       </TouchableOpacity>
-      {f.showDatePicker && (
+      {f.showDatePicker ? (
         <DateTimePicker
           display={Platform.OS === "ios" ? "inline" : "default"}
           minimumDate={new Date()}
@@ -845,7 +851,7 @@ function RescheduleContent({
           testID="reschedule-date-picker"
           value={toDate(f.date) ?? new Date()}
         />
-      )}
+      ) : null}
 
       <Text
         className="font-manrope-semi mt-2 mb-2 tracking-[2px] uppercase"
@@ -857,7 +863,7 @@ function RescheduleContent({
         className="mb-6 rounded-2xl px-5 py-4"
         onPress={() => f.setShowTimePicker(true)}
         style={{
-          backgroundColor: "#FFFFFF",
+          backgroundColor: colors.white,
           borderWidth: 1.5,
           borderColor: MUTED_BORDER,
         }}
@@ -869,7 +875,7 @@ function RescheduleContent({
             : "Select a time"}
         </Text>
       </TouchableOpacity>
-      {f.showTimePicker && (
+      {f.showTimePicker ? (
         <DateTimePicker
           display={Platform.OS === "ios" ? "inline" : "default"}
           mode="time"
@@ -885,7 +891,7 @@ function RescheduleContent({
             new Date()
           }
         />
-      )}
+      ) : null}
 
       <ErrorBanner error={f.error} testID="reschedule-error" />
       <GoldButton
@@ -930,7 +936,7 @@ export function MeetupFlowModal({
           <Pressable
             className="items-center justify-center rounded-full"
             onPress={onDismiss}
-            style={{ width: 36, height: 36, backgroundColor: "#F0E5DA" }}
+            style={{ width: 36, height: 36, backgroundColor: colors.chipBg }}
           >
             <Text
               className="font-manrope-bold"

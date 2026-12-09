@@ -44,14 +44,14 @@ export function MatchCelebrationModal({
               testID="celebration-propose-btn"
               variant="primary"
             >
-              <Button.Label>Propose a meetup</Button.Label>
+              Propose a meetup
             </Button>
             <Button
               onPress={onDismiss}
               testID="celebration-dismiss-btn"
               variant="ghost"
             >
-              <Button.Label>Maybe later</Button.Label>
+              Maybe later
             </Button>
           </View>
         </View>

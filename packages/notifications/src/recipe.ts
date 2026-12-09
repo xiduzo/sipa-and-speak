@@ -52,7 +52,7 @@ export function staleTokenIds(
   tokenIds: string[]
 ): string[] {
   const stale: string[] = [];
-  for (let i = 0; i < tickets.length; i++) {
+  for (let i = 0; i < tickets.length; i += 1) {
     const ticket = tickets[i];
     if (
       ticket?.status === "error" &&
@@ -70,9 +70,19 @@ export function staleTokenIds(
 // ── TokenStore seam ─────────────────────────────────────────────────────────────
 
 export interface TokenStore {
-  load(recipientIds: string[]): Promise<Map<string, TokenRow[]>>;
-  removeStale(tokenIds: string[]): Promise<void>;
+  load: (recipientIds: string[]) => Promise<Map<string, TokenRow[]>>;
+  removeStale: (tokenIds: string[]) => Promise<void>;
 }
+
+async function loadDbDeps() {
+  const [{ eq }, { db }, { userDeviceToken }] = await Promise.all([
+    import("drizzle-orm"),
+    import("@sip-and-speak/db"),
+    import("@sip-and-speak/db/schema/identity"),
+  ]);
+  return { eq, db, userDeviceToken };
+}
+type DbDeps = Awaited<ReturnType<typeof loadDbDeps>>;
 
 /**
  * Default DB-backed token store. The `@sip-and-speak/db` (and drizzle) imports
@@ -81,16 +91,22 @@ export interface TokenStore {
  * mocking `@sip-and-speak/db`.
  */
 export class DbTokenStore implements TokenStore {
+  private depsPromise: Promise<DbDeps> | undefined;
+
+  /** Lazily load (once) the DB modules this store needs. */
+  private deps(): Promise<DbDeps> {
+    if (!this.depsPromise) {
+      this.depsPromise = loadDbDeps();
+    }
+    return this.depsPromise;
+  }
+
   async load(recipientIds: string[]): Promise<Map<string, TokenRow[]>> {
     const map = new Map<string, TokenRow[]>();
     if (recipientIds.length === 0) {
       return map;
     }
-    const { eq } = await import("drizzle-orm");
-    const { db } = await import("@sip-and-speak/db");
-    const { userDeviceToken } = await import(
-      "@sip-and-speak/db/schema/identity"
-    );
+    const { eq, db, userDeviceToken } = await this.deps();
     const results = await Promise.all(
       recipientIds.map(async (uid) => {
         const rows = await db
@@ -110,46 +126,12 @@ export class DbTokenStore implements TokenStore {
     if (tokenIds.length === 0) {
       return;
     }
-    const { eq } = await import("drizzle-orm");
-    const { db } = await import("@sip-and-speak/db");
-    const { userDeviceToken } = await import(
-      "@sip-and-speak/db/schema/identity"
-    );
+    const { eq, db, userDeviceToken } = await this.deps();
     await Promise.all(
       tokenIds.map((id) =>
         db.delete(userDeviceToken).where(eq(userDeviceToken.id, id))
       )
     );
-  }
-}
-
-/**
- * In-memory token store for tests. Mirrors `InMemoryDelivery`: seed tokens with
- * `set()`, inspect pruned ids via `removed`, and `reset()` between tests.
- */
-export class InMemoryTokenStore implements TokenStore {
-  private readonly tokens = new Map<string, TokenRow[]>();
-  readonly removed: string[] = [];
-
-  set(recipientId: string, tokens: TokenRow[]): void {
-    this.tokens.set(recipientId, tokens);
-  }
-
-  async load(recipientIds: string[]): Promise<Map<string, TokenRow[]>> {
-    const map = new Map<string, TokenRow[]>();
-    for (const id of recipientIds) {
-      map.set(id, this.tokens.get(id) ?? []);
-    }
-    return map;
-  }
-
-  async removeStale(tokenIds: string[]): Promise<void> {
-    this.removed.push(...tokenIds);
-  }
-
-  reset(): void {
-    this.tokens.clear();
-    this.removed.length = 0;
   }
 }
 

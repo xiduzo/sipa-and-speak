@@ -12,6 +12,7 @@ import {
   protectedProcedure,
   router,
 } from "../../index";
+import { must } from "../../lib/must";
 import type { Tx } from "../../unit-of-work";
 import { commitAndEmit } from "../../unit-of-work";
 import {
@@ -57,6 +58,15 @@ function toTrpcError(err: unknown): never {
   throw err;
 }
 
+/** Run a pure aggregate decision, translating rule violations to TRPCError. */
+function decide<T>(fn: () => T): T {
+  try {
+    return fn();
+  } catch (err) {
+    return toTrpcError(err);
+  }
+}
+
 async function loadFlagSnapshot(flagId: string): Promise<FlagSnapshot | null> {
   const rows = await db
     .select({
@@ -78,7 +88,7 @@ async function loadStudentSnapshot(
     .from(user)
     .where(eq(user.id, targetId))
     .limit(1);
-  const row = rows[0];
+  const [row] = rows;
   return row
     ? { id: row.id, studentStatus: row.studentStatus as StudentStatus }
     : null;
@@ -172,7 +182,7 @@ export const moderationRouter = router({
         .where(eq(userFlag.id, input.flagId))
         .limit(1);
 
-      const flag = flagRows[0];
+      const [flag] = flagRows;
       if (!flag) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Flag not found." });
       }
@@ -259,7 +269,7 @@ export const moderationRouter = router({
 
       domainEvents.emit("StudentWarned", {
         flagId: input.flagId,
-        targetId: warnUpdated!.targetId,
+        targetId: must(warnUpdated, "resolved flag row").targetId,
         moderatorId,
         warnedAt,
       });
@@ -283,30 +293,28 @@ export const moderationRouter = router({
       const flag = await loadFlagSnapshot(input.flagId);
       const student = flag ? await loadStudentSnapshot(flag.targetId) : null;
 
-      try {
-        const transition = StudentAccount.suspend({
+      const transition = decide(() =>
+        StudentAccount.suspend({
           student,
           flag,
           moderatorId,
           now,
-        });
+        })
+      );
 
-        return await commitAndEmit(async (tx) => {
-          await persistStatusTransition(tx, {
-            targetId: student!.id,
-            status: transition.status,
-            resolveFlag: transition.resolveFlag,
-            moderatorId,
-            at: now,
-          });
-          return {
-            result: { success: true as const },
-            events: transition.events,
-          };
+      return commitAndEmit(async (tx) => {
+        await persistStatusTransition(tx, {
+          targetId: transition.targetId,
+          status: transition.status,
+          resolveFlag: transition.resolveFlag,
+          moderatorId,
+          at: now,
         });
-      } catch (err) {
-        toTrpcError(err);
-      }
+        return {
+          result: { success: true as const },
+          events: transition.events,
+        };
+      });
     }),
 
   /**
@@ -322,29 +330,27 @@ export const moderationRouter = router({
 
       const student = await loadStudentSnapshot(input.targetId);
 
-      try {
-        const transition = StudentAccount.liftSuspension({
+      const transition = decide(() =>
+        StudentAccount.liftSuspension({
           student,
           moderatorId,
           now,
-        });
+        })
+      );
 
-        return await commitAndEmit(async (tx) => {
-          await persistStatusTransition(tx, {
-            targetId: student!.id,
-            status: transition.status,
-            resolveFlag: null,
-            moderatorId,
-            at: now,
-          });
-          return {
-            result: { success: true as const },
-            events: transition.events,
-          };
+      return commitAndEmit(async (tx) => {
+        await persistStatusTransition(tx, {
+          targetId: transition.targetId,
+          status: transition.status,
+          resolveFlag: null,
+          moderatorId,
+          at: now,
         });
-      } catch (err) {
-        toTrpcError(err);
-      }
+        return {
+          result: { success: true as const },
+          events: transition.events,
+        };
+      });
     }),
 
   /**
@@ -363,34 +369,32 @@ export const moderationRouter = router({
       const flag = await loadFlagSnapshot(input.flagId);
       const student = flag ? await loadStudentSnapshot(flag.targetId) : null;
 
-      try {
-        const transition = StudentAccount.remove({
+      const transition = decide(() =>
+        StudentAccount.remove({
           student,
           flag,
           moderatorId,
           now,
-        });
-        if (transition.noop) {
-          // Idempotent — already removed, return success without side effects
-          return { success: true as const };
-        }
-
-        return await commitAndEmit(async (tx) => {
-          await persistStatusTransition(tx, {
-            targetId: student!.id,
-            status: transition.status,
-            resolveFlag: transition.resolveFlag,
-            moderatorId,
-            at: now,
-          });
-          return {
-            result: { success: true as const },
-            events: transition.events,
-          };
-        });
-      } catch (err) {
-        toTrpcError(err);
+        })
+      );
+      if (transition.noop) {
+        // Idempotent — already removed, return success without side effects
+        return { success: true as const };
       }
+
+      return commitAndEmit(async (tx) => {
+        await persistStatusTransition(tx, {
+          targetId: transition.targetId,
+          status: transition.status,
+          resolveFlag: transition.resolveFlag,
+          moderatorId,
+          at: now,
+        });
+        return {
+          result: { success: true as const },
+          events: transition.events,
+        };
+      });
     }),
 
   /**
@@ -436,7 +440,7 @@ export const moderationRouter = router({
       }
 
       // #72 — Persist the flag and emit domain event
-      const [flag] = await db
+      const [insertedFlag] = await db
         .insert(userFlag)
         .values({
           reporterId,
@@ -447,12 +451,13 @@ export const moderationRouter = router({
         })
         .returning();
 
+      const flag = must(insertedFlag, "inserted flag row");
       domainEvents.emit("StudentFlagged", {
-        flagId: flag!.id,
+        flagId: flag.id,
         reporterId,
         targetId: input.targetId,
         reason: input.reason,
-        flaggedAt: flag!.createdAt,
+        flaggedAt: flag.createdAt,
       });
 
       return { ok: true as const };
@@ -537,29 +542,27 @@ export const moderationRouter = router({
 
       const student = await loadStudentSnapshot(input.targetId);
 
-      try {
-        const transition = StudentAccount.suspend({
+      const transition = decide(() =>
+        StudentAccount.suspend({
           student,
           moderatorId,
           now,
-        });
+        })
+      );
 
-        return await commitAndEmit(async (tx) => {
-          await persistStatusTransition(tx, {
-            targetId: student!.id,
-            status: transition.status,
-            resolveFlag: null,
-            moderatorId,
-            at: now,
-          });
-          return {
-            result: { success: true as const },
-            events: transition.events,
-          };
+      return commitAndEmit(async (tx) => {
+        await persistStatusTransition(tx, {
+          targetId: transition.targetId,
+          status: transition.status,
+          resolveFlag: null,
+          moderatorId,
+          at: now,
         });
-      } catch (err) {
-        toTrpcError(err);
-      }
+        return {
+          result: { success: true as const },
+          events: transition.events,
+        };
+      });
     }),
 
   /**
@@ -576,28 +579,26 @@ export const moderationRouter = router({
 
       const student = await loadStudentSnapshot(input.targetId);
 
-      try {
-        const transition = StudentAccount.remove({ student, moderatorId, now });
-        if (transition.noop) {
-          // Idempotent — already removed, no side effects
-          return { success: true as const };
-        }
-
-        return await commitAndEmit(async (tx) => {
-          await persistStatusTransition(tx, {
-            targetId: student!.id,
-            status: transition.status,
-            resolveFlag: null,
-            moderatorId,
-            at: now,
-          });
-          return {
-            result: { success: true as const },
-            events: transition.events,
-          };
-        });
-      } catch (err) {
-        toTrpcError(err);
+      const transition = decide(() =>
+        StudentAccount.remove({ student, moderatorId, now })
+      );
+      if (transition.noop) {
+        // Idempotent — already removed, no side effects
+        return { success: true as const };
       }
+
+      return commitAndEmit(async (tx) => {
+        await persistStatusTransition(tx, {
+          targetId: transition.targetId,
+          status: transition.status,
+          resolveFlag: null,
+          moderatorId,
+          at: now,
+        });
+        return {
+          result: { success: true as const },
+          events: transition.events,
+        };
+      });
     }),
 });

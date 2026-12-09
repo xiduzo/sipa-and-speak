@@ -3,7 +3,6 @@ export {
   type DeliveryTicket,
   ExpoPushDelivery,
   getDelivery,
-  InMemoryDelivery,
   type NotificationDelivery,
   setDelivery,
 } from "./delivery";
@@ -17,12 +16,12 @@ export {
   handleMessagingOptInPrompted,
   registerNotificationHandlers,
 } from "./dispatcher";
-
+export { InMemoryDelivery } from "./in-memory-delivery";
+export { InMemoryTokenStore } from "./in-memory-token-store";
 export {
   DbTokenStore,
   dispatch,
   getTokenStore,
-  InMemoryTokenStore,
   type Recipe,
   setTokenStore,
   staleTokenIds,

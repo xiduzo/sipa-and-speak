@@ -15,9 +15,11 @@
  * `InMemoryTokenStore.removed`.
  */
 import { beforeEach, describe, expect, it } from "bun:test";
-import { InMemoryDelivery, setDelivery } from "../delivery";
+import { setDelivery } from "../delivery";
 import { handleMessageSent } from "../dispatcher";
-import { InMemoryTokenStore, setTokenStore } from "../recipe";
+import { InMemoryDelivery } from "../in-memory-delivery";
+import { InMemoryTokenStore } from "../in-memory-token-store";
+import { setTokenStore } from "../recipe";
 
 const SENDER_ID = "sender-id";
 const RECIPIENT_ID = "recipient-id";
@@ -60,13 +62,13 @@ describe("#152 — Send push notification to recipient when a new message arrive
 
     expect(delivery.sent).toHaveLength(1);
 
-    const messages = delivery.sent[0];
+    const [messages] = delivery.sent;
     if (!messages) {
       throw new Error("Expected a delivery batch");
     }
     expect(messages).toHaveLength(1);
 
-    const msg = messages[0];
+    const [msg] = messages;
     if (!msg) {
       throw new Error("Expected a message");
     }
@@ -95,7 +97,7 @@ describe("#154 — Notification payload includes sender identity but not message
 
     await handleMessageSent(makeMessageSentEvent({ senderName: "Bob" }));
 
-    const msg = delivery.sent[0]?.[0];
+    const [msg] = delivery.sent[0] ?? [];
     if (!msg) {
       throw new Error("Expected a message");
     }
@@ -113,7 +115,7 @@ describe("#154 — Notification payload includes sender identity but not message
       makeMessageSentEvent({ conversationId: "conv-deep-link" })
     );
 
-    const msg = delivery.sent[0]?.[0];
+    const [msg] = delivery.sent[0] ?? [];
     if (!msg) {
       throw new Error("Expected a message");
     }

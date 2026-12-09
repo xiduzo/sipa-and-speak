@@ -13,19 +13,29 @@ import {
   waitFor,
 } from "@testing-library/react-native";
 import type React from "react";
+import ChatsScreen from "../app/(tabs)/chats";
 
 jest.mock("react-native", () => {
   const RN = jest.requireActual("react-native");
-  RN.FlatList = (props: any) => {
-    const React = require("react");
-    const { data, renderItem, testID, ListEmptyComponent } = props;
+  RN.FlatList = ({
+    data,
+    renderItem,
+    testID,
+    ListEmptyComponent,
+  }: {
+    data?: unknown[] | null;
+    renderItem: (info: { item: unknown; index: number }) => React.ReactNode;
+    testID?: string;
+    ListEmptyComponent?: React.ReactNode;
+  }) => {
+    const { createElement } = require("react");
     if (!data || data.length === 0) {
-      return React.createElement(RN.View, { testID }, ListEmptyComponent);
+      return createElement(RN.View, { testID }, ListEmptyComponent);
     }
-    return React.createElement(
+    return createElement(
       RN.View,
       { testID },
-      data.map((item: any, index: number) => renderItem({ item, index }))
+      data.map((item, index) => renderItem({ item, index }))
     );
   };
   return RN;
@@ -51,9 +61,6 @@ jest.mock("@/utils/trpc", () => ({
     },
   },
 }));
-
-// eslint-disable-next-line import/first
-import ChatsScreen from "../app/(tabs)/chats";
 
 function renderWithClient(ui: React.ReactElement) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });

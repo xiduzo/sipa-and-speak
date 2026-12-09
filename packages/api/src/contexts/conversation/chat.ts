@@ -181,7 +181,7 @@ export const chatRouter = router({
         )
         .limit(1);
 
-      const existingConversation = existing[0];
+      const [existingConversation] = existing;
       if (existingConversation) {
         // If greeting provided, send it as a message in the existing conversation
         if (input.greeting) {
@@ -264,7 +264,7 @@ export const chatRouter = router({
         .limit(1);
 
       const now = new Date();
-      const existingStatus = existing[0];
+      const [existingStatus] = existing;
       const newLastReadAt = computeMarkReadAt(
         existingStatus?.lastReadAt ?? null,
         now

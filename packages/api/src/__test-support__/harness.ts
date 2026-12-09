@@ -96,7 +96,8 @@ function applyMigrations(mem: IMemoryDb): void {
       } catch (err) {
         const head = trimmed.slice(0, 80).replace(/\n/gu, " ");
         throw new Error(
-          `pg-mem migration failed in ${file}: ${(err as Error).message}\n  near: ${head}`
+          `pg-mem migration failed in ${file}: ${(err as Error).message}\n  near: ${head}`,
+          { cause: err }
         );
       }
     }
@@ -121,9 +122,11 @@ function wrapClientLike<
   T extends { query: (...args: unknown[]) => Promise<unknown> },
 >(client: T): T {
   const originalQuery = client.query.bind(client);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (client as any).query = async (arg: QueryArg, values?: unknown[]) => {
-    if (typeof arg === "object" && arg !== null) {
+  (client as { query: unknown }).query = async (
+    arg: QueryArg,
+    values?: unknown[]
+  ) => {
+    if (typeof arg === "object") {
       const wantsArrayRows = arg.rowMode === "array";
       // pg-mem does not support drizzle's `rowMode` or `types` (custom parsers).
       // Strip them before delegating, then reshape rows ourselves if needed.
@@ -139,7 +142,7 @@ function wrapClientLike<
       // pg-mem returns an empty `fields` array, so reconstruct the column order
       // from the first row's keys (V8 preserves insertion order, and pg-mem
       // emits keys in SELECT order). Synthesize a fields array for drizzle.
-      const firstRow = result.rows[0];
+      const [firstRow] = result.rows;
       const columnNames = firstRow ? Object.keys(firstRow) : [];
       const fields = columnNames.map((name) => ({ name }));
       return {
@@ -155,8 +158,7 @@ function wrapClientLike<
 
 const pool = wrapClientLike(rawPool as never) as typeof rawPool;
 const originalConnect = pool.connect.bind(pool);
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-(pool as any).connect = async (...args: unknown[]) => {
+(pool as { connect: unknown }).connect = async (...args: unknown[]) => {
   const client = await (
     originalConnect as (...a: unknown[]) => Promise<unknown>
   )(...args);

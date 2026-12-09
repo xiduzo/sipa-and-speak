@@ -4,6 +4,8 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Alert, Text, TouchableOpacity, View } from "react-native";
 
 import { Container } from "@/components/container";
+import { colors } from "@/lib/colors";
+import { assertNever } from "@/utils/assert-never";
 import type { ConversationPhase, LockedChatEntry } from "@/utils/chat-list";
 import { firstInitial } from "@/utils/profile-presentation";
 import { queryClient, trpc } from "@/utils/trpc";
@@ -46,6 +48,8 @@ function copyForPhase(phase: ConversationPhase, partnerFirstName: string) {
         body: "One of you decided not to continue. No hard feelings.",
         cta: "Back to chats",
       };
+    default:
+      return assertNever(phase);
   }
 }
 
@@ -68,20 +72,28 @@ function headerSubtitle(phase: ConversationPhase): string {
   return "won't open";
 }
 
-const FAKE_BUBBLES: Array<{ width: number; align: "left" | "right" }> = [
-  { width: 180, align: "left" },
-  { width: 220, align: "right" },
-  { width: 140, align: "left" },
-  { width: 96, align: "left" },
+const FAKE_BUBBLES: Array<{
+  id: string;
+  width: number;
+  align: "left" | "right";
+}> = [
+  { id: "bubble-1", width: 180, align: "left" },
+  { id: "bubble-2", width: 220, align: "right" },
+  { id: "bubble-3", width: 140, align: "left" },
+  { id: "bubble-4", width: 96, align: "left" },
 ];
 
 export default function LockedChatScreen() {
   const { meetupId } = useLocalSearchParams<{ meetupId: string }>();
   const router = useRouter();
 
-  const { data: entries = [], isLoading } = useQuery(
-    trpc.chat.listEntries.queryOptions()
-  );
+  const {
+    data: entries = [],
+    status,
+    fetchStatus,
+  } = useQuery(trpc.chat.listEntries.queryOptions());
+  // Equivalent to TanStack's `isLoading` (first load in flight).
+  const isLoading = status === "pending" && fetchStatus === "fetching";
   const entry = (entries as Array<LockedChatEntry | { kind: "open" }>).find(
     (e): e is LockedChatEntry => e.kind === "locked" && e.meetupId === meetupId
   );
@@ -162,6 +174,121 @@ export default function LockedChatScreen() {
     router.push("/(tabs)/confirmed-meetups");
   }
 
+  const renderActions = () => {
+    if (entry.phase === "awaiting_my_optin") {
+      return (
+        <View className="gap-2">
+          <TouchableOpacity
+            className="items-center rounded-full py-3.5"
+            disabled={optInMutation.isPending}
+            onPress={() =>
+              optInMutation.mutate({
+                meetupId: entry.meetupId,
+                response: "accept",
+              })
+            }
+            style={{
+              backgroundColor: colors.brandForeground,
+              opacity: optInMutation.isPending ? 0.6 : 1,
+            }}
+            testID="opt-in-cta"
+          >
+            <Text className="text-background font-semibold">
+              Yes, keep in touch
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            className="items-center rounded-full border py-3.5"
+            disabled={optInMutation.isPending}
+            onPress={() =>
+              optInMutation.mutate({
+                meetupId: entry.meetupId,
+                response: "decline",
+              })
+            }
+            style={{
+              borderColor: colors.brandForeground,
+              opacity: optInMutation.isPending ? 0.6 : 1,
+            }}
+            testID="opt-in-decline"
+          >
+            <Text className="text-foreground font-semibold">No thanks</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+    if (entry.phase === "awaiting_attendance") {
+      return (
+        <View className="gap-2">
+          <TouchableOpacity
+            className="items-center rounded-full py-3.5"
+            disabled={reportAttendanceMutation.isPending}
+            onPress={() =>
+              reportAttendanceMutation.mutate({
+                meetupId: entry.meetupId,
+                attended: true,
+              })
+            }
+            style={{
+              backgroundColor: colors.brandForeground,
+              opacity: reportAttendanceMutation.isPending ? 0.6 : 1,
+            }}
+            testID="attendance-yes"
+          >
+            <Text className="text-background font-semibold">We met up</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            className="items-center rounded-full border py-3.5"
+            disabled={reportAttendanceMutation.isPending}
+            onPress={() =>
+              reportAttendanceMutation.mutate(
+                { meetupId: entry.meetupId, attended: false },
+                {
+                  onSuccess: () =>
+                    // #27 — offer to schedule another moment with the same buddy.
+                    Alert.alert(
+                      "No worries",
+                      `Want to set up another moment with ${entry.partner.name}?`,
+                      [
+                        { text: "Not now", style: "cancel" },
+                        {
+                          text: "Propose again",
+                          onPress: () =>
+                            router.push({
+                              pathname: "/propose-meetup",
+                              params: {
+                                partnerId: entry.partner.id,
+                                partnerName: entry.partner.name,
+                              },
+                            }),
+                        },
+                      ]
+                    ),
+                }
+              )
+            }
+            style={{
+              borderColor: colors.brandForeground,
+              opacity: reportAttendanceMutation.isPending ? 0.6 : 1,
+            }}
+            testID="attendance-no"
+          >
+            <Text className="text-foreground font-semibold">We didn't</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+    return (
+      <TouchableOpacity
+        className="bg-brand-foreground items-center rounded-full py-3.5"
+        onPress={handleCta}
+        testID="locked-cta"
+      >
+        <Text className="text-background font-semibold">{copy.cta}</Text>
+      </TouchableOpacity>
+    );
+  };
+
   return (
     <Container isScrollable={false}>
       <View
@@ -194,26 +321,29 @@ export default function LockedChatScreen() {
       </View>
 
       <View className="flex-1 px-4 py-6" testID="fake-bubbles">
-        {FAKE_BUBBLES.map((b, i) => (
+        {FAKE_BUBBLES.map((b) => (
           <View
             className={`bg-muted/60 my-1 h-9 rounded-2xl ${b.align === "right" ? "self-end" : "self-start"}`}
-            key={i}
+            key={b.id}
             style={{ width: b.width, opacity: 0.5 }}
           />
         ))}
       </View>
 
       <View
-        className="mx-4 mb-6 rounded-3xl p-4"
-        style={{ backgroundColor: "#F2C94C" }}
+        className="bg-brand-gold mx-4 mb-6 rounded-3xl p-4"
         testID="locked-card"
       >
         <View className="mb-4 flex-row items-start gap-3">
           <View
             className="h-11 w-11 items-center justify-center rounded-full"
-            style={{ backgroundColor: "rgba(0,0,0,0.08)" }}
+            style={{ backgroundColor: colors.black08 }}
           >
-            <Ionicons color="#2C1810" name="lock-closed" size={20} />
+            <Ionicons
+              color={colors.brandForeground}
+              name="lock-closed"
+              size={20}
+            />
           </View>
           <View className="flex-1">
             <Text className="text-foreground text-lg leading-tight font-bold">
@@ -223,113 +353,7 @@ export default function LockedChatScreen() {
           </View>
         </View>
 
-        {entry.phase === "awaiting_my_optin" ? (
-          <View className="gap-2">
-            <TouchableOpacity
-              className="items-center rounded-full py-3.5"
-              disabled={optInMutation.isPending}
-              onPress={() =>
-                optInMutation.mutate({
-                  meetupId: entry.meetupId,
-                  response: "accept",
-                })
-              }
-              style={{
-                backgroundColor: "#2C1810",
-                opacity: optInMutation.isPending ? 0.6 : 1,
-              }}
-              testID="opt-in-cta"
-            >
-              <Text className="text-background font-semibold">
-                Yes, keep in touch
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              className="items-center rounded-full border py-3.5"
-              disabled={optInMutation.isPending}
-              onPress={() =>
-                optInMutation.mutate({
-                  meetupId: entry.meetupId,
-                  response: "decline",
-                })
-              }
-              style={{
-                borderColor: "#2C1810",
-                opacity: optInMutation.isPending ? 0.6 : 1,
-              }}
-              testID="opt-in-decline"
-            >
-              <Text className="text-foreground font-semibold">No thanks</Text>
-            </TouchableOpacity>
-          </View>
-        ) : entry.phase === "awaiting_attendance" ? (
-          <View className="gap-2">
-            <TouchableOpacity
-              className="items-center rounded-full py-3.5"
-              disabled={reportAttendanceMutation.isPending}
-              onPress={() =>
-                reportAttendanceMutation.mutate({
-                  meetupId: entry.meetupId,
-                  attended: true,
-                })
-              }
-              style={{
-                backgroundColor: "#2C1810",
-                opacity: reportAttendanceMutation.isPending ? 0.6 : 1,
-              }}
-              testID="attendance-yes"
-            >
-              <Text className="text-background font-semibold">We met up</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              className="items-center rounded-full border py-3.5"
-              disabled={reportAttendanceMutation.isPending}
-              onPress={() =>
-                reportAttendanceMutation.mutate(
-                  { meetupId: entry.meetupId, attended: false },
-                  {
-                    onSuccess: () =>
-                      // #27 — offer to schedule another moment with the same buddy.
-                      Alert.alert(
-                        "No worries",
-                        `Want to set up another moment with ${entry.partner.name}?`,
-                        [
-                          { text: "Not now", style: "cancel" },
-                          {
-                            text: "Propose again",
-                            onPress: () =>
-                              router.push({
-                                pathname: "/propose-meetup",
-                                params: {
-                                  partnerId: entry.partner.id,
-                                  partnerName: entry.partner.name,
-                                },
-                              }),
-                          },
-                        ]
-                      ),
-                  }
-                )
-              }
-              style={{
-                borderColor: "#2C1810",
-                opacity: reportAttendanceMutation.isPending ? 0.6 : 1,
-              }}
-              testID="attendance-no"
-            >
-              <Text className="text-foreground font-semibold">We didn't</Text>
-            </TouchableOpacity>
-          </View>
-        ) : (
-          <TouchableOpacity
-            className="items-center rounded-full py-3.5"
-            onPress={handleCta}
-            style={{ backgroundColor: "#2C1810" }}
-            testID="locked-cta"
-          >
-            <Text className="text-background font-semibold">{copy.cta}</Text>
-          </TouchableOpacity>
-        )}
+        {renderActions()}
       </View>
     </Container>
   );

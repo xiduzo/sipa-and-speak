@@ -56,7 +56,7 @@ export function MeetupConfirmedModal({
           testID="meetup-confirmed-dismiss-btn"
           variant="primary"
         >
-          <Button.Label>Got it</Button.Label>
+          Got it
         </Button>
       </View>
     </Modal>

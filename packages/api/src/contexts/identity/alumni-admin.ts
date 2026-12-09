@@ -4,6 +4,7 @@ import { TRPCError } from "@trpc/server";
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { moderatorProcedure, router } from "../../index";
+import { must } from "../../lib/must";
 
 // Email is normalized (lowercased + trimmed) before storage so lookups at
 // sign-in time match exactly. Kept permissive on format (must contain "@") to
@@ -43,7 +44,7 @@ export const alumniAdminRouter = router({
         .values({ email: input.email })
         .returning();
 
-      return row!;
+      return must(row, "inserted alumni row");
     }),
 
   /** Remove an entry from the alumni registry by id. Idempotent. */

@@ -6,6 +6,8 @@
 import { interestLabel } from "@/utils/interest-labels";
 import { getLanguageFlag } from "@/utils/language-flags";
 
+const WHITESPACE_RE = /\s+/u;
+
 export const AVATAR_PALETTE = [
   "#E8B5AA", // rose
   "#B5CFC6", // sage
@@ -22,7 +24,7 @@ export function avatarTone(seed: string): string {
   for (let i = 0; i < seed.length; i += 1) {
     h = (h * 31 + seed.charCodeAt(i)) % 4096;
   }
-  return AVATAR_PALETTE[h % AVATAR_PALETTE.length]!;
+  return AVATAR_PALETTE[h % AVATAR_PALETTE.length] ?? AVATAR_PALETTE[0];
 }
 
 /** First + last initial ("Anna de Vries" → "AV"); "?" when empty. */
@@ -31,11 +33,13 @@ export function initials(name: string): string {
   if (!trimmed) {
     return "?";
   }
-  const parts = trimmed.split(/\s+/u);
+  const parts = trimmed.split(WHITESPACE_RE);
+  const first = parts[0] ?? "";
   if (parts.length === 1) {
-    return parts[0]!.charAt(0).toUpperCase();
+    return first.charAt(0).toUpperCase();
   }
-  return (parts[0]!.charAt(0) + parts.at(-1)!.charAt(0)).toUpperCase();
+  const last = parts.at(-1) ?? "";
+  return (first.charAt(0) + last.charAt(0)).toUpperCase();
 }
 
 /** Single leading initial ("Anna" → "A"); "?" when empty. */

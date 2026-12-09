@@ -22,6 +22,7 @@
   "files": {
     "includes": [
       "!brag-output",
+      "!.claude",
       "!docs/architecture/*.html",
       "!**/routeTree.gen.ts",
       "!**/migrations",

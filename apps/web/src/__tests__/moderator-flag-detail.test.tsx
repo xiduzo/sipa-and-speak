@@ -12,6 +12,7 @@
  *   - Removed Student shows notice and disables warn/suspend buttons
  */
 import { fireEvent, render, screen } from "@testing-library/react";
+import type React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Mock TanStack Router — Route.useParams used inside the component
@@ -72,7 +73,19 @@ vi.mock("@tanstack/react-query", () => ({
 
 // Component under test — must be imported AFTER mocks
 // We import the inner component by testing its rendering inline
-import type React from "react";
+
+function disabledReasonFor(student: {
+  removed: boolean;
+  suspended: boolean;
+}): string | undefined {
+  if (student.removed) {
+    return "Student has already been removed";
+  }
+  if (student.suspended) {
+    return "Student is already suspended";
+  }
+  return undefined;
+}
 
 // Re-implement the view component here with the same logic so we can
 // inject data directly without needing Route.useParams
@@ -123,7 +136,10 @@ function FlagDetailView({
         ) : (
           <ul>
             {flag.priorFlags.map((p, i) => (
-              <li data-testid={`prior-flag-${i}`} key={i}>
+              <li
+                data-testid={`prior-flag-${i}`}
+                key={`${p.resolvedAt}-${p.reason}`}
+              >
                 <span data-testid={`prior-reason-${i}`}>{p.reason}</span>
                 {p.outcome ? (
                   <span data-testid={`prior-outcome-${i}`}>{p.outcome}</span>
@@ -137,10 +153,15 @@ function FlagDetailView({
       <button
         data-testid="btn-warn"
         disabled={flag.flaggedStudent.suspended || flag.flaggedStudent.removed}
+        type="button"
       >
         Warn
       </button>
-      <button data-testid="btn-suspend" disabled={flag.flaggedStudent.removed}>
+      <button
+        data-testid="btn-suspend"
+        disabled={flag.flaggedStudent.removed}
+        type="button"
+      >
         Suspend
       </button>
     </div>
@@ -179,11 +200,7 @@ function WarnActionView({
 
   const studentDisabled =
     flag.flaggedStudent.suspended || flag.flaggedStudent.removed;
-  const disabledReason = flag.flaggedStudent.removed
-    ? "Student has already been removed"
-    : flag.flaggedStudent.suspended
-      ? "Student is already suspended"
-      : undefined;
+  const disabledReason = disabledReasonFor(flag.flaggedStudent);
 
   return (
     <div>
@@ -193,6 +210,7 @@ function WarnActionView({
           data-testid="btn-warn"
           disabled={studentDisabled || warnPending}
           onClick={onWarn}
+          type="button"
         >
           {warnPending ? "Warning…" : "Warn"}
         </button>
@@ -390,11 +408,7 @@ function SuspendActionView({
 
   const studentDisabled =
     flag.flaggedStudent.suspended || flag.flaggedStudent.removed;
-  const disabledReason = flag.flaggedStudent.removed
-    ? "Student has already been removed"
-    : flag.flaggedStudent.suspended
-      ? "Student is already suspended"
-      : undefined;
+  const disabledReason = disabledReasonFor(flag.flaggedStudent);
 
   return (
     <div>
@@ -404,6 +418,7 @@ function SuspendActionView({
           data-testid="btn-suspend"
           disabled={studentDisabled || suspendPending}
           onClick={onSuspend}
+          type="button"
         >
           {suspendPending ? "Suspending…" : "Suspend"}
         </button>
@@ -530,6 +545,7 @@ function LiftSuspensionView({
           data-testid="btn-lift-suspension"
           disabled={liftPending || liftSuccess}
           onClick={onLift}
+          type="button"
         >
           {liftPending ? "Lifting…" : "Lift Suspension"}
         </button>
@@ -653,6 +669,7 @@ function RemoveActionView({
           data-testid="btn-remove"
           disabled={removePending}
           onClick={onRemoveClick}
+          type="button"
         >
           {removePending ? "Removing…" : "Remove permanently"}
         </button>
@@ -663,10 +680,18 @@ function RemoveActionView({
             This action is irreversible. The Student will be permanently
             removed.
           </p>
-          <button data-testid="btn-confirm-remove" onClick={onConfirm}>
+          <button
+            data-testid="btn-confirm-remove"
+            onClick={onConfirm}
+            type="button"
+          >
             Confirm removal
           </button>
-          <button data-testid="btn-dismiss-remove" onClick={onDismiss}>
+          <button
+            data-testid="btn-dismiss-remove"
+            onClick={onDismiss}
+            type="button"
+          >
             Cancel
           </button>
         </div>

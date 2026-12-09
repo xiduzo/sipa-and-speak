@@ -16,30 +16,25 @@ import {
   waitFor,
 } from "@testing-library/react-native";
 import type React from "react";
+import { Alert } from "react-native";
+import { FlagUserModal } from "../components/flag-user-modal";
 
 // ── tRPC / query mock ─────────────────────────────────────────────────────────
 
 const mockFlagStudent = jest.fn();
-let flagStudentCallbacks: {
-  onSuccess?: () => void;
-  onError?: (e: Error) => void;
-} = {};
 
 jest.mock("@/utils/trpc", () => ({
   trpc: {
     moderation: {
       flagStudent: {
-        mutationOptions: (opts: {
+        mutationOptions: (opts?: {
           onSuccess?: () => void;
           onError?: (e: Error) => void;
-        }) => {
-          flagStudentCallbacks = opts ?? {};
-          return {
-            mutationFn: mockFlagStudent,
-            onSuccess: opts?.onSuccess,
-            onError: opts?.onError,
-          };
-        },
+        }) => ({
+          mutationFn: mockFlagStudent,
+          onSuccess: opts?.onSuccess,
+          onError: opts?.onError,
+        }),
       },
     },
   },
@@ -50,10 +45,7 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-import { Alert } from "react-native";
-import { FlagUserModal } from "../components/flag-user-modal";
-
-jest.spyOn(Alert, "alert").mockImplementation(() => {});
+jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
 
 const mockDismiss = jest.fn();
 
@@ -80,7 +72,6 @@ function renderModal() {
 beforeEach(() => {
   mockFlagStudent.mockReset();
   mockDismiss.mockReset();
-  flagStudentCallbacks = {};
 });
 
 // ── #65: Flag submission UI scenarios ─────────────────────────────────────────
@@ -147,7 +138,7 @@ describe("#65 — Flag submission UI", () => {
   });
 
   it("disables Submit button while mutation is in-flight", async () => {
-    mockFlagStudent.mockReturnValue(new Promise(() => {}));
+    mockFlagStudent.mockReturnValue(new Promise(() => undefined));
     renderModal();
 
     fireEvent.press(screen.getByTestId("reason-OFFENSIVE_LANGUAGE"));

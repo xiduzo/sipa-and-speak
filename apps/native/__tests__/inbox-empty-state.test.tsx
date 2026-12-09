@@ -9,19 +9,31 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react-native";
 import type React from "react";
+import ChatsScreen from "../app/(tabs)/chats";
+
+const LOCKED_UNTIL_MEET_RE = /locked until you both meet and opt in/iu;
 
 jest.mock("react-native", () => {
   const RN = jest.requireActual("react-native");
-  RN.FlatList = (props: any) => {
-    const React = require("react");
-    const { data, renderItem, testID, ListEmptyComponent } = props;
+  RN.FlatList = ({
+    data,
+    renderItem,
+    testID,
+    ListEmptyComponent,
+  }: {
+    data?: unknown[] | null;
+    renderItem: (info: { item: unknown; index: number }) => React.ReactNode;
+    testID?: string;
+    ListEmptyComponent?: React.ReactNode;
+  }) => {
+    const { createElement } = require("react");
     if (!data || data.length === 0) {
-      return React.createElement(RN.View, { testID }, ListEmptyComponent);
+      return createElement(RN.View, { testID }, ListEmptyComponent);
     }
-    return React.createElement(
+    return createElement(
       RN.View,
       { testID },
-      data.map((item: any, index: number) => renderItem({ item, index }))
+      data.map((item, index) => renderItem({ item, index }))
     );
   };
   return RN;
@@ -46,9 +58,6 @@ jest.mock("@/utils/trpc", () => ({
     },
   },
 }));
-
-// eslint-disable-next-line import/first
-import ChatsScreen from "../app/(tabs)/chats";
 
 function renderWithClient(ui: React.ReactElement) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -76,9 +85,7 @@ describe("#160 — Empty inbox state", () => {
     renderWithClient(<ChatsScreen />);
 
     await waitFor(() => {
-      expect(
-        screen.getByText(/locked until you both meet and opt in/iu)
-      ).toBeTruthy();
+      expect(screen.getByText(LOCKED_UNTIL_MEET_RE)).toBeTruthy();
     });
   });
 

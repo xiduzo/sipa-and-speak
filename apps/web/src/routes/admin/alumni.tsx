@@ -8,6 +8,7 @@ import { Input } from "@sip-and-speak/ui/components/input";
 import { Label } from "@sip-and-speak/ui/components/label";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -92,14 +93,14 @@ function AdminAlumniScreen() {
             type="email"
             value={email}
           />
-          {error && (
+          {error ? (
             <p
               className="text-destructive text-sm"
               data-testid="alumni-email-error"
             >
               {error}
             </p>
-          )}
+          ) : null}
         </div>
         <Button
           data-testid="alumni-add-btn"
@@ -110,18 +111,10 @@ function AdminAlumniScreen() {
         </Button>
       </form>
 
-      {alumniQuery.isPending ? (
-        <div className="flex items-center justify-center py-16">
-          <div className="border-primary h-8 w-8 animate-spin rounded-full border-b-2" />
-        </div>
-      ) : entries.length === 0 ? (
-        <p
-          className="text-muted-foreground py-16 text-center"
-          data-testid="empty-alumni"
-        >
-          No alumni emails yet. Add the first one.
-        </p>
-      ) : (
+      <AlumniListState
+        isEmpty={entries.length === 0}
+        isPending={alumniQuery.isPending}
+      >
         <ul
           className="divide-border divide-y rounded-lg border"
           data-testid="alumni-list"
@@ -145,7 +138,36 @@ function AdminAlumniScreen() {
             </li>
           ))}
         </ul>
-      )}
+      </AlumniListState>
     </div>
   );
+}
+
+function AlumniListState({
+  isPending,
+  isEmpty,
+  children,
+}: {
+  isPending: boolean;
+  isEmpty: boolean;
+  children: ReactNode;
+}) {
+  if (isPending) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <div className="border-primary h-8 w-8 animate-spin rounded-full border-b-2" />
+      </div>
+    );
+  }
+  if (isEmpty) {
+    return (
+      <p
+        className="text-muted-foreground py-16 text-center"
+        data-testid="empty-alumni"
+      >
+        No alumni emails yet. Add the first one.
+      </p>
+    );
+  }
+  return children;
 }

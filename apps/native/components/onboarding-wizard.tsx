@@ -24,6 +24,7 @@ import {
 
 import { LanguagePickerModal } from "@/components/language-picker-modal";
 import type { OnboardingFlow } from "@/hooks/use-onboarding-flow";
+import { colors, goldButtonBackground } from "@/lib/colors";
 import { INTERESTS } from "@/utils/interest-labels";
 import { getLanguageFlag } from "@/utils/language-flags";
 import type { OnboardingLanguage } from "@/utils/onboarding-flow";
@@ -52,8 +53,7 @@ export function GoldButton({
       disabled={disabled || loading}
       onPress={onPress}
       style={({ pressed }) => ({
-        backgroundColor:
-          disabled || loading ? "#D4C898" : pressed ? "#DFB83A" : GOLD,
+        backgroundColor: goldButtonBackground(disabled || loading, pressed),
         borderRadius: 50,
         paddingVertical: 18,
         alignItems: "center",
@@ -63,10 +63,13 @@ export function GoldButton({
         gap: 8,
       })}
     >
-      {loading && <Spinner color="default" size="sm" />}
+      {loading ? <Spinner color="default" size="sm" /> : null}
       <Text
         className="font-manrope-bold text-[17px]"
-        style={{ color: disabled || loading ? "#8A7570" : "#2C1810" }}
+        style={{
+          color:
+            disabled || loading ? colors.mutedText : colors.brandForeground,
+        }}
       >
         {label}
       </Text>
@@ -144,7 +147,7 @@ function LanguageCards({
             <Pressable onPress={() => onRemove(l.language)}>
               <Text
                 className="font-manrope text-[13px]"
-                style={{ color: "#C0876A" }}
+                style={{ color: colors.warningText }}
               >
                 Remove
               </Text>
@@ -162,14 +165,18 @@ function LanguageCards({
                     paddingVertical: s.paddingVertical,
                     borderRadius: s.borderRadius,
                     alignItems: "center",
-                    backgroundColor: selected ? s.selectedBg : "transparent",
+                    backgroundColor: selected
+                      ? s.selectedBg
+                      : colors.transparent,
                     borderWidth: 1.5,
                     borderColor: selected ? s.selectedBg : MUTED_BORDER,
                   }}
                 >
                   <Text
                     className="font-manrope-bold text-[13px]"
-                    style={{ color: selected ? s.selectedText : "#8A7570" }}
+                    style={{
+                      color: selected ? s.selectedText : colors.mutedText,
+                    }}
                   >
                     {lvl.label}
                   </Text>
@@ -232,14 +239,14 @@ export function OnboardingWizardBody({
 
             {/* Progress bar */}
             <View className="mb-8 flex-row gap-[4px]">
-              {Array.from({ length: totalSteps }, (_, i) => (
+              {Array.from({ length: totalSteps }, (_, i) => i + 1).map((n) => (
                 <View
-                  key={i}
+                  key={n}
                   style={{
                     flex: 1,
                     height: 3,
                     borderRadius: 2,
-                    backgroundColor: i < step ? GOLD : MUTED_BORDER,
+                    backgroundColor: n <= step ? GOLD : MUTED_BORDER,
                   }}
                 />
               ))}
@@ -252,7 +259,7 @@ export function OnboardingWizardBody({
               </Text>
               <Text
                 className="font-manrope mt-3 text-[15px] leading-[22px] italic"
-                style={{ color: "#8A7570" }}
+                style={{ color: colors.mutedText }}
               >
                 {ONBOARDING_STEP_SUBTITLES[step - 1]}
               </Text>
@@ -264,7 +271,7 @@ export function OnboardingWizardBody({
                 <View className="gap-2">
                   <Text
                     className="font-manrope-semi text-[11px] tracking-[1.8px] uppercase"
-                    style={{ color: "#8A7570" }}
+                    style={{ color: colors.mutedText }}
                   >
                     First name
                   </Text>
@@ -282,7 +289,7 @@ export function OnboardingWizardBody({
                 <View className="gap-2">
                   <Text
                     className="font-manrope-semi text-[11px] tracking-[1.8px] uppercase"
-                    style={{ color: "#8A7570" }}
+                    style={{ color: colors.mutedText }}
                   >
                     Surname
                   </Text>
@@ -324,7 +331,7 @@ export function OnboardingWizardBody({
                         borderRadius: 90,
                         borderWidth: 3,
                         borderColor: GOLD,
-                        backgroundColor: "#F5F0EB",
+                        backgroundColor: colors.inputAlt,
                         alignItems: "center",
                         justifyContent: "center",
                       }}
@@ -337,7 +344,7 @@ export function OnboardingWizardBody({
                 </Pressable>
                 <Text
                   className="font-manrope text-sm"
-                  style={{ color: "#8A7570" }}
+                  style={{ color: colors.mutedText }}
                 >
                   Tap to upload or take a photo
                 </Text>
@@ -382,14 +389,18 @@ export function OnboardingWizardBody({
                           paddingHorizontal: 16,
                           paddingVertical: 9,
                           borderRadius: 50,
-                          backgroundColor: selected ? "#2C1810" : "transparent",
+                          backgroundColor: selected
+                            ? colors.brandForeground
+                            : colors.transparent,
                           borderWidth: 1.5,
-                          borderColor: selected ? "#2C1810" : MUTED_BORDER,
+                          borderColor: selected
+                            ? colors.brandForeground
+                            : MUTED_BORDER,
                         }}
                       >
                         <Text
                           className="font-manrope-semi text-[14px]"
-                          style={{ color: selected ? GOLD : "#5C4A3F" }}
+                          style={{ color: selected ? GOLD : colors.bodyText }}
                         >
                           {item.label}
                         </Text>
@@ -400,39 +411,39 @@ export function OnboardingWizardBody({
                 <View className="mt-5 flex-row items-center justify-between">
                   <Text
                     className="font-manrope text-[14px]"
-                    style={{ color: "#8A7570" }}
+                    style={{ color: colors.mutedText }}
                   >
                     {flow.interests.length} picked
                   </Text>
-                  {flow.canFinish && (
+                  {flow.canFinish ? (
                     <Text
                       className="font-manrope-semi text-[14px]"
                       style={{ color: GOLD }}
                     >
                       ready ✓
                     </Text>
-                  )}
+                  ) : null}
                 </View>
               </View>
             )}
 
-            {flow.validationError && (
+            {flow.validationError ? (
               <View
                 className="mt-4 rounded-xl p-3"
                 style={{
-                  backgroundColor: "#FDF0ED",
+                  backgroundColor: colors.warningBg,
                   borderWidth: 1,
-                  borderColor: "#C0876A",
+                  borderColor: colors.warningText,
                 }}
               >
                 <Text
                   className="font-manrope text-[13px]"
-                  style={{ color: "#C0876A" }}
+                  style={{ color: colors.warningText }}
                 >
                   {flow.validationError}
                 </Text>
               </View>
-            )}
+            ) : null}
 
             <View className="flex-1" />
 
@@ -458,7 +469,7 @@ export function OnboardingWizardBody({
                   >
                     <Text
                       className="font-manrope text-sm"
-                      style={{ color: "#8A7570" }}
+                      style={{ color: colors.mutedText }}
                     >
                       Or do this later
                     </Text>
@@ -478,7 +489,7 @@ export function OnboardingWizardBody({
                   >
                     <Text
                       className="font-manrope text-sm"
-                      style={{ color: "#8A7570" }}
+                      style={{ color: colors.mutedText }}
                     >
                       ← Back
                     </Text>
@@ -498,7 +509,7 @@ export function OnboardingWizardBody({
                   >
                     <Text
                       className="font-manrope text-sm"
-                      style={{ color: "#8A7570" }}
+                      style={{ color: colors.mutedText }}
                     >
                       ← Back
                     </Text>
@@ -519,7 +530,7 @@ export function OnboardingWizardBody({
                   >
                     <Text
                       className="font-manrope text-sm"
-                      style={{ color: "#8A7570" }}
+                      style={{ color: colors.mutedText }}
                     >
                       ← Back
                     </Text>

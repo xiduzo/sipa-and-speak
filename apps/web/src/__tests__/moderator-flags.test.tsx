@@ -7,6 +7,7 @@
  *   - Detail view removed-Student notice (delegated to moderator-flag-detail.test.tsx)
  */
 import { render, screen } from "@testing-library/react";
+import type React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-router", () => ({
@@ -37,8 +38,6 @@ vi.mock("@/utils/trpc", () => ({
     },
   },
 }));
-
-import type React from "react";
 
 // Pure view component mirroring the queue screen logic
 function FlagQueueView({

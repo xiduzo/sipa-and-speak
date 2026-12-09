@@ -6,6 +6,7 @@
 import { Button } from "@sip-and-speak/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -232,31 +233,52 @@ function AdminUsersScreen() {
         title="Users"
       />
 
-      {usersQuery.isPending ? (
-        <div className="flex items-center justify-center py-16">
-          <div className="border-primary h-8 w-8 animate-spin rounded-full border-b-2" />
-        </div>
-      ) : users.length === 0 ? (
-        <p
-          className="text-muted-foreground py-16 text-center"
-          data-testid="empty-users"
-        >
-          No users yet.
-        </p>
-      ) : (
+      <UsersListState
+        isEmpty={users.length === 0}
+        isPending={usersQuery.isPending}
+      >
         <div className="flex flex-col gap-3" data-testid="users-list">
           {users.map((u) => (
             <UserRow key={u.id} onAction={setPendingAction} user={u} />
           ))}
         </div>
-      )}
+      </UsersListState>
 
-      {pendingAction && (
+      {pendingAction ? (
         <ConfirmDialog
           action={pendingAction}
           onClose={() => setPendingAction(null)}
         />
-      )}
+      ) : null}
     </div>
   );
+}
+
+function UsersListState({
+  isPending,
+  isEmpty,
+  children,
+}: {
+  isPending: boolean;
+  isEmpty: boolean;
+  children: ReactNode;
+}) {
+  if (isPending) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <div className="border-primary h-8 w-8 animate-spin rounded-full border-b-2" />
+      </div>
+    );
+  }
+  if (isEmpty) {
+    return (
+      <p
+        className="text-muted-foreground py-16 text-center"
+        data-testid="empty-users"
+      >
+        No users yet.
+      </p>
+    );
+  }
+  return children;
 }

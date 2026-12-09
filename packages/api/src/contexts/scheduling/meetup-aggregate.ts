@@ -60,8 +60,7 @@ export type MeetupEventName =
 
 export interface DomainEventToEmit {
   name: MeetupEventName;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  payload: Record<string, any>;
+  payload: Record<string, unknown>;
 }
 
 export type RuleErrorCode =
@@ -71,11 +70,11 @@ export type RuleErrorCode =
   | "NOT_FOUND";
 
 export class MeetupRuleError extends Error {
-  constructor(
-    public code: RuleErrorCode,
-    message: string
-  ) {
+  code: RuleErrorCode;
+
+  constructor(code: RuleErrorCode, message: string) {
     super(message);
+    this.code = code;
     this.name = "MeetupRuleError";
   }
 }
@@ -508,7 +507,11 @@ export const Meetup = {
         "Only confirmed meetups can have a reschedule accepted"
       );
     }
-    if (state.rescheduleProposerId === null) {
+    if (
+      state.rescheduleProposerId === null ||
+      state.rescheduleVenueId === null ||
+      state.rescheduleScheduledAt === null
+    ) {
       throw new MeetupRuleError(
         "BAD_REQUEST",
         "No reschedule proposal is pending for this meetup"
@@ -523,8 +526,8 @@ export const Meetup = {
 
     const next: MeetupSnapshot = {
       ...state,
-      venueId: state.rescheduleVenueId!,
-      scheduledAt: state.rescheduleScheduledAt!,
+      venueId: state.rescheduleVenueId,
+      scheduledAt: state.rescheduleScheduledAt,
       rescheduleProposerId: null,
       rescheduleVenueId: null,
       rescheduleScheduledAt: null,

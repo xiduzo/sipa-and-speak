@@ -46,8 +46,7 @@ export type ModerationEventName =
 
 export interface DomainEventToEmit {
   name: ModerationEventName;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  payload: Record<string, any>;
+  payload: Record<string, unknown>;
 }
 
 export type RuleErrorCode =
@@ -57,11 +56,11 @@ export type RuleErrorCode =
   | "NOT_FOUND";
 
 export class ModerationRuleError extends Error {
-  constructor(
-    public code: RuleErrorCode,
-    message: string
-  ) {
+  code: RuleErrorCode;
+
+  constructor(code: RuleErrorCode, message: string) {
     super(message);
+    this.code = code;
     this.name = "ModerationRuleError";
   }
 }
@@ -110,6 +109,7 @@ export const StudentAccount = {
     moderatorId: string;
     now: Date;
   }): {
+    targetId: string;
     status: StudentStatus;
     resolveFlag: ResolveFlag | null;
     events: DomainEventToEmit[];
@@ -142,7 +142,12 @@ export const StudentAccount = {
       },
     ];
 
-    return { status: "suspended", resolveFlag, events };
+    return {
+      targetId: args.student.id,
+      status: "suspended",
+      resolveFlag,
+      events,
+    };
   },
 
   /** Lift a suspension (suspended → active). */
@@ -150,7 +155,7 @@ export const StudentAccount = {
     student: StudentAccountSnapshot | null;
     moderatorId: string;
     now: Date;
-  }): { status: StudentStatus; events: DomainEventToEmit[] } {
+  }): { targetId: string; status: StudentStatus; events: DomainEventToEmit[] } {
     ensureStudentExists(args.student);
     if (args.student.studentStatus !== "suspended") {
       throw new ModerationRuleError("BAD_REQUEST", "Student is not suspended.");
@@ -167,7 +172,7 @@ export const StudentAccount = {
       },
     ];
 
-    return { status: "active", events };
+    return { targetId: args.student.id, status: "active", events };
   },
 
   /**
@@ -184,12 +189,14 @@ export const StudentAccount = {
   }):
     | {
         noop: true;
+        targetId: string;
         status: StudentStatus;
         resolveFlag: null;
         events: DomainEventToEmit[];
       }
     | {
         noop: false;
+        targetId: string;
         status: StudentStatus;
         resolveFlag: ResolveFlag | null;
         events: DomainEventToEmit[];
@@ -197,7 +204,13 @@ export const StudentAccount = {
     ensureOpenFlag(args.flag);
     ensureStudentExists(args.student);
     if (args.student.studentStatus === "removed") {
-      return { noop: true, status: "removed", resolveFlag: null, events: [] };
+      return {
+        noop: true,
+        targetId: args.student.id,
+        status: "removed",
+        resolveFlag: null,
+        events: [],
+      };
     }
 
     const resolveFlag: ResolveFlag | null = args.flag
@@ -216,6 +229,12 @@ export const StudentAccount = {
       },
     ];
 
-    return { noop: false, status: "removed", resolveFlag, events };
+    return {
+      noop: false,
+      targetId: args.student.id,
+      status: "removed",
+      resolveFlag,
+      events,
+    };
   },
 };

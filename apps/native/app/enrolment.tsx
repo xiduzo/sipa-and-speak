@@ -15,13 +15,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import z from "zod";
 
 import { authClient } from "@/lib/auth-client";
+import { colors, goldButtonBackground } from "@/lib/colors";
 import { openLegal } from "@/utils/open-legal";
 import { queryClient } from "@/utils/trpc";
 
 const OTP_RESEND_COOLDOWN = 60;
-const GOLD = "#F2C94C";
 const BORDER = "#D9C9BC";
-const INPUT_BG = "#F5EFE8";
 
 const emailSchema = z.object({
   email: z
@@ -58,7 +57,7 @@ function GoldButton({
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
-        backgroundColor: disabled ? "#D4C898" : pressed ? "#DFB83A" : GOLD,
+        backgroundColor: goldButtonBackground(disabled, pressed),
         borderRadius: 50,
         paddingVertical: 18,
         alignItems: "center",
@@ -67,7 +66,7 @@ function GoldButton({
     >
       <Text
         className="font-manrope-bold text-[17px] tracking-[0.3px]"
-        style={{ color: disabled ? "#8A7570" : "#2C1810" }}
+        style={{ color: disabled ? colors.mutedText : colors.brandForeground }}
       >
         {label}
       </Text>
@@ -92,7 +91,7 @@ function GhostButton({
     >
       <Text
         className="font-manrope-md text-sm underline"
-        style={{ color: disabled ? BORDER : "#8A7570" }}
+        style={{ color: disabled ? BORDER : colors.mutedText }}
       >
         {label}
       </Text>
@@ -287,7 +286,7 @@ export default function EnrolmentScreen() {
                           borderWidth: 2,
                           borderColor:
                             field.state.meta.errors.length > 0
-                              ? "#C0392B"
+                              ? colors.error
                               : BORDER,
                         }}
                         textContentType="oneTimeCode"
@@ -370,7 +369,7 @@ export default function EnrolmentScreen() {
                 {"Find a language buddy\nover "}
                 <Text
                   className="font-caveat text-[44px] leading-[48px]"
-                  style={{ color: "#9B6B3A" }}
+                  style={{ color: colors.amberText }}
                 >
                   koffie.
                 </Text>
@@ -404,7 +403,7 @@ export default function EnrolmentScreen() {
                         borderWidth: 2,
                         borderColor:
                           field.state.meta.errors.length > 0
-                            ? "#C0392B"
+                            ? colors.error
                             : BORDER,
                       }}
                       textContentType="emailAddress"

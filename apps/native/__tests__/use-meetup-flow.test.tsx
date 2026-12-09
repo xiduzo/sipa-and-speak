@@ -12,7 +12,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import type React from "react";
 import { Alert } from "react-native";
-
+import {
+  useProposeFlow,
+  useRescheduleFlow,
+  useRespondFlow,
+} from "@/hooks/use-meetup-flow";
 import { toIsoDate } from "@/lib/dates";
 import { timeFromDate } from "@/utils/meetup-flow";
 
@@ -82,25 +86,23 @@ jest.mock("@/utils/trpc", () => ({
   queryClient: { invalidateQueries: (...a: unknown[]) => mockInvalidate(...a) },
 }));
 
-// ── Import after mocks ──────────────────────────────────────────────────────
-// eslint-disable-next-line import/first
-import {
-  useProposeFlow,
-  useRescheduleFlow,
-  useRespondFlow,
-} from "@/hooks/use-meetup-flow";
-
 const mockAlert = jest.fn();
 
+let wrapperClient: QueryClient;
+
+function QueryWrapper({ children }: { children: React.ReactNode }) {
+  return (
+    <QueryClientProvider client={wrapperClient}>{children}</QueryClientProvider>
+  );
+}
+
+// Fresh QueryClient per render. Each test renders a single hook, so the
+// module-level client is never shared between live renders.
 function createWrapper() {
-  const client = new QueryClient({
+  wrapperClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return function Wrapper({ children }: { children: React.ReactNode }) {
-    return (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
-    );
-  };
+  return QueryWrapper;
 }
 
 const defaultProposal = {
@@ -129,7 +131,7 @@ describe("useProposeFlow", () => {
   const baseArgs = {
     partnerId: "partner-1",
     partnerName: "Alice",
-    onDismiss: () => {},
+    onDismiss: () => undefined,
   };
 
   it("blocks submit and surfaces an error when no venue is picked", () => {
@@ -148,8 +150,9 @@ describe("useProposeFlow", () => {
       { wrapper: createWrapper() }
     );
     act(() => result.current.selectVenue("venue-1"));
-    await act(async () => {
+    await act(() => {
       result.current.submit();
+      return Promise.resolve();
     });
 
     await waitFor(() => expect(mockPropose).toHaveBeenCalledTimes(1));
@@ -211,8 +214,9 @@ describe("useRespondFlow", () => {
     mockProposal = { ...defaultProposal };
     const onDismiss = jest.fn();
     const { result } = await renderRespond(onDismiss);
-    await act(async () => {
+    await act(() => {
       result.current.accept();
+      return Promise.resolve();
     });
     await waitFor(() =>
       expect(mockAccept).toHaveBeenCalledWith({ meetupId: "meetup-1" })
@@ -230,8 +234,9 @@ describe("useRespondFlow", () => {
     act(() => result.current.decline());
     const buttons = mockAlert.mock.calls[0][2] as AlertButton[];
     const declineBtn = buttons.find((b) => b.text === "Decline");
-    await act(async () => {
+    await act(() => {
       declineBtn?.onPress?.();
+      return Promise.resolve();
     });
 
     await waitFor(() =>
@@ -257,8 +262,9 @@ describe("useRespondFlow", () => {
     act(() => result.current.decline());
     const buttons = mockAlert.mock.calls[0][2] as AlertButton[];
     const declineBtn = buttons.find((b) => b.text === "Decline");
-    await act(async () => {
+    await act(() => {
       declineBtn?.onPress?.();
+      return Promise.resolve();
     });
 
     await waitFor(() => expect(mockDecline).toHaveBeenCalled());
@@ -287,8 +293,9 @@ describe("useRescheduleFlow", () => {
       { wrapper: createWrapper() }
     );
 
-    await act(async () => {
+    await act(() => {
       result.current.submit();
+      return Promise.resolve();
     });
 
     await waitFor(() => expect(mockReschedule).toHaveBeenCalledTimes(1));
@@ -313,7 +320,7 @@ describe("useRescheduleFlow", () => {
           meetupId: "m1",
           currentVenueId: "",
           currentScheduledAt: futureScheduledAt,
-          onDismiss: () => {},
+          onDismiss: () => undefined,
         }),
       { wrapper: createWrapper() }
     );

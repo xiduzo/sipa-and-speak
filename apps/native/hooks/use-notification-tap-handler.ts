@@ -2,69 +2,60 @@ import { useRouter } from "expo-router";
 import { useEffect } from "react";
 import * as Notifications from "@/lib/notifications";
 
+type NotificationData = Record<string, unknown> | undefined;
+
+function stringField(data: NotificationData, key: string): string | undefined {
+  const value = data?.[key];
+  return typeof value === "string" ? value : undefined;
+}
+
+/** The route a tapped notification should open, or null to stay put. */
+function routeForNotification(data: NotificationData): string | null {
+  const type = stringField(data, "type");
+
+  switch (type) {
+    case "match_accepted": {
+      const matchedWithUserId = stringField(data, "matchedWithUserId");
+      return matchedWithUserId
+        ? `/propose-meetup?partnerId=${matchedWithUserId}`
+        : null;
+    }
+    case "match_declined":
+    case "meetup_proposed":
+      return "/suggestions";
+    case "meetup_declined":
+      return "/";
+    case "message_received": {
+      const conversationId = stringField(data, "conversationId");
+      return conversationId ? `/chat/${conversationId}` : null;
+    }
+    default: {
+      const matchRequestId = stringField(data, "matchRequestId");
+      const requesterId = stringField(data, "requesterId");
+      if (!(matchRequestId && requesterId)) {
+        return null;
+      }
+      return `/partner/${requesterId}?matchRequestId=${matchRequestId}`;
+    }
+  }
+}
+
 export function useNotificationTapHandler() {
   const router = useRouter();
 
-  function handleNotificationResponse(
-    response: Notifications.NotificationResponse
-  ) {
-    const data = response.notification.request.content.data as
-      | Record<string, unknown>
-      | undefined;
-    const type = typeof data?.type === "string" ? data.type : undefined;
-
-    if (type === "match_accepted") {
-      const matchedWithUserId =
-        typeof data?.matchedWithUserId === "string"
-          ? data.matchedWithUserId
-          : undefined;
-      if (matchedWithUserId) {
-        router.push(`/propose-meetup?partnerId=${matchedWithUserId}`);
-      }
-      return;
-    }
-
-    if (type === "match_declined") {
-      router.push("/suggestions");
-      return;
-    }
-
-    if (type === "meetup_proposed") {
-      router.push("/suggestions");
-      return;
-    }
-
-    if (type === "meetup_declined") {
-      router.push("/");
-      return;
-    }
-
-    if (type === "message_received") {
-      const conversationId =
-        typeof data?.conversationId === "string"
-          ? data.conversationId
-          : undefined;
-      if (conversationId) {
-        router.push(`/chat/${conversationId}`);
-      }
-      return;
-    }
-
-    const matchRequestId =
-      typeof data?.matchRequestId === "string"
-        ? data.matchRequestId
-        : undefined;
-    const requesterId =
-      typeof data?.requesterId === "string" ? data.requesterId : undefined;
-
-    if (!(matchRequestId && requesterId)) {
-      return;
-    }
-
-    router.push(`/partner/${requesterId}?matchRequestId=${matchRequestId}`);
-  }
-
+  // biome-ignore lint/correctness/useExhaustiveDependencies: mount-only on purpose — the tap listener and the cold-start check must run exactly once; re-running on a new `router` identity would re-handle the launch notification.
   useEffect(() => {
+    function handleNotificationResponse(
+      response: Notifications.NotificationResponse
+    ) {
+      const route = routeForNotification(
+        response.notification.request.content.data as NotificationData
+      );
+      if (route) {
+        router.push(route as never);
+      }
+    }
+
     // Background / foreground tap listener
     const subscription = Notifications.addNotificationResponseReceivedListener(
       handleNotificationResponse
@@ -78,6 +69,5 @@ export function useNotificationTapHandler() {
     });
 
     return () => subscription.remove();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 }

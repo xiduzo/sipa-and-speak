@@ -3,6 +3,7 @@ import { Input } from "@sip-and-speak/ui/components/input";
 import { Label } from "@sip-and-speak/ui/components/label";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -155,14 +156,14 @@ function LocationForm({
               placeholder="e.g. Metaforum Cantine"
               value={name}
             />
-            {nameError && (
+            {nameError ? (
               <p
                 className="text-destructive text-sm"
                 data-testid="location-name-error"
               >
                 {nameError}
               </p>
-            )}
+            ) : null}
           </div>
 
           <div className="flex flex-col gap-1">
@@ -213,14 +214,14 @@ function LocationForm({
                   />
                 </div>
               </div>
-              {coordError && (
+              {coordError ? (
                 <p
                   className="text-destructive text-sm"
                   data-testid="location-coord-error"
                 >
                   {coordError}
                 </p>
-              )}
+              ) : null}
             </div>
           )}
 
@@ -285,13 +286,13 @@ function DeactivateDialog({
           "{venue.name}" will be hidden from the meetup proposal picker.
         </p>
 
-        {warningsQuery.isPending ? (
+        {warningsQuery.status === "pending" ? (
           <div className="flex items-center justify-center py-4">
             <div className="border-primary h-6 w-6 animate-spin rounded-full border-b-2" />
           </div>
         ) : (
           <>
-            {warnings?.hasPendingProposals && (
+            {warnings?.hasPendingProposals ? (
               <div
                 className="mb-3 rounded-xl border border-amber-500/20 bg-amber-500/10 p-3 text-sm text-amber-600"
                 data-testid="pending-proposals-warning"
@@ -300,8 +301,8 @@ function DeactivateDialog({
                 automatically cancelled, but students won't be able to select
                 this location for new proposals.
               </div>
-            )}
-            {warnings?.isLastActive && (
+            ) : null}
+            {warnings?.isLastActive ? (
               <div
                 className="bg-destructive/10 border-destructive/20 text-destructive mb-3 rounded-xl border p-3 text-sm"
                 data-testid="last-active-warning"
@@ -309,7 +310,7 @@ function DeactivateDialog({
                 This is the last active location. After deactivation, students
                 will be unable to create new meetup proposals.
               </div>
-            )}
+            ) : null}
           </>
         )}
 
@@ -376,14 +377,14 @@ function LocationRow({
               {venue.isActive ? "Active" : "Inactive"}
             </span>
           </div>
-          {venue.description && (
+          {venue.description ? (
             <p
               className="text-muted-foreground text-sm"
               data-testid="location-description"
             >
               {venue.description}
             </p>
-          )}
+          ) : null}
         </div>
         <div className="flex shrink-0 gap-2">
           <Button
@@ -417,12 +418,12 @@ function LocationRow({
         </div>
       </div>
 
-      {showDeactivateDialog && (
+      {showDeactivateDialog ? (
         <DeactivateDialog
           onClose={() => setShowDeactivateDialog(false)}
           venue={venue}
         />
-      )}
+      ) : null}
     </>
   );
 }
@@ -448,18 +449,10 @@ function RouteComponent() {
         title="Location catalog"
       />
 
-      {venuesQuery.isPending ? (
-        <div className="flex items-center justify-center py-16">
-          <div className="border-primary h-8 w-8 animate-spin rounded-full border-b-2" />
-        </div>
-      ) : venues.length === 0 ? (
-        <p
-          className="text-muted-foreground py-16 text-center"
-          data-testid="empty-locations"
-        >
-          No locations yet. Add the first one.
-        </p>
-      ) : (
+      <LocationsListState
+        isEmpty={venues.length === 0}
+        isPending={venuesQuery.isPending}
+      >
         <div className="flex flex-col gap-3" data-testid="locations-list">
           {venues.map((v) => (
             <LocationRow
@@ -469,11 +462,40 @@ function RouteComponent() {
             />
           ))}
         </div>
-      )}
+      </LocationsListState>
 
-      {formMode && (
+      {formMode ? (
         <LocationForm mode={formMode} onClose={() => setFormMode(null)} />
-      )}
+      ) : null}
     </div>
   );
+}
+
+function LocationsListState({
+  isPending,
+  isEmpty,
+  children,
+}: {
+  isPending: boolean;
+  isEmpty: boolean;
+  children: ReactNode;
+}) {
+  if (isPending) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <div className="border-primary h-8 w-8 animate-spin rounded-full border-b-2" />
+      </div>
+    );
+  }
+  if (isEmpty) {
+    return (
+      <p
+        className="text-muted-foreground py-16 text-center"
+        data-testid="empty-locations"
+      >
+        No locations yet. Add the first one.
+      </p>
+    );
+  }
+  return children;
 }

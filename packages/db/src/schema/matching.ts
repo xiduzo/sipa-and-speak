@@ -1,4 +1,3 @@
-import { relations } from "drizzle-orm";
 import { index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 
@@ -61,33 +60,3 @@ export const studentMatch = pgTable(
     index("student_match_studentB_idx").on(table.studentBId),
   ]
 );
-
-export const matchRequestRelations = relations(matchRequest, ({ one }) => ({
-  requester: one(user, {
-    fields: [matchRequest.requesterId],
-    references: [user.id],
-    relationName: "matchRequester",
-  }),
-  receiver: one(user, {
-    fields: [matchRequest.receiverId],
-    references: [user.id],
-    relationName: "matchReceiver",
-  }),
-}));
-
-export const studentMatchRelations = relations(studentMatch, ({ one }) => ({
-  studentA: one(user, {
-    fields: [studentMatch.studentAId],
-    references: [user.id],
-    relationName: "studentMatchA",
-  }),
-  studentB: one(user, {
-    fields: [studentMatch.studentBId],
-    references: [user.id],
-    relationName: "studentMatchB",
-  }),
-  matchRequest: one(matchRequest, {
-    fields: [studentMatch.matchRequestId],
-    references: [matchRequest.id],
-  }),
-}));

@@ -1,4 +1,3 @@
-import { relations } from "drizzle-orm";
 import {
   index,
   pgTable,
@@ -139,57 +138,3 @@ export const conversationPresence = pgTable(
     index("conversation_presence_studentId_idx").on(table.studentId),
   ]
 );
-
-export const conversationRelations = relations(
-  conversation,
-  ({ one, many }) => ({
-    user1: one(user, {
-      fields: [conversation.user1Id],
-      references: [user.id],
-      relationName: "conversationUser1",
-    }),
-    user2: one(user, {
-      fields: [conversation.user2Id],
-      references: [user.id],
-      relationName: "conversationUser2",
-    }),
-    messages: many(message),
-    messageReadStatuses: many(messageReadStatus),
-  })
-);
-
-export const messageRelations = relations(message, ({ one }) => ({
-  conversation: one(conversation, {
-    fields: [message.conversationId],
-    references: [conversation.id],
-  }),
-  sender: one(user, {
-    fields: [message.senderId],
-    references: [user.id],
-  }),
-}));
-
-export const messageReadStatusRelations = relations(
-  messageReadStatus,
-  ({ one }) => ({
-    conversation: one(conversation, {
-      fields: [messageReadStatus.conversationId],
-      references: [conversation.id],
-    }),
-    user: one(user, {
-      fields: [messageReadStatus.userId],
-      references: [user.id],
-    }),
-  })
-);
-
-export const messagingOptInRelations = relations(messagingOptIn, ({ one }) => ({
-  meetup: one(meetup, {
-    fields: [messagingOptIn.meetupId],
-    references: [meetup.id],
-  }),
-  student: one(user, {
-    fields: [messagingOptIn.studentId],
-    references: [user.id],
-  }),
-}));

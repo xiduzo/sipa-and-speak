@@ -33,7 +33,7 @@ export function deviceTimeZone(): string {
 /** Coerce any input to a Date, returning null when invalid. ISO strings are
  *  parsed via `parseISO` (matches what the server emits). */
 export function toDate(input: DateInput): Date | null {
-  if (input == null) {
+  if (input === null || input === undefined) {
     return null;
   }
   if (input instanceof Date) {

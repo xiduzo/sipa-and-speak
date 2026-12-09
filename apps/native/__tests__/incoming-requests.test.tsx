@@ -22,6 +22,11 @@ import {
   waitFor,
 } from "@testing-library/react-native";
 import type React from "react";
+import MatchesScreen from "../app/(tabs)/matches";
+
+const SPEAKS_ENGLISH_RE = /Speaks English/u;
+const LEARNING_DUTCH_RE = /Learning Dutch/u;
+const NO_MATCHES_YET_RE = /No matches yet/iu;
 
 const mockPush = jest.fn();
 jest.mock("expo-router", () => ({
@@ -99,9 +104,6 @@ function makeClient() {
   });
 }
 
-// Import after mocks
-import MatchesScreen from "../app/(tabs)/matches";
-
 function renderScreen() {
   const client = makeClient();
   return render(
@@ -155,8 +157,8 @@ describe("#126 — Incoming match requests list", () => {
     expect(screen.getByText("INVITATIONS RECEIVED")).toBeTruthy();
     expect(screen.getByText("Bob")).toBeTruthy();
     // Language summary: "Speaks English · Learning Dutch"
-    expect(screen.getByText(/Speaks English/u)).toBeTruthy();
-    expect(screen.getByText(/Learning Dutch/u)).toBeTruthy();
+    expect(screen.getByText(SPEAKS_ENGLISH_RE)).toBeTruthy();
+    expect(screen.getByText(LEARNING_DUTCH_RE)).toBeTruthy();
   });
 
   it("hides the incoming-requests section when there are no pending requests", async () => {
@@ -166,7 +168,7 @@ describe("#126 — Incoming match requests list", () => {
 
     // The empty state proves the screen rendered with no requests.
     await waitFor(() => {
-      expect(screen.getByText(/No matches yet/iu)).toBeTruthy();
+      expect(screen.getByText(NO_MATCHES_YET_RE)).toBeTruthy();
     });
     expect(screen.queryByTestId("incoming-request-card")).toBeNull();
     expect(screen.queryByText("INVITATIONS RECEIVED")).toBeNull();

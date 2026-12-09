@@ -2,7 +2,7 @@ import { Pressable, Text, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
 import type { MyMatch } from "./home-state";
-import { CARD, GOLD } from "./tokens";
+import { GOLD } from "./tokens";
 
 interface Props {
   match: MyMatch;
@@ -20,11 +20,7 @@ export function HeroMatchFound({ match, onPropose, onViewProfile }: Props) {
         NEW MATCH
       </Text>
 
-      <View
-        className="mt-3 rounded-3xl p-5"
-        style={{ backgroundColor: "#FFFFFF" }}
-        testID="hero-matchfound"
-      >
+      <View className="mt-3 rounded-3xl bg-white p-5" testID="hero-matchfound">
         <View className="flex-row items-center gap-4">
           <Avatar
             fontSize={26}
@@ -71,6 +67,3 @@ export function HeroMatchFound({ match, onPropose, onViewProfile }: Props) {
     </View>
   );
 }
-
-// Re-export used colors so consumers don't need separate import.
-export { CARD as MATCHFOUND_CARD };

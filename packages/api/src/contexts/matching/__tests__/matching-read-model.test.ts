@@ -15,6 +15,7 @@ import {
   userLanguage,
 } from "@sip-and-speak/db/schema/identity";
 import { resetDb } from "../../../__test-support__/harness";
+import { must } from "../../../lib/must";
 import { getRankedCandidates } from "../matching-read-model";
 
 // Caller speaks Dutch, learns English — the perspective every case ranks against.
@@ -77,7 +78,7 @@ describe("matching read model — getRankedCandidates", () => {
     const { partners } = await getRankedCandidates(ME, { limit: 20 });
 
     expect(partners.map((p) => p.userId)).toEqual(["u-en"]);
-    expect(partners[0]!.compatibleLanguages.sort()).toEqual(["en", "nl"]);
+    expect(must(partners[0]).compatibleLanguages.sort()).toEqual(["en", "nl"]);
   });
 
   it("excludes candidates who have not completed onboarding", async () => {
@@ -131,7 +132,10 @@ describe("matching read model — getRankedCandidates", () => {
     expect(page2.partners).toHaveLength(1);
     expect(page2.nextCursor).toBeUndefined();
 
-    const ids = [page1.partners[0]!.userId, page2.partners[0]!.userId].sort();
+    const ids = [
+      must(page1.partners[0]).userId,
+      must(page2.partners[0]).userId,
+    ].sort();
     expect(ids).toEqual(["u-1", "u-2"]);
   });
 });

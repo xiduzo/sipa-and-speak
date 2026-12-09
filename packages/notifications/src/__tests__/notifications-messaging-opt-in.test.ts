@@ -9,9 +9,11 @@
  * drizzle, or fetch mocking.
  */
 import { beforeEach, describe, expect, it } from "bun:test";
-import { InMemoryDelivery, setDelivery } from "../delivery";
+import { setDelivery } from "../delivery";
 import { handleMessagingOptInPrompted } from "../dispatcher";
-import { InMemoryTokenStore, setTokenStore } from "../recipe";
+import { InMemoryDelivery } from "../in-memory-delivery";
+import { InMemoryTokenStore } from "../in-memory-token-store";
+import { setTokenStore } from "../recipe";
 
 const STUDENT_A_ID = "student-a-id";
 const STUDENT_B_ID = "student-b-id";
@@ -58,7 +60,7 @@ describe("#138 — Send opt-in push notification to both Students after meetup i
 
     expect(delivery.sent).toHaveLength(1);
 
-    const messages = delivery.sent[0];
+    const [messages] = delivery.sent;
     if (!messages) {
       throw new Error("Expected a delivery batch");
     }

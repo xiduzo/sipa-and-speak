@@ -7,9 +7,12 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { domainEvents } from "@sip-and-speak/api/domain-events";
-import { InMemoryDelivery, setDelivery } from "../delivery";
-import { InMemoryTokenStore, setTokenStore } from "../recipe";
+import { must } from "@sip-and-speak/api/lib/must";
+import { setDelivery } from "../delivery";
 import { registerNotificationHandlers } from "../dispatcher";
+import { InMemoryDelivery } from "../in-memory-delivery";
+import { InMemoryTokenStore } from "../in-memory-token-store";
+import { setTokenStore } from "../recipe";
 
 const OTHER_STUDENT_ID = "user-b";
 
@@ -33,15 +36,27 @@ describe("handleMeetupCancelled", () => {
   });
 
   it("notifies the other Student when a meetup is cancelled", async () => {
-    tokens.set(OTHER_STUDENT_ID, [{ id: "t-1", token: "ExponentPushToken[other]" }]);
-    domainEvents.emit("MeetupCancelled", { meetupId: "m-1", cancelledById: "user-a", otherStudentId: OTHER_STUDENT_ID, cancelledAt: new Date() });
+    tokens.set(OTHER_STUDENT_ID, [
+      { id: "t-1", token: "ExponentPushToken[other]" },
+    ]);
+    domainEvents.emit("MeetupCancelled", {
+      meetupId: "m-1",
+      cancelledById: "user-a",
+      otherStudentId: OTHER_STUDENT_ID,
+      cancelledAt: new Date(),
+    });
     await flush();
     expect(delivery.sent.length).toBe(1);
-    expect(delivery.sent[0]![0]!.title).toBe("Meetup cancelled");
+    expect(must(must(delivery.sent[0])[0]).title).toBe("Meetup cancelled");
   });
 
   it("sends no notification when the other Student has no token", async () => {
-    domainEvents.emit("MeetupCancelled", { meetupId: "m-2", cancelledById: "user-a", otherStudentId: OTHER_STUDENT_ID, cancelledAt: new Date() });
+    domainEvents.emit("MeetupCancelled", {
+      meetupId: "m-2",
+      cancelledById: "user-a",
+      otherStudentId: OTHER_STUDENT_ID,
+      cancelledAt: new Date(),
+    });
     await flush();
     expect(delivery.sent.length).toBe(0);
   });

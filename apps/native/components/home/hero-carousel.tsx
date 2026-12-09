@@ -5,6 +5,8 @@ import type {
   NativeSyntheticEvent,
 } from "react-native";
 import { FlatList, Pressable, View } from "react-native";
+import { colors } from "@/lib/colors";
+import { assertNever } from "@/utils/assert-never";
 import type { HomeState } from "./home-state";
 import { needsAction } from "./home-state";
 import { GOLD } from "./tokens";
@@ -50,11 +52,12 @@ export function HeroCarousel({ heros, renderHero }: Props) {
     [width]
   );
 
-  if (heros.length === 0) {
+  const [firstHero] = heros;
+  if (!firstHero) {
     return null;
   }
   if (heros.length === 1) {
-    return <View testID="hero-carousel">{renderHero(heros[0]!)}</View>;
+    return <View testID="hero-carousel">{renderHero(firstHero)}</View>;
   }
 
   return (
@@ -91,12 +94,9 @@ export function HeroCarousel({ heros, renderHero }: Props) {
                 width: active ? DOT_SIZE * 2 : DOT_SIZE,
                 height: DOT_SIZE,
                 borderRadius: DOT_SIZE / 2,
-                backgroundColor: active
-                  ? GOLD
-                  : action
-                    ? GOLD
-                    : "rgba(0,0,0,0.18)",
-                opacity: active ? 1 : action ? 0.85 : 1,
+                backgroundColor: active || action ? GOLD : colors.black18,
+                // `action` is only ever true for inactive dots.
+                opacity: action ? 0.85 : 1,
               }}
               testID={
                 action
@@ -123,5 +123,7 @@ function heroKey(state: HomeState, fallback?: number): string {
       return `match-${state.match.matchId}`;
     case "nomeetup":
       return `nomeetup-${fallback ?? 0}`;
+    default:
+      return assertNever(state);
   }
 }

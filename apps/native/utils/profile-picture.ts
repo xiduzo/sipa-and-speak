@@ -34,7 +34,7 @@ export async function pickAndEncodeProfilePicture(): Promise<PickResult> {
     return { imageDataUri: null, error: null };
   }
 
-  const asset = result.assets[0];
+  const [asset] = result.assets;
   if (!asset?.base64) {
     return { imageDataUri: null, error: "Could not encode image" };
   }

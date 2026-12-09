@@ -36,7 +36,7 @@ export default function OnboardingScreen() {
     if (flow.statusComplete) {
       router.replace("/(tabs)/home");
     }
-  }, [flow.statusComplete, flow.statusPending, flow.statusFetching]);
+  }, [flow.statusComplete, flow.statusPending, flow.statusFetching, router]);
 
   if (flow.statusPending) {
     return (

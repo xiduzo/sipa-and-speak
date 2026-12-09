@@ -14,6 +14,7 @@ import {
   waitFor,
 } from "@testing-library/react-native";
 import type React from "react";
+import ChatScreen from "../app/chat/[conversationId]";
 
 // ── Router mock ───────────────────────────────────────────────────────────────
 
@@ -22,7 +23,7 @@ jest.mock("expo-router", () => {
   return {
     useLocalSearchParams: () => ({ conversationId: "conv-1" }),
     useRouter: () => ({ back: jest.fn() }),
-    useFocusEffect: (cb: () => void | (() => void)) => {
+    useFocusEffect: (cb: () => (() => void) | undefined) => {
       useEffect(() => {
         const cleanup = cb();
         return typeof cleanup === "function" ? cleanup : undefined;
@@ -40,10 +41,6 @@ jest.mock("@/lib/auth-client", () => ({
 // ── tRPC / query mock ─────────────────────────────────────────────────────────
 
 const mockSendMessage = jest.fn();
-let sendMessageCallbacks: {
-  onSuccess?: () => void;
-  onError?: (e: Error) => void;
-} = {};
 
 jest.mock("@/utils/trpc", () => ({
   trpc: {
@@ -68,17 +65,14 @@ jest.mock("@/utils/trpc", () => ({
     },
     messaging: {
       sendMessage: {
-        mutationOptions: (opts: {
+        mutationOptions: (opts?: {
           onSuccess?: () => void;
           onError?: (e: Error) => void;
-        }) => {
-          sendMessageCallbacks = opts;
-          return {
-            mutationFn: mockSendMessage,
-            onSuccess: opts?.onSuccess,
-            onError: opts?.onError,
-          };
-        },
+        }) => ({
+          mutationFn: mockSendMessage,
+          onSuccess: opts?.onSuccess,
+          onError: opts?.onError,
+        }),
       },
       setPresence: {
         mutationOptions: () => ({
@@ -89,8 +83,6 @@ jest.mock("@/utils/trpc", () => ({
   },
   queryClient: { invalidateQueries: jest.fn() },
 }));
-
-import ChatScreen from "../app/chat/[conversationId]";
 
 function renderWithQuery(ui: React.ReactElement) {
   const client = new QueryClient({
@@ -103,7 +95,6 @@ function renderWithQuery(ui: React.ReactElement) {
 
 beforeEach(() => {
   mockSendMessage.mockReset();
-  sendMessageCallbacks = {};
 });
 
 // ── #143: Compose UI scenarios ────────────────────────────────────────────────
@@ -144,7 +135,7 @@ describe("#143 — Message compose UI", () => {
 
   it("disables Send button while submission is in-flight", async () => {
     // Never resolves — keeps mutation pending
-    mockSendMessage.mockReturnValue(new Promise(() => {}));
+    mockSendMessage.mockReturnValue(new Promise(() => undefined));
     renderWithQuery(<ChatScreen />);
 
     const input = screen.getByTestId("message-input");

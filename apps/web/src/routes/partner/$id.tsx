@@ -22,7 +22,7 @@ function RouteComponent() {
     trpc.matching.getPartnerProfile.queryOptions({ userId: id })
   );
 
-  if (profileQuery.isPending) {
+  if (profileQuery.status === "pending") {
     return (
       <div className="flex h-full items-center justify-center">
         <div className="border-primary h-8 w-8 animate-spin rounded-full border-b-2" />
@@ -45,6 +45,8 @@ function RouteComponent() {
     );
   }
 
+  const hasAge = profile.age !== null && profile.age !== undefined;
+
   return (
     <div className="mx-auto max-w-2xl p-6">
       <div className="mb-6 flex flex-col items-center">
@@ -53,7 +55,9 @@ function RouteComponent() {
             alt={profile.name}
             className="mb-3 h-24 w-24 rounded-full object-cover"
             data-testid="profile-photo"
+            height={96}
             src={profile.image}
+            width={96}
           />
         ) : (
           <div
@@ -71,24 +75,21 @@ function RouteComponent() {
         >
           {profile.name}
         </h1>
-        {(profile.age != null || profile.university) && (
+        {hasAge || profile.university ? (
           <p className="text-muted-foreground mt-1">
-            {[
-              profile.age == null ? null : `${profile.age} years`,
-              profile.university,
-            ]
+            {[hasAge ? `${profile.age} years` : null, profile.university]
               .filter(Boolean)
               .join(" · ")}
           </p>
-        )}
+        ) : null}
       </div>
 
-      {profile.bio && (
+      {profile.bio ? (
         <div className="mb-4">
           <h2 className="text-foreground mb-1 font-semibold">Introduction</h2>
           <p className="text-muted-foreground">{profile.bio}</p>
         </div>
-      )}
+      ) : null}
 
       {profile.spokenLanguages.length > 0 && (
         <div className="mb-4">

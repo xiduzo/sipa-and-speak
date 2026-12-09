@@ -1,4 +1,5 @@
 import { epochMs as instant } from "@/lib/dates";
+import { assertNever } from "@/utils/assert-never";
 
 export interface ConfirmedMeetup {
   hasReported: boolean;
@@ -71,6 +72,8 @@ function needsAction(state: HomeState): boolean {
       return true;
     case "nomeetup":
       return false;
+    default:
+      return assertNever(state);
   }
 }
 
@@ -105,9 +108,10 @@ function pickMatchfound(matches: MyMatch[]): MyMatch | null {
   if (matches.length === 0) {
     return null;
   }
-  return [...matches].sort(
+  const [latest] = [...matches].sort(
     (a, b) => instant(b.matchedAt) - instant(a.matchedAt)
-  )[0]!;
+  );
+  return latest ?? null;
 }
 
 export function resolveHomeState(inputs: Inputs): {
@@ -126,7 +130,7 @@ export function resolveHomeState(inputs: Inputs): {
 
   if (meetupHeros.length > 0) {
     const secondaries: HomeState[] = [];
-    const waiting = buildWaitingList(inputs.pending)[0];
+    const [waiting] = buildWaitingList(inputs.pending);
     if (waiting) {
       secondaries.push(waiting);
     }

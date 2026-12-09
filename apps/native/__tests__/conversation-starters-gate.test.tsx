@@ -24,6 +24,9 @@ import {
   waitFor,
 } from "@testing-library/react-native";
 import type React from "react";
+import ConversationStartersScreen from "../app/(tabs)/conversation-starters";
+
+const ADD_A_LANGUAGE_RE = /add a language/iu;
 
 const mockPush = jest.fn();
 
@@ -68,9 +71,6 @@ jest.mock("@/utils/trpc", () => ({
   },
 }));
 
-// eslint-disable-next-line import/first
-import ConversationStartersScreen from "../app/(tabs)/conversation-starters";
-
 const ENTRY_POINT_TEST_ID = "conversation-starters-entry-point";
 const EMPTY_TEST_ID = "conversation-starters-empty";
 const LOADING_TEST_ID = "conversation-starters-loading";
@@ -112,7 +112,7 @@ describe("#381 — Gate Conversation Starters on profile languages", () => {
       });
 
       // Empty state explains that languages must be added.
-      expect(screen.getByText(/add a language/iu)).toBeTruthy();
+      expect(screen.getByText(ADD_A_LANGUAGE_RE)).toBeTruthy();
       // Entry point is NOT rendered while there are no languages.
       expect(screen.queryByTestId(ENTRY_POINT_TEST_ID)).toBeNull();
 
@@ -151,9 +151,9 @@ describe("#381 — Gate Conversation Starters on profile languages", () => {
   });
 
   describe("Scenario: Profile is still loading", () => {
-    it("shows the loading state, not the empty state", async () => {
+    it("shows the loading state, not the empty state", () => {
       // A promise that never resolves keeps the query pending.
-      mockGetMyProfile.mockReturnValue(new Promise(() => {}));
+      mockGetMyProfile.mockReturnValue(new Promise(() => undefined));
 
       renderScreen();
 

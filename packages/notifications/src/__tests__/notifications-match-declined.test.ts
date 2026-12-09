@@ -10,9 +10,11 @@
  * drizzle, or fetch mocking.
  */
 import { beforeEach, describe, expect, it } from "bun:test";
-import { InMemoryDelivery, setDelivery } from "../delivery";
+import { setDelivery } from "../delivery";
 import { handleMatchRequestDeclined } from "../dispatcher";
-import { InMemoryTokenStore, setTokenStore } from "../recipe";
+import { InMemoryDelivery } from "../in-memory-delivery";
+import { InMemoryTokenStore } from "../in-memory-token-store";
+import { setTokenStore } from "../recipe";
 
 const delivery = new InMemoryDelivery();
 const tokens = new InMemoryTokenStore();
@@ -49,13 +51,13 @@ describe("#135 — Push notification on MatchRequestDeclined", () => {
 
     expect(delivery.sent).toHaveLength(1);
 
-    const messages = delivery.sent[0];
+    const [messages] = delivery.sent;
     if (!messages) {
       throw new Error("Expected a delivery batch");
     }
     expect(messages).toHaveLength(1);
 
-    const msg = messages[0];
+    const [msg] = messages;
     if (!msg) {
       throw new Error("Expected a message");
     }
@@ -75,7 +77,7 @@ describe("#135 — Push notification on MatchRequestDeclined", () => {
       makeDeclinedEvent({ receiverId: "receiver-xyz" })
     );
 
-    const msg = delivery.sent[0]?.[0];
+    const [msg] = delivery.sent[0] ?? [];
     if (!msg) {
       throw new Error("Expected a message");
     }

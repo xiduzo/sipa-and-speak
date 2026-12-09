@@ -210,17 +210,23 @@ function track(work: Promise<unknown>): void {
  * Tests await this instead of sleeping, so no handler outlives its test.
  */
 export async function settleNotifications(): Promise<void> {
-  while (inFlight.size > 0) {
-    await Promise.allSettled([...inFlight]);
+  if (inFlight.size === 0) {
+    return;
   }
+  await Promise.allSettled([...inFlight]);
+  // Handlers may have started more work while we waited — drain again.
+  await settleNotifications();
 }
 
-type Registration = { name: string; fn: (event: never) => void };
+interface Registration {
+  fn: (event: never) => void;
+  name: string;
+}
 let registrations: Registration[] = [];
 
 function listen<K extends Parameters<typeof domainEvents.on>[0]>(
   name: K,
-  fn: Parameters<typeof domainEvents.on<K>>[1],
+  fn: Parameters<typeof domainEvents.on<K>>[1]
 ): void {
   domainEvents.on(name, fn);
   registrations.push({ name, fn: fn as (event: never) => void });
@@ -241,26 +247,48 @@ export function unregisterNotificationHandlers(): void {
 export function registerNotificationHandlers(): void {
   unregisterNotificationHandlers();
   listen("MatchRequestSent", (event) => track(handleMatchRequestSent(event)));
-  listen("MatchRequestAccepted", (event) => track(handleMatchRequestAccepted(event)));
-  listen("MatchRequestDeclined", (event) => track(handleMatchRequestDeclined(event)));
+  listen("MatchRequestAccepted", (event) =>
+    track(handleMatchRequestAccepted(event))
+  );
+  listen("MatchRequestDeclined", (event) =>
+    track(handleMatchRequestDeclined(event))
+  );
   listen("MeetupProposed", (event) => track(handleMeetupProposed(event)));
   listen("MeetupConfirmed", (event) => track(handleMeetupConfirmed(event)));
-  listen("MeetupCounterProposed", (event) => track(handleMeetupCounterProposed(event)));
+  listen("MeetupCounterProposed", (event) =>
+    track(handleMeetupCounterProposed(event))
+  );
   listen("MeetupDeclined", (event) => track(handleMeetupDeclined(event)));
   listen("MeetupCancelled", (event) => track(handleMeetupCancelled(event)));
-  listen("MeetupRescheduleProposed", (event) => track(handleMeetupRescheduleProposed(event)));
+  listen("MeetupRescheduleProposed", (event) =>
+    track(handleMeetupRescheduleProposed(event))
+  );
   listen("MeetupRescheduled", (event) => track(handleMeetupRescheduled(event)));
-  listen("MeetupRescheduleDeclined", (event) => track(handleMeetupRescheduleDeclined(event)));
-  listen("SipAndSpeakMomentCompleted", (event) => track(handleSipAndSpeakMomentCompleted(event)));
+  listen("MeetupRescheduleDeclined", (event) =>
+    track(handleMeetupRescheduleDeclined(event))
+  );
+  listen("SipAndSpeakMomentCompleted", (event) =>
+    track(handleSipAndSpeakMomentCompleted(event))
+  );
   listen("MeetupNotAttended", (event) => track(handleMeetupNotAttended(event)));
-  listen("MessagingOptInPrompted", (event) => track(handleMessagingOptInPrompted(event)));
+  listen("MessagingOptInPrompted", (event) =>
+    track(handleMessagingOptInPrompted(event))
+  );
   listen("MessagingNudgeNeeded", (event) => track(handleMessagingNudge(event)));
-  listen("ConversationOpened", (event) => track(handleConversationOpened(event)));
-  listen("MessagingDeclineOutcome", (event) => track(handleMessagingDeclineOutcome(event)));
+  listen("ConversationOpened", (event) =>
+    track(handleConversationOpened(event))
+  );
+  listen("MessagingDeclineOutcome", (event) =>
+    track(handleMessagingDeclineOutcome(event))
+  );
   listen("MessageSent", (event) => track(handleMessageSent(event)));
   listen("StudentWarned", (event) => track(handleStudentWarned(event)));
-  listen("StudentSuspended", (event) => track(handleStudentSuspendedNotify(event)));
+  listen("StudentSuspended", (event) =>
+    track(handleStudentSuspendedNotify(event))
+  );
   listen("SuspensionLifted", (event) => track(handleSuspensionLifted(event)));
   listen("StudentRemoved", (event) => track(handleStudentRemovedNotify(event)));
-  listen("ProposalsCancelledByCascade", (event) => track(handleProposalsCancelledByCascade(event)));
+  listen("ProposalsCancelledByCascade", (event) =>
+    track(handleProposalsCancelledByCascade(event))
+  );
 }

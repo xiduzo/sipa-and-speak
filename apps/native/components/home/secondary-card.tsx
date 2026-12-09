@@ -1,4 +1,5 @@
 import { Pressable, Text } from "react-native";
+import { assertNever } from "@/utils/assert-never";
 import { formatDayTime } from "./format";
 import type { HomeState } from "./home-state";
 import { CARD } from "./tokens";
@@ -60,6 +61,8 @@ function describe(state: HomeState): {
         subtitle: "Find someone new",
         emoji: "🔎",
       };
+    default:
+      return assertNever(state);
   }
 }
 

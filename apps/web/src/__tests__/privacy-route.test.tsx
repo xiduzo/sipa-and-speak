@@ -10,6 +10,9 @@
  */
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { PrivacyPage, Route } from "@/routes/privacy";
+
+const DELETE_YOUR_ACCOUNT_RE = /delete your account/iu;
 
 // Capture the path passed to createFileRoute so we can assert the route is
 // registered at "/privacy" — the value that the router codegen reads to build
@@ -17,8 +20,6 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: (path: string) => (_options: unknown) => ({ path }),
 }));
-
-import { PrivacyPage, Route } from "@/routes/privacy";
 
 describe("#462 — /privacy route registration & reachability", () => {
   it("registers the privacy statement at the /privacy path", () => {
@@ -29,7 +30,7 @@ describe("#462 — /privacy route registration & reachability", () => {
     render(<PrivacyPage />);
 
     const link = within(screen.getByRole("main")).getByRole("link", {
-      name: /delete your account/iu,
+      name: DELETE_YOUR_ACCOUNT_RE,
     });
     expect(link.getAttribute("href")).toBe("/delete-account");
   });

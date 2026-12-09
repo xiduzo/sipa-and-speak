@@ -19,6 +19,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react-native";
+import { CardDeck } from "@/components/conversation-starters/card-deck";
 
 interface Card {
   id: string;
@@ -42,9 +43,6 @@ jest.mock("@/utils/trpc", () => ({
     },
   },
 }));
-
-// eslint-disable-next-line import/first
-import { CardDeck } from "@/components/conversation-starters/card-deck";
 
 const POSITION_TEST_ID = "card-deck-position";
 const CARD_TEXT_TEST_ID = "card-deck-text";
@@ -211,7 +209,7 @@ describe("#405 — Conversation-starter card deck browser", () => {
       });
 
       // Advance to card 5 of Dutch.
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 4; i += 1) {
         fireEvent.press(screen.getByTestId(NEXT_TEST_ID));
       }
       expect(screen.getByTestId(POSITION_TEST_ID).props.children).toBe(
@@ -255,7 +253,8 @@ describe("#405 — Conversation-starter card deck browser", () => {
 
   describe("Loading and error states", () => {
     it("shows a loading state while fetching", async () => {
-      let resolve: (v: { language: string; cards: Card[] }) => void = () => {};
+      let resolve: (v: { language: string; cards: Card[] }) => void = () =>
+        undefined;
       mockListByLanguage.mockReturnValue(
         new Promise((r) => {
           resolve = r;
@@ -423,7 +422,7 @@ describe("#406 — Tap-to-reveal English translation on a card", () => {
 
       const card = screen.getByTestId(CARD_TEST_ID);
       // Even number of taps → back to the chosen language.
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 6; i += 1) {
         fireEvent.press(card);
       }
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(

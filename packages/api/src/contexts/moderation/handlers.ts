@@ -137,8 +137,32 @@ async function handleStudentRemovedBlocklistEmail(
   }
 }
 
+type Unsubscribe = () => void;
+let subscriptions: Unsubscribe[] = [];
+
+function listen<K extends Parameters<typeof domainEvents.on>[0]>(
+  name: K,
+  fn: Parameters<typeof domainEvents.on<K>>[1]
+): void {
+  domainEvents.on(name, fn);
+  subscriptions.push(() => domainEvents.off(name as never, fn as never));
+}
+
+/** Removes the listeners that registerModerationHandlers added. */
+export function unregisterModerationHandlers(): void {
+  for (const unsubscribe of subscriptions) {
+    unsubscribe();
+  }
+  subscriptions = [];
+}
+
+/**
+ * Subscribes the moderation cascades. Idempotent: a second call replaces the
+ * first registration, so a cascade never runs twice for one event.
+ */
 export function registerModerationHandlers(): void {
-  domainEvents.on("StudentSuspended", (event) => {
+  unregisterModerationHandlers();
+  listen("StudentSuspended", (event) => {
     void cancelActiveProposalsFor(event.targetId);
     // If both Students in a shared conversation were suspended and only one is
     // lifted later, the conversation re-opens even though the other party is
@@ -151,7 +175,7 @@ export function registerModerationHandlers(): void {
       "Suspended conversations on student suspension"
     );
   });
-  domainEvents.on("SuspensionLifted", (event) => {
+  listen("SuspensionLifted", (event) => {
     void transitionConversations(
       event.targetId,
       "suspended",
@@ -159,7 +183,7 @@ export function registerModerationHandlers(): void {
       "Re-opened conversations on suspension lift"
     );
   });
-  domainEvents.on("StudentRemoved", (event) => {
+  listen("StudentRemoved", (event) => {
     void cancelActiveProposalsFor(event.targetId);
     void transitionConversations(
       event.targetId,

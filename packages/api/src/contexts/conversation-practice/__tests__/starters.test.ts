@@ -30,7 +30,7 @@ describe("#404 — content.starters.listByLanguage", () => {
     const result = await caller().content.starters.listByLanguage({
       language: "Dutch",
     });
-    const card = result.cards[0];
+    const [card] = result.cards;
     expect(card?.text.trim().length).toBeGreaterThan(0);
     expect(card?.translation.trim().length).toBeGreaterThan(0);
     expect(card?.text).not.toBe(card?.translation); // Dutch text differs from English

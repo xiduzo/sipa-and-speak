@@ -19,6 +19,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react-native";
 import { Image } from "react-native";
+import { ProfileModal } from "../components/profile-modal";
 
 jest.mock("expo-updates", () => ({
   checkForUpdateAsync: jest.fn().mockResolvedValue({ isAvailable: false }),
@@ -77,15 +78,13 @@ jest.mock("@/utils/trpc", () => ({
   queryClient: { invalidateQueries: jest.fn(), clear: jest.fn() },
 }));
 
-import { ProfileModal } from "../components/profile-modal";
-
 function renderScreen() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <ProfileModal onDismiss={() => {}} visible={true} />
+      <ProfileModal onDismiss={() => undefined} visible={true} />
     </QueryClientProvider>
   );
 }

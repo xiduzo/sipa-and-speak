@@ -11,12 +11,15 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { domainEvents } from "@sip-and-speak/api/domain-events";
-import { InMemoryDelivery, setDelivery } from "../delivery";
+import { must } from "@sip-and-speak/api/lib/must";
+import { setDelivery } from "../delivery";
 import {
   registerNotificationHandlers,
   settleNotifications,
 } from "../dispatcher";
-import { InMemoryTokenStore, setTokenStore } from "../recipe";
+import { InMemoryDelivery } from "../in-memory-delivery";
+import { InMemoryTokenStore } from "../in-memory-token-store";
+import { setTokenStore } from "../recipe";
 
 const PROPOSER_ID = "proposer-abc";
 const RECEIVER_ID = "receiver-xyz";
@@ -59,7 +62,7 @@ describe("handleMeetupDeclined", () => {
     await flush();
 
     expect(delivery.sent.length).toBe(1);
-    const msgs = delivery.sent[0]!;
+    const msgs = must(delivery.sent[0]);
     expect(msgs.length).toBe(2);
     expect(msgs.map((m) => m.to)).toContain(
       "ExponentPushToken[proposer-token]"
@@ -67,7 +70,7 @@ describe("handleMeetupDeclined", () => {
     expect(msgs.map((m) => m.to)).toContain(
       "ExponentPushToken[receiver-token]"
     );
-    expect(msgs[0]!.title).toBe("Meetup proposal declined");
+    expect(must(msgs[0]).title).toBe("Meetup proposal declined");
   });
 
   it("sends no notification when neither Student has a device token", async () => {

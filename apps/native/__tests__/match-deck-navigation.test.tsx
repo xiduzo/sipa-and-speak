@@ -8,6 +8,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react-native";
+import MatchModalScreen from "../app/match";
 
 const mockBack = jest.fn();
 const mockReplace = jest.fn();
@@ -82,8 +83,6 @@ function makeClient() {
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
 }
-
-import MatchModalScreen from "../app/match";
 
 function renderScreen() {
   const client = makeClient();

@@ -44,6 +44,8 @@ Last updated: 2026-04-05
 - **All API changes via tRPC** — no ad-hoc REST endpoints; new server functionality goes in `packages/api/src/routers/`
 - **Schema changes via Drizzle migrations** — never modify the DB directly; always `bun db:generate` then `bun db:migrate`
 - **Auth via Better-Auth only** — no custom session or credential logic outside `packages/auth`
+- **Lint is strict and blocks CI** — Ultracite (Biome) in `biome.jsonc`, with per-workspace presets in `apps/native/biome.jsonc` and `apps/web/biome.jsonc`. Run `bun run fix`. A `biome-ignore` needs a specific reason after the colon.
+- **Architecture rules block CI** — `bun run check:arch` runs dependency-cruiser with `.dependency-cruiser.cjs`. Do not add an exception to make a rule pass: move the code. Target design: `docs/architecture/target-architecture.html`.
 
 ## Commands
 
@@ -102,7 +104,6 @@ bun db:studio
 
 ## Known Pain Points
 
-- **No test suite** — zero automated coverage; prioritise writing pure, side-effect-free functions so coverage can be added without major refactoring
 - **Native auth flow** — the Expo + Better-Auth integration is non-standard; changes to `packages/auth` or `apps/native/lib/auth-client.ts` require end-to-end manual testing on both iOS and Android
 
 <!-- MANUAL ADDITIONS START -->

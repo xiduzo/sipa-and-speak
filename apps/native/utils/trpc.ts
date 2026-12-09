@@ -23,7 +23,7 @@ const trpcClient = createTRPCClient<AppRouter>({
     httpBatchLink({
       url: `${env.EXPO_PUBLIC_SERVER_URL}/trpc`,
       fetch(url, options) {
-        return fetch(url, {
+        return globalThis.fetch(url, {
           ...options,
           // Better Auth Expo forwards the session cookie manually on native.
           credentials: Platform.OS === "web" ? "include" : "omit",

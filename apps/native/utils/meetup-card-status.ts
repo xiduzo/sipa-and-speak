@@ -23,6 +23,13 @@ export interface MeetupCardStatus {
   rescheduleLabel: string;
 }
 
+function rescheduleLabelFor(m: MeetupCardStatusInput): string {
+  if (!m.reschedulePending) {
+    return "Reschedule";
+  }
+  return m.rescheduleIsFromMe ? "Reschedule pending…" : "Answer";
+}
+
 export function meetupCardStatus(m: MeetupCardStatusInput): MeetupCardStatus {
   const partnerProposedReschedule =
     m.reschedulePending && !m.rescheduleIsFromMe;
@@ -46,11 +53,7 @@ export function meetupCardStatus(m: MeetupCardStatusInput): MeetupCardStatus {
     pillTone = "gold";
   }
 
-  const rescheduleLabel = m.reschedulePending
-    ? m.rescheduleIsFromMe
-      ? "Reschedule pending…"
-      : "Answer"
-    : "Reschedule";
+  const rescheduleLabel = rescheduleLabelFor(m);
 
   return {
     pillLabel,

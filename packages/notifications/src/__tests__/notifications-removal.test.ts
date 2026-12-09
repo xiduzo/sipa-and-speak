@@ -11,13 +11,16 @@
  */
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { domainEvents } from "@sip-and-speak/api/domain-events";
+import { must } from "@sip-and-speak/api/lib/must";
 import type { NotificationDelivery } from "../delivery";
-import { InMemoryDelivery, setDelivery } from "../delivery";
+import { setDelivery } from "../delivery";
 import {
   registerNotificationHandlers,
   settleNotifications,
 } from "../dispatcher";
-import { InMemoryTokenStore, setTokenStore } from "../recipe";
+import { InMemoryDelivery } from "../in-memory-delivery";
+import { InMemoryTokenStore } from "../in-memory-token-store";
+import { setTokenStore } from "../recipe";
 
 const delivery = new InMemoryDelivery();
 const tokens = new InMemoryTokenStore();
@@ -54,7 +57,7 @@ describe("handleStudentRemovedNotify (#112)", () => {
       (b) => b[0]?.title === "Your account has been removed"
     );
     expect(batch).toBeDefined();
-    expect(batch![0]!.to).toBe("ExponentPushToken[removed-student]");
+    expect(must(must(batch)[0]).to).toBe("ExponentPushToken[removed-student]");
   });
 
   it("no notification sent when Student has no device token", async () => {

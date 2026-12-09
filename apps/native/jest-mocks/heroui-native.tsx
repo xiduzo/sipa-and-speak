@@ -5,6 +5,27 @@
 import type React from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 
+type Stringish = string | number | boolean | null | undefined;
+
+function isStringish(node: React.ReactNode): node is Stringish {
+  return (
+    node === null ||
+    node === undefined ||
+    typeof node === "string" ||
+    typeof node === "number" ||
+    typeof node === "boolean"
+  );
+}
+
+// Mirrors heroui-native's Button: stringifiable children are wrapped in a
+// ButtonLabel (<Text>); anything else renders as-is.
+function isLabelChildren(children: React.ReactNode): boolean {
+  if (Array.isArray(children)) {
+    return children.length > 0 && children.every(isStringish);
+  }
+  return typeof children === "string" || typeof children === "number";
+}
+
 function Button({
   children,
   onPress,
@@ -18,6 +39,11 @@ function Button({
   testID?: string;
   [key: string]: unknown;
 }) {
+  const content = isLabelChildren(children) ? (
+    <Text>{children}</Text>
+  ) : (
+    children
+  );
   return (
     <Pressable
       accessibilityState={{ disabled: isDisabled ?? false }}
@@ -25,7 +51,7 @@ function Button({
       testID={testID}
       {...rest}
     >
-      {children}
+      {content}
     </Pressable>
   );
 }
@@ -51,6 +77,7 @@ function Card({
 }
 
 function useToast() {
+  // biome-ignore lint/correctness/noUndeclaredVariables: this file is only loaded by Jest via moduleNameMapper, where `jest` is a global; the jest lint preset just does not cover the jest-mocks folder.
   return { toast: jest.fn() };
 }
 

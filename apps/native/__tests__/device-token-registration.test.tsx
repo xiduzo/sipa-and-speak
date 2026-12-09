@@ -6,6 +6,8 @@
  *   Scenario 2: No notification attempt when no device token registered
  */
 
+import * as Notifications from "expo-notifications";
+
 const mockRequestPermissionsAsync = jest.fn();
 const mockGetExpoPushTokenAsync = jest.fn();
 const mockRegisterDeviceToken = jest.fn();
@@ -14,8 +16,6 @@ jest.mock("expo-notifications", () => ({
   requestPermissionsAsync: () => mockRequestPermissionsAsync(),
   getExpoPushTokenAsync: () => mockGetExpoPushTokenAsync(),
 }));
-
-import * as Notifications from "expo-notifications";
 
 /** Mirrors the registration logic from useDeviceTokenRegistration in _layout.tsx */
 async function registerPushToken(

@@ -8,7 +8,7 @@
  *   - Removed Student indicated via removed: true
  */
 import { describe, expect, it } from "bun:test";
-
+import { must } from "../../../lib/must";
 import { buildFlagDetail } from "../moderation-utils";
 
 const baseFlag = {
@@ -48,8 +48,10 @@ describe("#80 — buildFlagDetail", () => {
     const result = buildFlagDetail(baseFlag, [prior]);
 
     expect(result.priorFlags).toHaveLength(1);
-    expect(result.priorFlags[0]!.reason).toBe("Aggressive tone");
-    expect(result.priorFlags[0]!.resolvedAt).toBe("2026-03-01T11:00:00.000Z");
+    expect(must(result.priorFlags[0]).reason).toBe("Aggressive tone");
+    expect(must(result.priorFlags[0]).resolvedAt).toBe(
+      "2026-03-01T11:00:00.000Z"
+    );
   });
 
   it("returns empty priorFlags array when Student has no prior resolved flags", () => {

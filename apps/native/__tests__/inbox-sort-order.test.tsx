@@ -8,19 +8,32 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react-native";
 import type React from "react";
+import ChatsScreen from "../app/(tabs)/chats";
+
+const ALICE_OR_BOB_RE = /^(?:Alice|Bob)/u;
+const MARTA_OR_BOB_RE = /^(?:Marta|Bob)/u;
 
 jest.mock("react-native", () => {
   const RN = jest.requireActual("react-native");
-  RN.FlatList = (props: any) => {
-    const React = require("react");
-    const { data, renderItem, testID, ListEmptyComponent } = props;
+  RN.FlatList = ({
+    data,
+    renderItem,
+    testID,
+    ListEmptyComponent,
+  }: {
+    data?: unknown[] | null;
+    renderItem: (info: { item: unknown; index: number }) => React.ReactNode;
+    testID?: string;
+    ListEmptyComponent?: React.ReactNode;
+  }) => {
+    const { createElement } = require("react");
     if (!data || data.length === 0) {
-      return React.createElement(RN.View, { testID }, ListEmptyComponent);
+      return createElement(RN.View, { testID }, ListEmptyComponent);
     }
-    return React.createElement(
+    return createElement(
       RN.View,
       { testID },
-      data.map((item: any, index: number) => renderItem({ item, index }))
+      data.map((item, index) => renderItem({ item, index }))
     );
   };
   return RN;
@@ -49,9 +62,6 @@ jest.mock("@/utils/trpc", () => ({
     },
   },
 }));
-
-// eslint-disable-next-line import/first
-import ChatsScreen from "../app/(tabs)/chats";
 
 function renderWithClient(ui: React.ReactElement) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -97,7 +107,7 @@ describe("#159 — Inbox sort order", () => {
 
     await waitFor(() => {
       const texts = screen
-        .getAllByText(/^(Alice|Bob)/u)
+        .getAllByText(ALICE_OR_BOB_RE)
         .map((n) => String(n.props.children));
       expect(texts.indexOf("Alice (recent)")).toBeLessThan(
         texts.indexOf("Bob (older)")
@@ -132,7 +142,7 @@ describe("#159 — Inbox sort order", () => {
 
     await waitFor(() => {
       const texts = screen
-        .getAllByText(/^(Marta|Bob)/u)
+        .getAllByText(MARTA_OR_BOB_RE)
         .map((n) => String(n.props.children));
       expect(texts.indexOf("Marta (locked)")).toBeLessThan(
         texts.indexOf("Bob (open)")

@@ -7,6 +7,7 @@ import { Container } from "@/components/container";
 import { CARD, CARD_BLUE, GOLD } from "@/components/home/tokens";
 import type { MeetupFlowMode } from "@/components/meetup-flow-modal";
 import { MeetupFlowModal } from "@/components/meetup-flow-modal";
+import { colors } from "@/lib/colors";
 import { formatDayTime, toDate } from "@/lib/dates";
 import type { PillTone } from "@/utils/meetup-card-status";
 import { meetupCardStatus } from "@/utils/meetup-card-status";
@@ -113,14 +114,17 @@ function SecondaryPill({
         height: 46,
         paddingHorizontal: 22,
         borderWidth: 1.5,
-        borderColor: destructive ? "#B36B5E" : OUTLINE,
+        borderColor: destructive ? colors.destructiveBorder : OUTLINE,
         opacity: disabled ? 0.55 : 1,
       }}
       testID={testID}
     >
       <Text
         className="font-manrope-bold"
-        style={{ fontSize: 14, color: destructive ? "#7A3B30" : DARK }}
+        style={{
+          fontSize: 14,
+          color: destructive ? colors.destructiveText : DARK,
+        }}
       >
         {label}
       </Text>
@@ -139,7 +143,7 @@ function CardShell({
     <View
       className="mb-3 rounded-3xl"
       style={{
-        backgroundColor: "#FFFFFF",
+        backgroundColor: colors.white,
         padding: 18,
       }}
       testID={testID}
@@ -247,7 +251,7 @@ export default function ConfirmedMeetupsScreen() {
     })
   );
 
-  if (meetupsQuery.isPending || pendingQuery.isPending) {
+  if (meetupsQuery.status === "pending" || pendingQuery.status === "pending") {
     return (
       <Container isScrollable={false}>
         <View className="flex-1 items-center justify-center">
@@ -581,7 +585,7 @@ export default function ConfirmedMeetupsScreen() {
                   )}
 
                   {/* Past — already reported */}
-                  {m.isPast && m.hasReported && (
+                  {m.isPast && m.hasReported ? (
                     <Text
                       className="font-manrope"
                       style={{ fontSize: 12, color: MUTED }}
@@ -591,7 +595,7 @@ export default function ConfirmedMeetupsScreen() {
                         ? "You reported attending this meetup"
                         : "You reported not attending this meetup"}
                     </Text>
-                  )}
+                  ) : null}
                 </CardShell>
               );
             })}

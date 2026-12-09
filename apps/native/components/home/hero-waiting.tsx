@@ -25,8 +25,7 @@ export function HeroWaiting({ proposal, onRespond }: Props) {
         </Text>
 
         <View
-          className="mt-3 rounded-3xl p-5"
-          style={{ backgroundColor: "#FFFFFF" }}
+          className="mt-3 rounded-3xl bg-white p-5"
           testID="hero-waiting-outgoing"
         >
           <View className="flex-row items-center gap-4">
@@ -103,8 +102,7 @@ export function HeroWaiting({ proposal, onRespond }: Props) {
       </Text>
 
       <View
-        className="mt-3 rounded-3xl p-5"
-        style={{ backgroundColor: "#FFFFFF" }}
+        className="mt-3 rounded-3xl bg-white p-5"
         testID="hero-waiting-incoming"
       >
         <View className="flex-row items-center gap-4">

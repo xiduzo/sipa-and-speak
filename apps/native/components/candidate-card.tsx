@@ -50,6 +50,10 @@ export function CandidateCard({
     interests,
   });
 
+  const sendRequestLabel = sendRequestMutation.isSuccess
+    ? "Request Sent"
+    : "Send Request";
+
   function handlePress() {
     router.push(`/partner/${userId}` as never);
   }
@@ -139,10 +143,7 @@ export function CandidateCard({
                 key={lang}
                 style={{ backgroundColor: GOLD }}
               >
-                <Text
-                  className="text-xs font-semibold"
-                  style={{ color: "#2C1810" }}
-                >
+                <Text className="text-brand-foreground text-xs font-semibold">
                   {getLanguageFlag(lang)} {lang}
                 </Text>
               </View>
@@ -175,7 +176,7 @@ export function CandidateCard({
       )}
 
       {/* #124 — Confirmation feedback */}
-      {sendRequestMutation.isSuccess && (
+      {sendRequestMutation.isSuccess ? (
         <View
           className="bg-primary/10 mb-2 rounded-xl p-2"
           testID="confirmation-message"
@@ -184,10 +185,10 @@ export function CandidateCard({
             Request sent! We'll let you know when they respond.
           </Text>
         </View>
-      )}
+      ) : null}
 
       {/* #123 — Conflict error */}
-      {sendConflictError && (
+      {sendConflictError ? (
         <View
           className="bg-danger/10 mb-2 rounded-xl p-2"
           testID="conflict-error-message"
@@ -196,7 +197,7 @@ export function CandidateCard({
             {sendConflictError}
           </Text>
         </View>
-      )}
+      ) : null}
 
       {/* #122 — Send Request quick action */}
       <Button
@@ -210,9 +211,7 @@ export function CandidateCard({
         {sendRequestMutation.isPending ? (
           <Spinner size="sm" />
         ) : (
-          <Button.Label>
-            {sendRequestMutation.isSuccess ? "Request Sent" : "Send Request"}
-          </Button.Label>
+          sendRequestLabel
         )}
       </Button>
     </Pressable>

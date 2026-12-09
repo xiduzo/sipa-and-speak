@@ -12,12 +12,155 @@ import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { domainEvents } from "../../domain-events";
 import { protectedProcedure, router } from "../../index";
+import { must } from "../../lib/must";
 import {
   checkConversationAccess,
   isMutuallyOptedIn,
   isOptInDeclineOutcome,
   validateMessageContent,
 } from "./messaging-utils";
+
+interface OptInParties {
+  meetupId: string;
+  partnerId: string;
+  studentId: string;
+}
+
+/** #140 — The partner has not responded yet: nudge them (at most once). */
+async function nudgePartnerIfPending({
+  meetupId,
+  studentId,
+  partnerId,
+}: OptInParties): Promise<void> {
+  // #140 — Check if partner has responded; if not, nudge them
+  const [partnerResponse] = await db
+    .select({ response: messagingOptIn.response })
+    .from(messagingOptIn)
+    .where(
+      and(
+        eq(messagingOptIn.meetupId, meetupId),
+        eq(messagingOptIn.studentId, partnerId)
+      )
+    )
+    .limit(1);
+
+  if (partnerResponse === undefined) {
+    // Atomically mark nudge as sent to prevent duplicates on concurrent accepts
+    const updated = await db
+      .update(messagingOptIn)
+      .set({ nudgeSentAt: new Date() })
+      .where(
+        and(
+          eq(messagingOptIn.meetupId, meetupId),
+          eq(messagingOptIn.studentId, studentId),
+          isNull(messagingOptIn.nudgeSentAt)
+        )
+      )
+      .returning({ id: messagingOptIn.id });
+
+    if (updated.length > 0) {
+      const [acceptingRow] = await db
+        .select({ name: user.name })
+        .from(user)
+        .where(eq(user.id, studentId))
+        .limit(1);
+      domainEvents.emit("MessagingNudgeNeeded", {
+        meetupId,
+        acceptingStudentId: studentId,
+        acceptingStudentName: acceptingRow?.name ?? "Your match",
+        pendingStudentId: partnerId,
+      });
+    }
+  }
+}
+
+/**
+ * #141 — Open the conversation once both Students accepted. Returns the open
+ * conversation id (new, or opened by a concurrent accept), or null if the
+ * opt-in is not mutual yet.
+ */
+async function openConversationIfMutual({
+  meetupId,
+  studentId,
+  partnerId,
+}: OptInParties): Promise<string | null> {
+  // #141 — Check if both Students have now accepted; if so, open the conversation
+  const allResponses = await db
+    .select({ response: messagingOptIn.response })
+    .from(messagingOptIn)
+    .where(eq(messagingOptIn.meetupId, meetupId));
+
+  if (isMutuallyOptedIn(allResponses.map((r) => r.response))) {
+    // Use INSERT ... ON CONFLICT DO NOTHING to guard against race conditions
+    const [newConversation] = await db
+      .insert(conversation)
+      .values({
+        user1Id: studentId,
+        user2Id: partnerId,
+        meetupId,
+      })
+      .onConflictDoNothing({ target: conversation.meetupId })
+      .returning();
+
+    if (newConversation) {
+      console.log(
+        `[messaging] conversation opened conversationId=${newConversation.id} meetupId=${meetupId}`
+      );
+      const [studentARow, studentBRow] = await Promise.all([
+        db
+          .select({ name: user.name })
+          .from(user)
+          .where(eq(user.id, studentId))
+          .limit(1),
+        db
+          .select({ name: user.name })
+          .from(user)
+          .where(eq(user.id, partnerId))
+          .limit(1),
+      ]);
+      domainEvents.emit("ConversationOpened", {
+        conversationId: newConversation.id,
+        meetupId,
+        studentAId: studentId,
+        studentAName: studentARow[0]?.name ?? "Your match",
+        studentBId: partnerId,
+        studentBName: studentBRow[0]?.name ?? "Your match",
+        openedAt: newConversation.createdAt,
+      });
+      return newConversation.id;
+    }
+    // A concurrent accept already opened (and emitted for) the
+    // conversation. Look it up so this caller is still routed in.
+    const [existingConv] = await db
+      .select({ id: conversation.id })
+      .from(conversation)
+      .where(eq(conversation.meetupId, meetupId))
+      .limit(1);
+    return existingConv?.id ?? null;
+  }
+  return null;
+}
+
+/** #142 — Both responded and at least one declined: emit the outcome. */
+async function emitDeclineOutcomeIfSettled({
+  meetupId,
+  studentId,
+  partnerId,
+}: OptInParties): Promise<void> {
+  // #142 — Check if both have now responded; if any declined, emit outcome
+  const declineResponses = await db
+    .select({ response: messagingOptIn.response })
+    .from(messagingOptIn)
+    .where(eq(messagingOptIn.meetupId, meetupId));
+
+  if (isOptInDeclineOutcome(declineResponses.map((r) => r.response))) {
+    domainEvents.emit("MessagingDeclineOutcome", {
+      meetupId,
+      studentAId: studentId,
+      studentBId: partnerId,
+    });
+  }
+}
 
 export const messagingRouter = router({
   /**
@@ -87,7 +230,7 @@ export const messagingRouter = router({
         });
       }
 
-      const [created] = await db
+      const [insertedOptIn] = await db
         .insert(messagingOptIn)
         .values({
           meetupId: input.meetupId,
@@ -95,6 +238,7 @@ export const messagingRouter = router({
           response: input.response,
         })
         .returning();
+      const created = must(insertedOptIn, "inserted opt-in response row");
 
       const partnerId =
         existing.proposerId === studentId
@@ -111,126 +255,26 @@ export const messagingRouter = router({
           meetupId: input.meetupId,
           studentId,
           partnerId,
-          respondedAt: created!.respondedAt,
+          respondedAt: created.respondedAt,
         });
 
-        // #140 — Check if partner has responded; if not, nudge them
-        const [partnerResponse] = await db
-          .select({ response: messagingOptIn.response })
-          .from(messagingOptIn)
-          .where(
-            and(
-              eq(messagingOptIn.meetupId, input.meetupId),
-              eq(messagingOptIn.studentId, partnerId)
-            )
-          )
-          .limit(1);
+        const parties = { meetupId: input.meetupId, studentId, partnerId };
+        await nudgePartnerIfPending(parties);
 
-        if (partnerResponse === undefined) {
-          // Atomically mark nudge as sent to prevent duplicates on concurrent accepts
-          const updated = await db
-            .update(messagingOptIn)
-            .set({ nudgeSentAt: new Date() })
-            .where(
-              and(
-                eq(messagingOptIn.meetupId, input.meetupId),
-                eq(messagingOptIn.studentId, studentId),
-                isNull(messagingOptIn.nudgeSentAt)
-              )
-            )
-            .returning({ id: messagingOptIn.id });
-
-          if (updated.length > 0) {
-            const [acceptingRow] = await db
-              .select({ name: user.name })
-              .from(user)
-              .where(eq(user.id, studentId))
-              .limit(1);
-            domainEvents.emit("MessagingNudgeNeeded", {
-              meetupId: input.meetupId,
-              acceptingStudentId: studentId,
-              acceptingStudentName: acceptingRow?.name ?? "Your match",
-              pendingStudentId: partnerId,
-            });
-          }
-        }
-
-        // #141 — Check if both Students have now accepted; if so, open the conversation
-        const allResponses = await db
-          .select({ response: messagingOptIn.response })
-          .from(messagingOptIn)
-          .where(eq(messagingOptIn.meetupId, input.meetupId));
-
-        if (isMutuallyOptedIn(allResponses.map((r) => r.response))) {
-          // Use INSERT ... ON CONFLICT DO NOTHING to guard against race conditions
-          const [newConversation] = await db
-            .insert(conversation)
-            .values({
-              user1Id: studentId,
-              user2Id: partnerId,
-              meetupId: input.meetupId,
-            })
-            .onConflictDoNothing({ target: conversation.meetupId })
-            .returning();
-
-          if (newConversation) {
-            openedConversationId = newConversation.id;
-            console.log(
-              `[messaging] conversation opened conversationId=${newConversation.id} meetupId=${input.meetupId}`
-            );
-            const [studentARow, studentBRow] = await Promise.all([
-              db
-                .select({ name: user.name })
-                .from(user)
-                .where(eq(user.id, studentId))
-                .limit(1),
-              db
-                .select({ name: user.name })
-                .from(user)
-                .where(eq(user.id, partnerId))
-                .limit(1),
-            ]);
-            domainEvents.emit("ConversationOpened", {
-              conversationId: newConversation.id,
-              meetupId: input.meetupId,
-              studentAId: studentId,
-              studentAName: studentARow[0]?.name ?? "Your match",
-              studentBId: partnerId,
-              studentBName: studentBRow[0]?.name ?? "Your match",
-              openedAt: newConversation.createdAt,
-            });
-          } else {
-            // A concurrent accept already opened (and emitted for) the
-            // conversation. Look it up so this caller is still routed in.
-            const [existingConv] = await db
-              .select({ id: conversation.id })
-              .from(conversation)
-              .where(eq(conversation.meetupId, input.meetupId))
-              .limit(1);
-            openedConversationId = existingConv?.id ?? null;
-          }
-        }
+        openedConversationId = await openConversationIfMutual(parties);
       } else {
         domainEvents.emit("MessagingDeclined", {
           meetupId: input.meetupId,
           studentId,
           partnerId,
-          respondedAt: created!.respondedAt,
+          respondedAt: created.respondedAt,
         });
 
-        // #142 — Check if both have now responded; if any declined, emit outcome
-        const declineResponses = await db
-          .select({ response: messagingOptIn.response })
-          .from(messagingOptIn)
-          .where(eq(messagingOptIn.meetupId, input.meetupId));
-
-        if (isOptInDeclineOutcome(declineResponses.map((r) => r.response))) {
-          domainEvents.emit("MessagingDeclineOutcome", {
-            meetupId: input.meetupId,
-            studentAId: studentId,
-            studentBId: partnerId,
-          });
-        }
+        await emitDeclineOutcomeIfSettled({
+          meetupId: input.meetupId,
+          studentId,
+          partnerId,
+        });
       }
 
       console.log(
@@ -316,11 +360,13 @@ export const messagingRouter = router({
           .where(eq(user.id, senderId))
           .limit(1),
       ]);
-      const created = createdRows[0]!;
+      const created = must(createdRows[0], "inserted message");
 
       // #152 — Notify recipient about new message; suppress if recipient is actively viewing
       const recipientId =
-        conv!.user1Id === senderId ? conv!.user2Id : conv!.user1Id;
+        access.conv.user1Id === senderId
+          ? access.conv.user2Id
+          : access.conv.user1Id;
       const senderName = senderResult[0]?.name ?? "Your match";
       const [presence] = await db
         .select({ activeUntil: conversationPresence.activeUntil })

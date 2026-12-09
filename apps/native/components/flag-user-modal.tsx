@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
+import { colors } from "@/lib/colors";
 import { trpc } from "@/utils/trpc";
 
 const WARM_BROWN = "#2C1810";
@@ -18,6 +18,13 @@ const MUTED = "#8A7570";
 const CARD_BG = "#EDE5DC";
 const BORDER = "#D9C9BC";
 const BG = "#F5EFE8";
+
+function continueButtonColor(isDisabled: boolean, pressed: boolean): string {
+  if (isDisabled) {
+    return colors.mutedText;
+  }
+  return pressed ? colors.brandForegroundPressed : WARM_BROWN;
+}
 
 const DETAIL_MAX = 450;
 
@@ -146,7 +153,9 @@ export function FlagUserModal({
             <Pressable
               onPress={handleDismiss}
               style={({ pressed }) => ({
-                backgroundColor: pressed ? "#3d2318" : WARM_BROWN,
+                backgroundColor: pressed
+                  ? colors.brandForegroundPressed
+                  : WARM_BROWN,
                 borderRadius: 100,
                 paddingVertical: 16,
                 paddingHorizontal: 48,
@@ -254,7 +263,7 @@ export function FlagUserModal({
                       borderRadius: 16,
                       borderWidth: 1.5,
                       borderColor: selected ? WARM_BROWN : BORDER,
-                      backgroundColor: selected ? "#EAE0D4" : CARD_BG,
+                      backgroundColor: selected ? colors.selectedBg : CARD_BG,
                     }}
                     testID={`reason-${reason.key}`}
                   >
@@ -262,7 +271,7 @@ export function FlagUserModal({
                       style={{
                         fontFamily: "Manrope_500Medium",
                         fontSize: 15,
-                        color: selected ? WARM_BROWN : "#5A4A42",
+                        color: selected ? WARM_BROWN : colors.bodyTextSoft,
                         flex: 1,
                         paddingRight: 12,
                       }}
@@ -287,19 +296,19 @@ export function FlagUserModal({
               })}
             </View>
 
-            {noReasonError && (
+            {noReasonError ? (
               <Text
                 style={{
                   fontFamily: "Manrope_400Regular",
                   fontSize: 13,
-                  color: "#C0392B",
+                  color: colors.error,
                   marginBottom: 12,
                 }}
                 testID="no-reason-error"
               >
                 Please select a reason to continue.
               </Text>
-            )}
+            ) : null}
 
             {/* Optional detail */}
             <TextInput
@@ -330,7 +339,7 @@ export function FlagUserModal({
               style={{
                 fontFamily: "Manrope_400Regular",
                 fontSize: 12,
-                color: detailTooLong ? "#C0392B" : MUTED,
+                color: detailTooLong ? colors.error : MUTED,
                 textAlign: "right",
                 marginBottom: 24,
               }}
@@ -340,19 +349,19 @@ export function FlagUserModal({
               {detailTooLong ? " — too long" : ""}
             </Text>
 
-            {submitError && (
+            {submitError ? (
               <Text
                 style={{
                   fontFamily: "Manrope_400Regular",
                   fontSize: 13,
-                  color: "#C0392B",
+                  color: colors.error,
                   marginBottom: 16,
                 }}
                 testID="flag-submit-error"
               >
                 {submitError}
               </Text>
-            )}
+            ) : null}
 
             {/* Continue button */}
             <Pressable
@@ -360,11 +369,7 @@ export function FlagUserModal({
               disabled={isDisabled}
               onPress={handleContinue}
               style={({ pressed }) => ({
-                backgroundColor: isDisabled
-                  ? "#8A7570"
-                  : pressed
-                    ? "#3d2318"
-                    : WARM_BROWN,
+                backgroundColor: continueButtonColor(isDisabled, pressed),
                 borderRadius: 100,
                 paddingVertical: 18,
                 alignItems: "center",

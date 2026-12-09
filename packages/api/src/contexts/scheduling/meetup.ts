@@ -10,6 +10,7 @@ import { TRPCError } from "@trpc/server";
 import { and, count, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { protectedProcedure, router } from "../../index";
+import { must } from "../../lib/must";
 import type { BufferedEvent } from "../../unit-of-work";
 import { commitAndEmit } from "../../unit-of-work";
 import type {
@@ -54,6 +55,15 @@ function toTrpcError(err: unknown): never {
     throw new TRPCError({ code: err.code, message: err.message });
   }
   throw err;
+}
+
+/** Run a pure aggregate decision, translating rule violations to TRPCError. */
+function decide<T>(fn: () => T): T {
+  try {
+    return fn();
+  } catch (err) {
+    return toTrpcError(err);
+  }
 }
 
 // #446 — Shown to the partner when they try to act on a meetup whose
@@ -252,9 +262,8 @@ export const meetupRouter = router({
         loadVenueSnapshot(input.venueId),
       ]);
 
-      let decision;
-      try {
-        decision = Meetup.propose({
+      const decision = decide(() =>
+        Meetup.propose({
           proposerId: userId,
           proposerSuspended: proposer?.studentStatus === "suspended",
           receiverId: input.partnerId,
@@ -263,19 +272,18 @@ export const meetupRouter = router({
           venue: venueRow,
           scheduledAt: input.scheduledAt,
           now: new Date(),
-        });
-      } catch (err) {
-        toTrpcError(err);
-      }
+        })
+      );
 
       return commitAndEmit(async (tx) => {
-        const [created] = await tx
+        const [inserted] = await tx
           .insert(meetup)
           .values(decision.row)
           .returning();
+        const created = must(inserted, "inserted meetup row");
         return {
           result: created,
-          events: toBuffered(decision.events, { meetupId: created!.id }),
+          events: toBuffered(decision.events, { meetupId: created.id }),
         };
       });
     }),
@@ -320,17 +328,14 @@ export const meetupRouter = router({
             )
           );
 
-        let decision;
-        try {
-          decision = Meetup.confirm(existing, {
+        const decision = decide(() =>
+          Meetup.confirm(existing, {
             actorId: userId,
             venueName: venueRow?.name ?? "",
             conflictsCount: conflicts.length,
             now: new Date(),
-          });
-        } catch (err) {
-          toTrpcError(err);
-        }
+          })
+        );
         return commitAndEmit(async (tx) => {
           const [updated] = await tx
             .update(meetup)
@@ -342,15 +347,12 @@ export const meetupRouter = router({
       }
 
       // decline path
-      let decision;
-      try {
-        decision = Meetup.decline(existing, {
+      const decision = decide(() =>
+        Meetup.decline(existing, {
           actorId: userId,
           now: new Date(),
-        });
-      } catch (err) {
-        toTrpcError(err);
-      }
+        })
+      );
       return commitAndEmit(async (tx) => {
         const [updated] = await tx
           .update(meetup)
@@ -376,17 +378,14 @@ export const meetupRouter = router({
         .where(eq(venue.id, existing.venueId))
         .limit(1);
 
-      let decision;
-      try {
-        decision = Meetup.confirm(existing, {
+      const decision = decide(() =>
+        Meetup.confirm(existing, {
           actorId: userId,
           venueName: venueRow?.name ?? "",
           conflictsCount: 0,
           now: new Date(),
-        });
-      } catch (err) {
-        toTrpcError(err);
-      }
+        })
+      );
 
       return commitAndEmit(async (tx) => {
         const [updated] = await tx
@@ -408,15 +407,12 @@ export const meetupRouter = router({
         throw new TRPCError({ code: "NOT_FOUND", message: "Meetup not found" });
       }
 
-      let decision;
-      try {
-        decision = Meetup.decline(existing, {
+      const decision = decide(() =>
+        Meetup.decline(existing, {
           actorId: userId,
           now: new Date(),
-        });
-      } catch (err) {
-        toTrpcError(err);
-      }
+        })
+      );
 
       return commitAndEmit(async (tx) => {
         const [updated] = await tx
@@ -451,17 +447,14 @@ export const meetupRouter = router({
       );
       const newVenue = await loadVenueSnapshot(input.venueId);
 
-      let decision;
-      try {
-        decision = Meetup.counterPropose(existing, {
+      const decision = decide(() =>
+        Meetup.counterPropose(existing, {
           actorId: userId,
           venue: newVenue,
           scheduledAt: input.scheduledAt,
           now: new Date(),
-        });
-      } catch (err) {
-        toTrpcError(err);
-      }
+        })
+      );
 
       const next = decision.state;
       return commitAndEmit(async (tx) => {
@@ -610,15 +603,12 @@ export const meetupRouter = router({
         throw new TRPCError({ code: "NOT_FOUND", message: "Meetup not found" });
       }
 
-      let decision;
-      try {
-        decision = Meetup.cancel(existing, {
+      const decision = decide(() =>
+        Meetup.cancel(existing, {
           actorId: userId,
           now: new Date(),
-        });
-      } catch (err) {
-        toTrpcError(err);
-      }
+        })
+      );
 
       return commitAndEmit(async (tx) => {
         const [updated] = await tx
@@ -643,15 +633,12 @@ export const meetupRouter = router({
         throw new TRPCError({ code: "NOT_FOUND", message: "Meetup not found" });
       }
 
-      let decision;
-      try {
-        decision = Meetup.withdraw(existing, {
+      const decision = decide(() =>
+        Meetup.withdraw(existing, {
           actorId: userId,
           now: new Date(),
-        });
-      } catch (err) {
-        toTrpcError(err);
-      }
+        })
+      );
 
       return commitAndEmit(async (tx) => {
         const [updated] = await tx
@@ -691,17 +678,14 @@ export const meetupRouter = router({
       );
       const venueRow = await loadVenueSnapshot(input.venueId);
 
-      let decision;
-      try {
-        decision = Meetup.proposeReschedule(existing, {
+      const decision = decide(() =>
+        Meetup.proposeReschedule(existing, {
           actorId: userId,
           venue: venueRow,
           scheduledAt: input.scheduledAt,
           now: new Date(),
-        });
-      } catch (err) {
-        toTrpcError(err);
-      }
+        })
+      );
 
       const next = decision.state;
       return commitAndEmit(async (tx) => {
@@ -737,16 +721,13 @@ export const meetupRouter = router({
         rescheduleVenueName = row?.name ?? "";
       }
 
-      let decision;
-      try {
-        decision = Meetup.acceptReschedule(existing, {
+      const decision = decide(() =>
+        Meetup.acceptReschedule(existing, {
           actorId: userId,
           rescheduleVenueName,
           now: new Date(),
-        });
-      } catch (err) {
-        toTrpcError(err);
-      }
+        })
+      );
 
       const next = decision.state;
       // Atomic guard preserved — only commit if reschedule is still pending.
@@ -795,16 +776,13 @@ export const meetupRouter = router({
         .where(eq(venue.id, existing.venueId))
         .limit(1);
 
-      let decision;
-      try {
-        decision = Meetup.declineReschedule(existing, {
+      const decision = decide(() =>
+        Meetup.declineReschedule(existing, {
           actorId: userId,
           venueName: venueRow?.name ?? "",
           now: new Date(),
-        });
-      } catch (err) {
-        toTrpcError(err);
-      }
+        })
+      );
 
       return commitAndEmit(async (tx) => {
         const [updated] = await tx
@@ -857,24 +835,21 @@ export const meetupRouter = router({
         .from(attendanceReport)
         .where(eq(attendanceReport.meetupId, input.meetupId));
 
-      let decision;
-      try {
-        decision = Meetup.reportAttendance(existing, {
+      const decision = decide(() =>
+        Meetup.reportAttendance(existing, {
           actorId: userId,
           attended: input.attended,
           rating: input.rating ?? null,
           existingReports,
           now: new Date(),
-        });
-      } catch (err) {
-        toTrpcError(err);
-      }
+        })
+      );
 
       // Atomic: the attendance report, the meetup status transition, and the
       // cross-context match promotion must all commit or all roll back. A
       // mid-sequence failure previously left the report recorded while the
       // meetup/match state stayed inconsistent.
-      const created = await commitAndEmit(async (tx) => {
+      const report = await commitAndEmit(async (tx) => {
         const [created] = await tx
           .insert(attendanceReport)
           .values({
@@ -922,13 +897,12 @@ export const meetupRouter = router({
         }
 
         // Enrich AttendanceReported with the freshly-persisted report id.
-        const attendanceReportedIdx = decision.events.findIndex(
+        const attendanceReported = decision.events.find(
           (e) => e.name === "AttendanceReported"
         );
-        if (attendanceReportedIdx !== -1 && created) {
-          decision.events[attendanceReportedIdx]!.payload.reportId = created.id;
-          decision.events[attendanceReportedIdx]!.payload.reportedAt =
-            created.reportedAt;
+        if (attendanceReported && created) {
+          attendanceReported.payload.reportId = created.id;
+          attendanceReported.payload.reportedAt = created.reportedAt;
         }
         const events = toBuffered(decision.events);
 
@@ -962,7 +936,7 @@ export const meetupRouter = router({
         return { result: created, events };
       });
 
-      return created;
+      return report;
     }),
 });
 

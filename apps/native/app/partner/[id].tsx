@@ -14,6 +14,7 @@ import {
 import { Avatar } from "@/components/avatar";
 import { Container } from "@/components/container";
 import { FlagUserModal } from "@/components/flag-user-modal";
+import { colors } from "@/lib/colors";
 import { profileSections } from "@/utils/profile-presentation";
 import { queryClient, trpc } from "@/utils/trpc";
 
@@ -22,6 +23,78 @@ const BORDER = "#D9C9BC";
 const WARM_BROWN = "#2C1810";
 const MUTED = "#8A7570";
 const CARD_BG = "#EDE5DC";
+
+interface PartnerComment {
+  authorName: string;
+  content: string;
+  createdAt: string;
+}
+
+function PartnerComments({ comments }: { comments: PartnerComment[] }) {
+  return (
+    <View className="mb-6" testID="comments-section">
+      <Text
+        className="font-manrope-semi mb-3 text-[11px] tracking-[2px] uppercase"
+        style={{ color: MUTED }}
+      >
+        What others say
+      </Text>
+      {comments.length === 0 ? (
+        <Text
+          className="font-manrope text-sm"
+          style={{ color: MUTED }}
+          testID="comments-empty"
+        >
+          No reviews yet.
+        </Text>
+      ) : (
+        comments.map((comment) => (
+          <View
+            className="mb-2 rounded-2xl p-3"
+            key={`${comment.createdAt}-${comment.authorName}`}
+            style={{
+              backgroundColor: CARD_BG,
+              borderWidth: 1,
+              borderColor: BORDER,
+            }}
+            testID="comment-item"
+          >
+            <Text
+              className="font-manrope-semi mb-1 text-sm"
+              style={{ color: WARM_BROWN }}
+            >
+              {comment.authorName}
+            </Text>
+            <Text className="font-manrope text-sm" style={{ color: MUTED }}>
+              {comment.content}
+            </Text>
+          </View>
+        ))
+      )}
+    </View>
+  );
+}
+
+/** "3 sips · 4.5★" — null when there is nothing to show. */
+function sipsAndRatingLabel(
+  sipCount: number,
+  averageRating: number | null
+): string | null {
+  const parts: string[] = [];
+  if (sipCount > 0) {
+    parts.push(`${sipCount} ${sipCount === 1 ? "sip" : "sips"}`);
+  }
+  if (averageRating !== null) {
+    parts.push(`${averageRating}★`);
+  }
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
+function isNotFoundError(error: unknown): boolean {
+  return (
+    (error as { data?: { code?: string } } | null)?.data?.code === "NOT_FOUND"
+  );
+}
 
 export default function PartnerProfileScreen() {
   // matchRequestId present = opened from an incoming request (handled inline on
@@ -76,16 +149,12 @@ export default function PartnerProfileScreen() {
   );
 
   useEffect(() => {
-    if (
-      profileQuery.error &&
-      (profileQuery.error as { data?: { code?: string } }).data?.code ===
-        "NOT_FOUND"
-    ) {
+    if (profileQuery.error && isNotFoundError(profileQuery.error)) {
       router.back();
     }
   }, [profileQuery.error, router]);
 
-  if (profileQuery.isPending) {
+  if (profileQuery.status === "pending") {
     return (
       <Container isScrollable={false}>
         <View className="flex-1 items-center justify-center">
@@ -113,6 +182,10 @@ export default function PartnerProfileScreen() {
   const profile = profileQuery.data;
   const comments = commentsQuery.data ?? [];
   const sections = profileSections(profile);
+  const statsLabel = sipsAndRatingLabel(
+    profile.sipCount,
+    profile.averageRating
+  );
 
   // Show matched-only actions only when actually matched and not in the
   // incoming-request context.
@@ -193,23 +266,23 @@ export default function PartnerProfileScreen() {
             style={{ fontSize: 28, color: WARM_BROWN, fontStyle: "italic" }}
             testID="profile-name"
           >
-            {profile.age == null
-              ? profile.name
-              : `${profile.name}, ${profile.age}`}
+            {typeof profile.age === "number"
+              ? `${profile.name}, ${profile.age}`
+              : profile.name}
           </Text>
 
           {/* University */}
-          {profile.university && (
+          {profile.university ? (
             <Text
               className="font-manrope mt-1"
               style={{ color: MUTED, fontSize: 14 }}
             >
               {profile.university}
             </Text>
-          )}
+          ) : null}
 
           {/* Sips + rating chip */}
-          {(profile.sipCount > 0 || profile.averageRating !== null) && (
+          {statsLabel ? (
             <View
               className="mt-3 rounded-full px-4 py-1.5"
               style={{ backgroundColor: GOLD }}
@@ -218,23 +291,14 @@ export default function PartnerProfileScreen() {
                 className="font-manrope-semi text-sm"
                 style={{ color: WARM_BROWN }}
               >
-                {[
-                  profile.sipCount > 0
-                    ? `${profile.sipCount} ${profile.sipCount === 1 ? "sip" : "sips"}`
-                    : null,
-                  profile.averageRating === null
-                    ? null
-                    : `${profile.averageRating}★`,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
+                {statsLabel}
               </Text>
             </View>
-          )}
+          ) : null}
         </View>
 
         {/* Bio card */}
-        {profile.bio && (
+        {profile.bio ? (
           <View
             className="mb-5 rounded-2xl p-4"
             style={{
@@ -255,7 +319,7 @@ export default function PartnerProfileScreen() {
               "{profile.bio}"
             </Text>
           </View>
-        )}
+        ) : null}
 
         {/* Spoken languages */}
         {sections.speaks.items.length > 0 && (
@@ -277,7 +341,7 @@ export default function PartnerProfileScreen() {
                   style={{
                     borderWidth: 1.5,
                     borderColor: GOLD,
-                    backgroundColor: "#FFF9EC",
+                    backgroundColor: colors.highlightBg,
                   }}
                 >
                   <Text
@@ -313,7 +377,7 @@ export default function PartnerProfileScreen() {
                   style={{
                     borderWidth: 1.5,
                     borderColor: BORDER,
-                    backgroundColor: "#F5EFE8",
+                    backgroundColor: colors.brandInput,
                   }}
                 >
                   <Text
@@ -345,7 +409,7 @@ export default function PartnerProfileScreen() {
                   style={{
                     borderWidth: 1.5,
                     borderColor: BORDER,
-                    backgroundColor: "#F5EFE8",
+                    backgroundColor: colors.brandInput,
                   }}
                 >
                   <Text
@@ -360,51 +424,11 @@ export default function PartnerProfileScreen() {
           </View>
         )}
 
-        {/* Comments */}
-        <View className="mb-6" testID="comments-section">
-          <Text
-            className="font-manrope-semi mb-3 text-[11px] tracking-[2px] uppercase"
-            style={{ color: MUTED }}
-          >
-            What others say
-          </Text>
-          {comments.length === 0 ? (
-            <Text
-              className="font-manrope text-sm"
-              style={{ color: MUTED }}
-              testID="comments-empty"
-            >
-              No reviews yet.
-            </Text>
-          ) : (
-            comments.map((comment, idx) => (
-              <View
-                className="mb-2 rounded-2xl p-3"
-                key={idx}
-                style={{
-                  backgroundColor: CARD_BG,
-                  borderWidth: 1,
-                  borderColor: BORDER,
-                }}
-                testID="comment-item"
-              >
-                <Text
-                  className="font-manrope-semi mb-1 text-sm"
-                  style={{ color: WARM_BROWN }}
-                >
-                  {comment.authorName}
-                </Text>
-                <Text className="font-manrope text-sm" style={{ color: MUTED }}>
-                  {comment.content}
-                </Text>
-              </View>
-            ))
-          )}
-        </View>
+        <PartnerComments comments={comments} />
       </ScrollView>
 
       {/* #10 — matched buddies can propose a meet-up or unmatch */}
-      {isMatched && (
+      {isMatched ? (
         <View
           style={{
             paddingHorizontal: 20,
@@ -446,13 +470,16 @@ export default function PartnerProfileScreen() {
           >
             <Text
               className="font-manrope text-[13px]"
-              style={{ color: "#B0463C", textDecorationLine: "underline" }}
+              style={{
+                color: colors.destructiveLink,
+                textDecorationLine: "underline",
+              }}
             >
               {unmatchMutation.isPending ? "Unmatching…" : "Unmatch"}
             </Text>
           </Pressable>
         </View>
-      )}
+      ) : null}
 
       <FlagUserModal
         onDismiss={() => setReportVisible(false)}

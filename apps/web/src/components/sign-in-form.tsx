@@ -175,11 +175,11 @@ export default function SignInForm() {
           A 6-digit code was sent to {email}
         </p>
 
-        {otpServerError && (
+        {otpServerError ? (
           <p className="mb-4 text-center text-sm text-red-500">
             {otpServerError}
           </p>
-        )}
+        ) : null}
 
         <form
           className="space-y-4"
@@ -272,11 +272,11 @@ export default function SignInForm() {
         Enter your TU/e institutional email address to enrol or sign in
       </p>
 
-      {emailServerError && (
+      {emailServerError ? (
         <p className="mb-4 text-center text-sm text-red-500">
           {emailServerError}
         </p>
-      )}
+      ) : null}
 
       <form
         className="space-y-4"

@@ -32,6 +32,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react-native";
+import ConfirmedMeetupsScreen from "../app/(tabs)/confirmed-meetups";
 
 // ── Router mock ────────────────────────────────────────────────────────────────
 
@@ -148,8 +149,6 @@ jest.mock("@/utils/trpc", () => ({
 }));
 
 // ── Component import ──────────────────────────────────────────────────────────
-
-import ConfirmedMeetupsScreen from "../app/(tabs)/confirmed-meetups";
 
 function renderScreen() {
   const client = new QueryClient({

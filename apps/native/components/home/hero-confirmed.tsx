@@ -1,6 +1,7 @@
 import { Linking, Platform, Pressable, Text, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
+import { colors } from "@/lib/colors";
 import { meetupCardStatus } from "@/utils/meetup-card-status";
 import { formatDayFull, formatTime } from "./format";
 import type { ConfirmedMeetup } from "./home-state";
@@ -92,7 +93,7 @@ export function HeroConfirmed({
           <Pressable
             className="flex-1 items-center justify-center rounded-full"
             onPress={() => openDirections(meetup.venue.name)}
-            style={{ height: 52, backgroundColor: "#1A1A1A" }}
+            style={{ height: 52, backgroundColor: colors.ink }}
             testID="directions-btn"
           >
             <Text
@@ -102,11 +103,11 @@ export function HeroConfirmed({
               Directions
             </Text>
           </Pressable>
-          {partnerProposedReschedule && onAcceptReschedule && (
+          {partnerProposedReschedule && onAcceptReschedule ? (
             <Pressable
               className="flex-1 items-center justify-center rounded-full"
               onPress={onAcceptReschedule}
-              style={{ height: 52, backgroundColor: "#1A1A1A" }}
+              style={{ height: 52, backgroundColor: colors.ink }}
               testID="accept-reschedule-btn"
             >
               <Text
@@ -116,7 +117,7 @@ export function HeroConfirmed({
                 Accept
               </Text>
             </Pressable>
-          )}
+          ) : null}
           <Pressable
             className="flex-1 items-center justify-center rounded-full"
             disabled={rescheduleDisabled}
@@ -124,7 +125,7 @@ export function HeroConfirmed({
             style={{
               height: 52,
               borderWidth: 1.5,
-              borderColor: "#1A1A1A",
+              borderColor: colors.ink,
               opacity: rescheduleDisabled ? 0.6 : 1,
             }}
             testID="reschedule-btn"

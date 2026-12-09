@@ -17,6 +17,7 @@ import { GOLD } from "@/components/home/tokens";
 import type { MeetupFlowMode } from "@/components/meetup-flow-modal";
 import { MeetupFlowModal } from "@/components/meetup-flow-modal";
 import { ProfileModal } from "@/components/profile-modal";
+import { assertNever } from "@/utils/assert-never";
 import { firstInitial } from "@/utils/profile-presentation";
 import { queryClient, trpc } from "@/utils/trpc";
 
@@ -93,6 +94,8 @@ export default function HomeScreen() {
       case "nomeetup":
         router.push("/match");
         return;
+      default:
+        assertNever(state);
     }
   }
 
@@ -172,6 +175,8 @@ export default function HomeScreen() {
             partners={hero.partners}
           />
         );
+      default:
+        return assertNever(hero);
     }
   }
 
@@ -240,7 +245,7 @@ export default function HomeScreen() {
                   return (
                     <View
                       className="flex-row"
-                      key={`row-${rowIndex}`}
+                      key={rowCards.map((s) => s.kind).join("+")}
                       style={{ gap: 12 }}
                     >
                       {rowCards.map((s) => (

@@ -7,12 +7,15 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { domainEvents } from "@sip-and-speak/api/domain-events";
-import { InMemoryDelivery, setDelivery } from "../delivery";
+import { must } from "@sip-and-speak/api/lib/must";
+import { setDelivery } from "../delivery";
 import {
   registerNotificationHandlers,
   settleNotifications,
 } from "../dispatcher";
-import { InMemoryTokenStore, setTokenStore } from "../recipe";
+import { InMemoryDelivery } from "../in-memory-delivery";
+import { InMemoryTokenStore } from "../in-memory-token-store";
+import { setTokenStore } from "../recipe";
 
 const delivery = new InMemoryDelivery();
 const tokens = new InMemoryTokenStore();
@@ -46,9 +49,11 @@ describe("handleStudentWarned", () => {
     });
     await flush();
     expect(delivery.sent.length).toBe(1);
-    expect(delivery.sent[0]![0]!.to).toBe("ExponentPushToken[warned]");
-    expect(delivery.sent[0]![0]!.title).toBe("Moderation notice");
-    expect(delivery.sent[0]![0]!.data?.type).toBe("student_warned");
+    expect(must(must(delivery.sent[0])[0]).to).toBe(
+      "ExponentPushToken[warned]"
+    );
+    expect(must(must(delivery.sent[0])[0]).title).toBe("Moderation notice");
+    expect(must(must(delivery.sent[0])[0]).data?.type).toBe("student_warned");
   });
 
   it("sends no notification when Student has no registered token", async () => {
@@ -75,6 +80,6 @@ describe("handleStudentWarned", () => {
     });
     await flush();
     expect(delivery.sent.length).toBe(1);
-    expect(delivery.sent[0]!.length).toBe(2);
+    expect(must(delivery.sent[0]).length).toBe(2);
   });
 });

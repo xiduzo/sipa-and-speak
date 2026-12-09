@@ -70,11 +70,11 @@ function RouteComponent() {
           )}
         </div>
 
-        {privateData.data?.message && (
+        {privateData.data?.message ? (
           <p className="border-border text-muted-foreground mt-6 border-t pt-4 text-xs">
             {privateData.data.message}
           </p>
-        )}
+        ) : null}
       </div>
     </div>
   );

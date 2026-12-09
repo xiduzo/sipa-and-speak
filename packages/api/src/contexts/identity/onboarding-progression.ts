@@ -45,11 +45,11 @@ export interface OnboardingState {
 }
 
 export class OnboardingRuleError extends Error {
-  constructor(
-    public code: "BAD_REQUEST",
-    message: string
-  ) {
+  code: "BAD_REQUEST";
+
+  constructor(code: "BAD_REQUEST", message: string) {
     super(message);
+    this.code = code;
     this.name = "OnboardingRuleError";
   }
 }

@@ -1,8 +1,4 @@
-import { relations } from "drizzle-orm";
 import { boolean, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
-import { conversation, message, messageReadStatus } from "./conversation";
-import { languageProfile, userInterest, userLanguage } from "./identity";
-import { meetup } from "./scheduling";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -86,38 +82,3 @@ export const verification = pgTable(
   },
   (table) => [index("verification_identifier_idx").on(table.identifier)]
 );
-
-export const userRelations = relations(user, ({ one, many }) => ({
-  sessions: many(session),
-  accounts: many(account),
-  languageProfile: one(languageProfile, {
-    fields: [user.id],
-    references: [languageProfile.userId],
-  }),
-  languages: many(userLanguage),
-  interests: many(userInterest),
-  proposedMeetups: many(meetup, { relationName: "meetupProposer" }),
-  receivedMeetups: many(meetup, { relationName: "meetupReceiver" }),
-  conversationsAsUser1: many(conversation, {
-    relationName: "conversationUser1",
-  }),
-  conversationsAsUser2: many(conversation, {
-    relationName: "conversationUser2",
-  }),
-  sentMessages: many(message),
-  messageReadStatuses: many(messageReadStatus),
-}));
-
-export const sessionRelations = relations(session, ({ one }) => ({
-  user: one(user, {
-    fields: [session.userId],
-    references: [user.id],
-  }),
-}));
-
-export const accountRelations = relations(account, ({ one }) => ({
-  user: one(user, {
-    fields: [account.userId],
-    references: [user.id],
-  }),
-}));

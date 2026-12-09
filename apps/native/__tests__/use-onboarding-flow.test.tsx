@@ -14,6 +14,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import type React from "react";
 import { Alert } from "react-native";
+import { useOnboardingFlow } from "@/hooks/use-onboarding-flow";
 
 // ── tRPC / query / toast mocks ──────────────────────────────────────────────
 
@@ -84,21 +85,23 @@ jest.mock("@/utils/profile-picture", () => ({
     .mockResolvedValue({ imageDataUri: "data:img" }),
 }));
 
-// ── Import after mocks ──────────────────────────────────────────────────────
-// eslint-disable-next-line import/first
-import { useOnboardingFlow } from "@/hooks/use-onboarding-flow";
-
 const mockAlert = jest.fn();
 
+let wrapperClient: QueryClient;
+
+function QueryWrapper({ children }: { children: React.ReactNode }) {
+  return (
+    <QueryClientProvider client={wrapperClient}>{children}</QueryClientProvider>
+  );
+}
+
+// Fresh QueryClient per render. Each test renders a single hook, so the
+// module-level client is never shared between live renders.
 function createWrapper() {
-  const client = new QueryClient({
+  wrapperClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return function Wrapper({ children }: { children: React.ReactNode }) {
-    return (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
-    );
-  };
+  return QueryWrapper;
 }
 
 const baseArgs = { sessionUserId: "user-1" };

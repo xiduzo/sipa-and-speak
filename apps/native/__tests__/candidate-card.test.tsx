@@ -9,6 +9,7 @@ import {
   waitFor,
 } from "@testing-library/react-native";
 import type React from "react";
+import { CandidateCard } from "../components/candidate-card";
 
 const mockPush = jest.fn();
 jest.mock("expo-router", () => ({
@@ -28,8 +29,6 @@ jest.mock("@/utils/trpc", () => ({
     },
   },
 }));
-
-import { CandidateCard } from "../components/candidate-card";
 
 const defaultProps = {
   userId: "user-abc",

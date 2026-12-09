@@ -22,6 +22,10 @@ import {
   waitFor,
 } from "@testing-library/react-native";
 import type React from "react";
+import MatchesScreen from "../app/(tabs)/matches";
+import { CandidateCard } from "../components/candidate-card";
+
+const NO_MATCHES_YET_RE = /No matches yet/iu;
 
 // ───────────────────────────────────────────────────────────────────────────
 // Shared mocks
@@ -115,12 +119,6 @@ function makeClient() {
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
 }
-
-// eslint-disable-next-line import/first
-import MatchesScreen from "../app/(tabs)/matches";
-// Import components after the mocks are registered.
-// eslint-disable-next-line import/first
-import { CandidateCard } from "../components/candidate-card";
 
 const candidateProps = {
   userId: "candidate-123",
@@ -305,7 +303,7 @@ describe("#127 — Accept/Decline actions on an incoming request (Matches tab)",
     renderMatches();
 
     await waitFor(() =>
-      expect(screen.getByText(/No matches yet/iu)).toBeTruthy()
+      expect(screen.getByText(NO_MATCHES_YET_RE)).toBeTruthy()
     );
     expect(screen.queryByTestId("incoming-request-card")).toBeNull();
     expect(screen.queryByTestId("accept-match-request")).toBeNull();

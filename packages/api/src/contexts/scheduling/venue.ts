@@ -32,9 +32,10 @@ export const venueRouter = router({
 
       // Filter by tags if provided
       let filtered = allVenues;
-      if (input.tags && input.tags.length > 0) {
+      const { tags } = input;
+      if (tags && tags.length > 0) {
         filtered = filtered.filter((v) =>
-          input.tags!.some((tag) => v.tags.includes(tag))
+          tags.some((tag) => v.tags.includes(tag))
         );
       }
 
@@ -79,7 +80,7 @@ export const venueRouter = router({
         .from(venue)
         .where(eq(venue.isActive, true));
 
-      let radiusKm = input.radiusKm;
+      let { radiusKm } = input;
       let expandedSearch = false;
 
       // Filter venues within radius

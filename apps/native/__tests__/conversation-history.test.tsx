@@ -9,6 +9,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react-native";
 import type React from "react";
+import ChatScreen from "../app/chat/[conversationId]";
 
 // ── FlatList mock (renders all items in test environment) ────────────────────
 
@@ -18,9 +19,8 @@ jest.mock("react-native", () => {
     data,
     renderItem,
     testID,
-    onContentSizeChange,
   }: {
-    data: unknown[];
+    data?: unknown[] | null;
     renderItem: ({
       item,
       index,
@@ -29,10 +29,9 @@ jest.mock("react-native", () => {
       index: number;
     }) => React.ReactNode;
     testID?: string;
-    onContentSizeChange?: () => void;
   }) => {
-    const React = require("react");
-    return React.createElement(
+    const { createElement } = require("react");
+    return createElement(
       RN.View,
       { testID },
       data?.map((item, index) => renderItem({ item, index }))
@@ -129,8 +128,6 @@ jest.mock("@/utils/trpc", () => ({
 }));
 
 // ── Component import ──────────────────────────────────────────────────────────
-
-import ChatScreen from "../app/chat/[conversationId]";
 
 function Wrapper({ children }: { children: React.ReactNode }) {
   const queryClient = new QueryClient({

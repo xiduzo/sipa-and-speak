@@ -3,6 +3,8 @@
 // and the open/locked counts. No React — mirrors
 // `components/home/home-state.ts`.
 
+import { assertNever } from "./assert-never";
+
 export type ConversationPhase =
   | "scheduled"
   | "awaiting_attendance"
@@ -38,7 +40,7 @@ export function conversationSubtitle(
   phase: ConversationPhase,
   partnerName: string
 ): string {
-  const firstName = partnerName.split(" ")[0];
+  const [firstName] = partnerName.split(" ");
   switch (phase) {
     case "scheduled":
       return "unlocks after you first meet up";
@@ -52,6 +54,8 @@ export function conversationSubtitle(
       return `waiting for ${firstName} to enable chatting`;
     case "declined":
       return "chat won't open";
+    default:
+      return assertNever(phase);
   }
 }
 

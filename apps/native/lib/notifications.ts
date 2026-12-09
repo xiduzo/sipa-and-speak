@@ -53,15 +53,16 @@ interface NotificationsApi {
 const isExpoGoAndroid =
   Platform.OS === "android" && Constants.appOwnership === "expo";
 
-const noopSubscription: Subscription = { remove: () => {} };
+const noopSubscription: Subscription = { remove: () => undefined };
 
 const stub: NotificationsApi = {
   setNotificationCategoryAsync: async () => undefined,
-  setNotificationHandler: () => {},
+  setNotificationHandler: () => undefined,
   requestPermissionsAsync: async () => ({ status: "denied" }),
-  getExpoPushTokenAsync: async () => {
-    throw new Error("Push notifications unavailable in Expo Go on Android");
-  },
+  getExpoPushTokenAsync: () =>
+    Promise.reject(
+      new Error("Push notifications unavailable in Expo Go on Android")
+    ),
   addNotificationReceivedListener: () => noopSubscription,
   addNotificationResponseReceivedListener: () => noopSubscription,
   getLastNotificationResponseAsync: async () => null,

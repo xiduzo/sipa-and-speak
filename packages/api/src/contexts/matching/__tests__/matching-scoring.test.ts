@@ -7,6 +7,7 @@
  *   - scoreCandidates: end-to-end scoring and filtering
  */
 import { describe, expect, it } from "bun:test";
+import { must } from "../../../lib/must";
 import type { CandidateProfile } from "../matching-utils";
 import { computeLanguageScore, scoreCandidates } from "../matching-utils";
 
@@ -91,7 +92,7 @@ describe("scoreCandidates", () => {
   it("returns candidate with score 1 on language match", () => {
     const result = scoreCandidates(ME, [makeCandidate()]);
     expect(result).toHaveLength(1);
-    expect(result[0]!.score).toBe(1);
+    expect(must(result[0]).score).toBe(1);
   });
 
   it("excludes candidates who don't speak the filter language", () => {
@@ -108,7 +109,7 @@ describe("scoreCandidates", () => {
       language: "English",
     });
     expect(result).toHaveLength(1);
-    expect(result[0]!.userId).toBe("english-speaker");
+    expect(must(result[0]).userId).toBe("english-speaker");
   });
 
   it("excludes candidate with no language complementarity", () => {
@@ -131,7 +132,7 @@ describe("scoreCandidates", () => {
 
     const result = scoreCandidates(ME, [sharedLearner]);
     expect(result).toHaveLength(1);
-    expect(result[0]!.userId).toBe("shared-learner");
+    expect(must(result[0]).userId).toBe("shared-learner");
   });
 
   it("excludes candidate with only one-directional language benefit", () => {

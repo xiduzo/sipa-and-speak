@@ -43,7 +43,9 @@ function CandidateCard({
             alt={name}
             className="h-14 w-14 rounded-full object-cover"
             data-testid="candidate-photo"
+            height={56}
             src={image}
+            width={56}
           />
         ) : (
           <div
@@ -145,6 +147,7 @@ async function handleWebShare() {
     } else {
       await navigator.clipboard.writeText(APP_SHARE_URL);
       // Toast not available here without additional setup — inline alert as fallback
+      // biome-ignore lint/suspicious/noAlert: deliberate blocking confirmation for the clipboard fallback; swapping to a toast is a UX change outside this lint-only pass
       alert("App link copied to clipboard!");
     }
   } catch (err) {
@@ -171,6 +174,7 @@ function EmptySuggestionState() {
         className="bg-primary text-primary-foreground rounded-lg px-4 py-2 font-medium transition-opacity hover:opacity-90"
         data-testid="share-action"
         onClick={handleWebShare}
+        type="button"
       >
         Share the app
       </button>
@@ -183,7 +187,7 @@ function RouteComponent() {
 
   const partners = discoverQuery.data?.partners ?? [];
 
-  if (discoverQuery.isPending) {
+  if (discoverQuery.status === "pending") {
     return (
       <div className="flex h-full items-center justify-center">
         <div className="border-primary h-8 w-8 animate-spin rounded-full border-b-2" />
@@ -191,7 +195,7 @@ function RouteComponent() {
     );
   }
 
-  if (!discoverQuery.isPending && partners.length === 0) {
+  if (partners.length === 0) {
     return (
       <div className="mx-auto max-w-2xl p-6">
         <h1 className="text-foreground mb-6 text-2xl font-bold">Suggestions</h1>

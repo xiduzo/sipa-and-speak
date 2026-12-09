@@ -67,12 +67,17 @@ export default function ChatScreen() {
   const listRef = useRef<FlatList>(null);
   const queryClient = useQueryClient();
 
-  const markRead = useMutation(trpc.chat.markRead.mutationOptions());
-  const setPresence = useMutation(trpc.messaging.setPresence.mutationOptions());
+  // `mutate` is referentially stable across renders (TanStack Query).
+  const { mutate: markRead } = useMutation(
+    trpc.chat.markRead.mutationOptions()
+  );
+  const { mutate: setPresence } = useMutation(
+    trpc.messaging.setPresence.mutationOptions()
+  );
 
   useFocusEffect(
     useCallback(() => {
-      markRead.mutate(
+      markRead(
         { conversationId },
         {
           onSuccess: () => {
@@ -90,21 +95,21 @@ export default function ChatScreen() {
         }
       );
 
-      setPresence.mutate({ conversationId, active: true });
+      setPresence({ conversationId, active: true });
 
       const appStateSub = AppState.addEventListener("change", (nextState) => {
         if (nextState === "background" || nextState === "inactive") {
-          setPresence.mutate({ conversationId, active: false });
+          setPresence({ conversationId, active: false });
         } else if (nextState === "active") {
-          setPresence.mutate({ conversationId, active: true });
+          setPresence({ conversationId, active: true });
         }
       });
 
       return () => {
-        setPresence.mutate({ conversationId, active: false });
+        setPresence({ conversationId, active: false });
         appStateSub.remove();
       };
-    }, [conversationId])
+    }, [conversationId, markRead, setPresence, queryClient])
   );
 
   const { data } = useQuery(
@@ -205,7 +210,7 @@ export default function ChatScreen() {
     }
   }
 
-  const isPending = sendMessage.isPending;
+  const { isPending } = sendMessage;
   const partnerInitial = (partner?.name?.trim()?.[0] ?? "?").toUpperCase();
 
   return (
@@ -353,19 +358,19 @@ export default function ChatScreen() {
           className="gap-2 px-4 pt-2"
           style={{ paddingBottom: insets.bottom + 8 }}
         >
-          {showEmptyHint && (
+          {showEmptyHint ? (
             <Text
               className="font-manrope text-sm text-red-500"
               testID="empty-hint"
             >
               Message cannot be empty.
             </Text>
-          )}
-          {sendError && (
+          ) : null}
+          {sendError ? (
             <Text className="font-manrope text-sm text-red-500">
               {sendError}
             </Text>
-          )}
+          ) : null}
           <View className="flex-row items-center gap-2">
             <View className="border-brand-border flex-1 rounded-full border bg-white px-5 py-1">
               <TextInput

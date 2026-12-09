@@ -17,6 +17,9 @@ import {
   waitFor,
 } from "@testing-library/react-native";
 import { Alert } from "react-native";
+import PartnerProfileScreen from "../app/partner/[id]";
+
+const NO_LONGER_AVAILABLE_RE = /no longer available/iu;
 
 // Mock expo-router (must be before any imports that use it)
 const mockBack = jest.fn();
@@ -100,10 +103,6 @@ function makeClient() {
   });
 }
 
-// Import after mocks are registered
-// eslint-disable-next-line import/first
-import PartnerProfileScreen from "../app/partner/[id]";
-
 function renderScreen() {
   const client = makeClient();
   return render(
@@ -178,7 +177,7 @@ describe("#121 — Handle removed/unavailable candidate profile gracefully", () 
     renderScreen();
 
     await waitFor(() => {
-      expect(screen.getByText(/no longer available/iu)).toBeTruthy();
+      expect(screen.getByText(NO_LONGER_AVAILABLE_RE)).toBeTruthy();
     });
   });
 });
@@ -265,7 +264,9 @@ describe("#10 — Matched buddy actions on profile", () => {
       matchRequestStatus: "accepted",
       isMatched: true,
     });
-    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const alertSpy = jest
+      .spyOn(Alert, "alert")
+      .mockImplementation(() => undefined);
 
     renderScreen();
 

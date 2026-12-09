@@ -5,6 +5,7 @@ import { FlatList, Pressable, Text, View } from "react-native";
 import { Avatar } from "@/components/avatar";
 import { Container } from "@/components/container";
 import { CARD, GOLD } from "@/components/home/tokens";
+import { colors } from "@/lib/colors";
 import { formatChatTimestamp } from "@/lib/dates";
 import type { ChatEntry } from "@/utils/chat-list";
 import { chatListCounts, conversationSubtitle } from "@/utils/chat-list";
@@ -38,7 +39,7 @@ function ChatAvatar({
         opacity={locked ? 0.85 : 1}
         size={52}
       />
-      {locked && (
+      {locked ? (
         <View
           className="items-center justify-center rounded-full"
           style={{
@@ -50,12 +51,12 @@ function ChatAvatar({
             borderRadius: 11,
             backgroundColor: GOLD,
             borderWidth: 2,
-            borderColor: "#FAF6F1",
+            borderColor: colors.creamBorder,
           }}
         >
           <Ionicons color={DARK} name="lock-closed" size={11} />
         </View>
-      )}
+      ) : null}
     </View>
   );
 }
@@ -162,7 +163,7 @@ function OpenRow({
         )}
       </View>
       <View style={{ alignItems: "flex-end", gap: 6 }}>
-        {timestamp && (
+        {timestamp ? (
           <Text
             className="font-manrope"
             style={{
@@ -172,8 +173,8 @@ function OpenRow({
           >
             {formatChatTime(timestamp)}
           </Text>
-        )}
-        {entry.hasUnread && (
+        ) : null}
+        {entry.hasUnread ? (
           <View
             className="items-center justify-center rounded-full"
             style={{
@@ -191,7 +192,7 @@ function OpenRow({
               •
             </Text>
           </View>
-        )}
+        ) : null}
       </View>
     </Pressable>
   );
@@ -264,9 +265,13 @@ function Divider() {
 
 export default function ChatsScreen() {
   const router = useRouter();
-  const { data: entries = [], isLoading } = useQuery(
-    trpc.chat.listEntries.queryOptions()
-  );
+  const {
+    data: entries = [],
+    status,
+    fetchStatus,
+  } = useQuery(trpc.chat.listEntries.queryOptions());
+  // Equivalent to TanStack's `isLoading` (first load in flight).
+  const isLoading = status === "pending" && fetchStatus === "fetching";
 
   if (isLoading) {
     return (

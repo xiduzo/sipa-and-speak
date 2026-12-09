@@ -50,15 +50,15 @@ const CUSTOM_MODAL_TYPES = new Set(["match_accepted", "meetup_confirmed"]);
 function useNotificationCategories() {
   useEffect(() => {
     Notifications.setNotificationHandler({
-      handleNotification: async (notification) => {
+      handleNotification: (notification) => {
         const type = notification.request.content.data?.type;
         const hasCustomModal =
           typeof type === "string" && CUSTOM_MODAL_TYPES.has(type);
-        return {
+        return Promise.resolve({
           shouldShowAlert: !hasCustomModal,
           shouldPlaySound: !hasCustomModal,
           shouldSetBadge: true,
-        };
+        });
       },
     });
     void Notifications.setNotificationCategoryAsync("match_accepted", [
@@ -67,8 +67,16 @@ function useNotificationCategories() {
   }, []);
 }
 
+function devicePlatform(): "ios" | "android" | "web" {
+  if (Platform.OS === "ios" || Platform.OS === "android") {
+    return Platform.OS;
+  }
+  return "web";
+}
+
 function useDeviceTokenRegistration(isLoggedIn: boolean) {
-  const registerToken = useMutation(
+  // `mutate` is referentially stable across renders (TanStack Query).
+  const { mutate: registerToken } = useMutation(
     trpc.profile.registerDeviceToken.mutationOptions()
   );
 
@@ -90,21 +98,14 @@ function useDeviceTokenRegistration(isLoggedIn: boolean) {
         const tokenData = await Notifications.getExpoPushTokenAsync({
           projectId,
         });
-        const platform =
-          Platform.OS === "ios"
-            ? "ios"
-            : Platform.OS === "android"
-              ? "android"
-              : "web";
-        registerToken.mutate({ token: tokenData.data, platform });
+        registerToken({ token: tokenData.data, platform: devicePlatform() });
       } catch {
         // Push token unavailable (simulator or missing EAS projectId) — non-fatal
       }
     }
 
     void register();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoggedIn]);
+  }, [isLoggedIn, registerToken]);
 }
 
 interface MatchAlert {
@@ -178,10 +179,26 @@ function useForegroundMeetupAlert(): [MeetupAlert | null, () => void] {
   return [alert, () => setAlert(null)];
 }
 
+function devLog(...args: unknown[]) {
+  if (__DEV__) {
+    console.log(...args);
+  }
+}
+
+function sessionLabel(
+  session: unknown
+): "signed-in" | "signed-out" | "loading" {
+  if (session) {
+    return "signed-in";
+  }
+  return session === null ? "signed-out" : "loading";
+}
+
 function AuthGuard() {
   const { data: session, isPending } = authClient.useSession();
   const router = useRouter();
   const segments = useSegments();
+  // biome-ignore lint/suspicious/noUnnecessaryConditions: the typings say non-null, but expo-router returns undefined until the root navigator mounts.
   const navigationReady = !!useRootNavigationState()?.key;
 
   useNotificationCategories();
@@ -189,23 +206,18 @@ function AuthGuard() {
   useNotificationTapHandler();
 
   // Refetch stale queries on route change
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `segments` is the trigger — the effect exists to run on every route change.
   useEffect(() => {
     void queryClient.refetchQueries({ type: "active", stale: true });
   }, [segments]);
 
   useEffect(() => {
-    if (__DEV__) {
-      console.log("[AuthGuard] state:", {
-        navigationReady,
-        isPending,
-        session: session
-          ? "signed-in"
-          : session === null
-            ? "signed-out"
-            : "loading",
-        segments,
-      });
-    }
+    devLog("[AuthGuard] state:", {
+      navigationReady,
+      isPending,
+      session: sessionLabel(session),
+      segments,
+    });
 
     if (!navigationReady || isPending) {
       return;
@@ -213,26 +225,19 @@ function AuthGuard() {
 
     const inEnrolment = segments[0] === "enrolment";
     const atRoot = (segments as string[]).length === 0;
-
-    if (__DEV__) {
-      console.log("[AuthGuard] routing:", { inEnrolment, atRoot });
-    }
+    devLog("[AuthGuard] routing:", { inEnrolment, atRoot });
 
     if (!(session || inEnrolment)) {
-      if (__DEV__) {
-        console.log("[AuthGuard] → /enrolment (not signed in)");
-      }
+      devLog("[AuthGuard] → /enrolment (not signed in)");
       router.replace("/enrolment");
     } else if (session && inEnrolment) {
-      if (__DEV__) {
-        console.log("[AuthGuard] → /(tabs) (signed in)");
-      }
+      devLog("[AuthGuard] → /(tabs) (signed in)");
       queryClient.clear();
       router.replace("/(tabs)/home");
-    } else if (__DEV__) {
-      console.log("[AuthGuard] no redirect needed");
+    } else {
+      devLog("[AuthGuard] no redirect needed");
     }
-  }, [navigationReady, isPending, session, segments]);
+  }, [navigationReady, isPending, session, segments, router]);
 
   return null;
 }
@@ -317,29 +322,30 @@ function Layout() {
             <HeroUINativeProvider>
               <AuthGuard />
               <OnboardingModal />
-              {matchAlert && (
+              {matchAlert ? (
                 <MatchCelebrationModal
                   onDismiss={dismissMatchAlert}
                   partnerId={matchAlert.partnerId}
                   partnerName={matchAlert.partnerName}
                   visible
                 />
-              )}
-              {meetupAlert &&
-                (() => {
-                  const scheduledAt = combineLocal(
-                    meetupAlert.date,
-                    meetupAlert.time
-                  );
-                  return scheduledAt ? (
-                    <MeetupConfirmedModal
-                      onDismiss={dismissMeetupAlert}
-                      scheduledAt={scheduledAt}
-                      venueName={meetupAlert.venueName}
-                      visible
-                    />
-                  ) : null;
-                })()}
+              ) : null}
+              {meetupAlert
+                ? (() => {
+                    const scheduledAt = combineLocal(
+                      meetupAlert.date,
+                      meetupAlert.time
+                    );
+                    return scheduledAt ? (
+                      <MeetupConfirmedModal
+                        onDismiss={dismissMeetupAlert}
+                        scheduledAt={scheduledAt}
+                        venueName={meetupAlert.venueName}
+                        visible
+                      />
+                    ) : null;
+                  })()
+                : null}
               <StackLayout />
             </HeroUINativeProvider>
           </AppThemeProvider>

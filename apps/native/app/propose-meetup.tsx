@@ -5,10 +5,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ProposeContent } from "@/components/meetup-flow-modal";
 
 export default function ProposeMeetupScreen() {
-  const { partnerId, partnerName } = useLocalSearchParams<{
-    partnerId: string;
-    partnerName: string;
-  }>();
+  // Route params are absent when the screen is opened without them.
+  const params: { partnerId?: string; partnerName?: string } =
+    useLocalSearchParams();
+  const { partnerId, partnerName } = params;
   const router = useRouter();
   const insets = useSafeAreaInsets();
 

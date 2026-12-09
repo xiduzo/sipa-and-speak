@@ -177,10 +177,10 @@ describe("resolveHomeState carousel", () => {
     const a = match({ matchId: "older", matchedAt: "2026-04-20T10:00:00Z" });
     const b = match({ matchId: "newer", matchedAt: "2026-04-28T10:00:00Z" });
     const { heros } = resolveHomeState({ ...empty, matches: [a, b] });
-    expect(heros[0]).toMatchObject({ kind: "matchfound" });
-    if (heros[0]?.kind === "matchfound") {
-      expect(heros[0].match.matchId).toBe("newer");
-    }
+    expect(heros[0]).toMatchObject({
+      kind: "matchfound",
+      match: { matchId: "newer" },
+    });
   });
 
   it("always appends Discover (nomeetup) as the last secondary", () => {

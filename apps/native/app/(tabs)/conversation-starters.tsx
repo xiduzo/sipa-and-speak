@@ -23,7 +23,7 @@ export default function ConversationStartersScreen() {
   const router = useRouter();
   const profileQuery = useQuery(trpc.profile.getMyProfile.queryOptions());
 
-  if (profileQuery.isPending) {
+  if (profileQuery.status === "pending") {
     return <LoadingState />;
   }
 

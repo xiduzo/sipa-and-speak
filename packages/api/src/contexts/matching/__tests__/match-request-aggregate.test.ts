@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { must } from "../../../lib/must";
 import type { MatchRequestSnapshot } from "../match-request-aggregate";
 import { MatchRequest, MatchRuleError } from "../match-request-aggregate";
 
@@ -36,8 +37,8 @@ describe("MatchRequest.send", () => {
       status: "pending",
     });
     expect(events).toHaveLength(1);
-    expect(events[0]!.name).toBe("MatchRequestSent");
-    expect(events[0]!.payload).toMatchObject({
+    expect(must(events[0]).name).toBe("MatchRequestSent");
+    expect(must(events[0]).payload).toMatchObject({
       requesterId: "u-A",
       requesterName: "Alice",
       offeredLanguage: "en",
@@ -49,7 +50,7 @@ describe("MatchRequest.send", () => {
 
   it("omits matchRequestId — the router grafts it on after insert", () => {
     const { events } = MatchRequest.send(baseArgs);
-    expect(events[0]!.payload.matchRequestId).toBeUndefined();
+    expect(must(events[0]).payload.matchRequestId).toBeUndefined();
   });
 
   it("rejects self-requests with BAD_REQUEST", () => {
@@ -91,8 +92,8 @@ describe("MatchRequest.accept", () => {
     });
     expect(state.status).toBe("accepted");
     expect(createMatch).toEqual({ studentAId: "u-A", studentBId: "u-B" });
-    expect(events[0]!.name).toBe("MatchRequestAccepted");
-    expect(events[0]!.payload).toMatchObject({
+    expect(must(events[0]).name).toBe("MatchRequestAccepted");
+    expect(must(events[0]).payload).toMatchObject({
       matchRequestId: "mr-1",
       requesterId: "u-A",
       receiverId: "u-B",
@@ -135,8 +136,8 @@ describe("MatchRequest.decline", () => {
       now: NOW,
     });
     expect(state.status).toBe("declined");
-    expect(events[0]!.name).toBe("MatchRequestDeclined");
-    expect(events[0]!.payload).toMatchObject({
+    expect(must(events[0]).name).toBe("MatchRequestDeclined");
+    expect(must(events[0]).payload).toMatchObject({
       matchRequestId: "mr-1",
       requesterId: "u-A",
       receiverId: "u-B",

@@ -47,8 +47,7 @@ export type MatchRequestEventName =
 
 export interface DomainEventToEmit {
   name: MatchRequestEventName;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  payload: Record<string, any>;
+  payload: Record<string, unknown>;
 }
 
 export type RuleErrorCode =
@@ -58,11 +57,11 @@ export type RuleErrorCode =
   | "NOT_FOUND";
 
 export class MatchRuleError extends Error {
-  constructor(
-    public code: RuleErrorCode,
-    message: string
-  ) {
+  code: RuleErrorCode;
+
+  constructor(code: RuleErrorCode, message: string) {
     super(message);
+    this.code = code;
     this.name = "MatchRuleError";
   }
 }

@@ -11,6 +11,8 @@
  * profile is matchable; this module only governs the wizard UX.
  */
 
+import { assertNever } from "./assert-never";
+
 /** Interest-count bounds for the onboarding wizard ("Pick 3–7"). */
 export const ONBOARDING_INTEREST_MIN = 3;
 export const ONBOARDING_INTEREST_MAX = 7;
@@ -51,6 +53,8 @@ export function validateOnboardingStep(
             ok: false,
             error: `Pick at least ${ONBOARDING_INTEREST_MIN} topics.`,
           };
+    default:
+      return assertNever(step);
   }
 }
 
