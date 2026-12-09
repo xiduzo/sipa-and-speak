@@ -90,7 +90,7 @@ describe("#405 — Conversation-starter card deck browser", () => {
         expect(screen.getByTestId(CARD_TEXT_TEST_ID)).toBeTruthy();
       });
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-        cards[0].text
+        cards[0]?.text
       );
       expect(screen.getByTestId(POSITION_TEST_ID).props.children).toBe(
         "1 / 30"
@@ -125,7 +125,7 @@ describe("#405 — Conversation-starter card deck browser", () => {
 
       fireEvent.press(screen.getByTestId(NEXT_TEST_ID));
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-        cards[1].text
+        cards[1]?.text
       );
       expect(screen.getByTestId(POSITION_TEST_ID).props.children).toBe(
         "2 / 30"
@@ -133,7 +133,7 @@ describe("#405 — Conversation-starter card deck browser", () => {
 
       fireEvent.press(screen.getByTestId(PREV_TEST_ID));
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-        cards[0].text
+        cards[0]?.text
       );
       expect(screen.getByTestId(POSITION_TEST_ID).props.children).toBe(
         "1 / 30"
@@ -225,7 +225,7 @@ describe("#405 — Conversation-starter card deck browser", () => {
 
       await waitFor(() => {
         expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-          spanish[0].text
+          spanish[0]?.text
         );
       });
       expect(screen.getByTestId(POSITION_TEST_ID).props.children).toBe(
@@ -296,14 +296,14 @@ describe("#406 — Tap-to-reveal English translation on a card", () => {
 
       await waitFor(() => {
         expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-          cards[0].text
+          cards[0]?.text
         );
       });
 
       fireEvent.press(screen.getByTestId(CARD_TEST_ID));
 
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-        cards[0].translation
+        cards[0]?.translation
       );
     });
   });
@@ -321,12 +321,12 @@ describe("#406 — Tap-to-reveal English translation on a card", () => {
 
       fireEvent.press(screen.getByTestId(CARD_TEST_ID));
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-        cards[0].translation
+        cards[0]?.translation
       );
 
       fireEvent.press(screen.getByTestId(CARD_TEST_ID));
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-        cards[0].text
+        cards[0]?.text
       );
     });
   });
@@ -345,23 +345,23 @@ describe("#406 — Tap-to-reveal English translation on a card", () => {
       // Reveal the first card's translation.
       fireEvent.press(screen.getByTestId(CARD_TEST_ID));
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-        cards[0].translation
+        cards[0]?.translation
       );
 
       // Move to the next card → it must show the chosen language, not English.
       fireEvent.press(screen.getByTestId(NEXT_TEST_ID));
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-        cards[1].text
+        cards[1]?.text
       );
 
       // Going back also resets reveal.
       fireEvent.press(screen.getByTestId(CARD_TEST_ID));
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-        cards[1].translation
+        cards[1]?.translation
       );
       fireEvent.press(screen.getByTestId(PREV_TEST_ID));
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-        cards[0].text
+        cards[0]?.text
       );
     });
   });
@@ -383,7 +383,7 @@ describe("#406 — Tap-to-reveal English translation on a card", () => {
 
       await waitFor(() => {
         expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-          cards[0].text
+          cards[0]?.text
         );
       });
 
@@ -393,7 +393,7 @@ describe("#406 — Tap-to-reveal English translation on a card", () => {
       // Tapping does nothing — the card keeps showing the same text.
       fireEvent.press(screen.getByTestId(CARD_TEST_ID));
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-        cards[0].text
+        cards[0]?.text
       );
     });
 
@@ -426,13 +426,13 @@ describe("#406 — Tap-to-reveal English translation on a card", () => {
         fireEvent.press(card);
       }
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-        cards[0].text
+        cards[0]?.text
       );
 
       // Odd number of taps → English translation.
       fireEvent.press(card);
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-        cards[0].translation
+        cards[0]?.translation
       );
     });
   });

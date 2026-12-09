@@ -1,11 +1,12 @@
+import { getLanguageFlag, getNativeName } from "@sip-and-speak/contracts";
 import { Pressable, Text, View } from "react-native";
+import type { RouterOutputs } from "@/utils/trpc";
 
-import { getLanguageFlag, getNativeName } from "@/utils/language-flags";
-
-export interface ProfileLanguage {
-  language: string;
-  type: "spoken" | "learning";
-}
+/** The profile-language fields the picker reads (`profile.getMyProfile`). */
+export type ProfileLanguage = Pick<
+  RouterOutputs["profile"]["getMyProfile"]["languages"][number],
+  "language" | "type"
+>;
 
 /**
  * De-duplicate the buddy's profile languages into the picker's option list.

@@ -12,6 +12,7 @@ import { toast } from "sonner";
 
 import { PageHeader } from "@/components/page-header";
 import { authClient } from "@/lib/auth-client";
+import type { RouterOutputs } from "@/utils/trpc";
 import { trpc } from "@/utils/trpc";
 
 export const Route = createFileRoute("/admin/users")({
@@ -25,15 +26,8 @@ export const Route = createFileRoute("/admin/users")({
   },
 });
 
-type StudentStatus = "active" | "suspended" | "removed";
-
-interface AdminUser {
-  email: string;
-  id: string;
-  name: string;
-  openFlagCount: number;
-  studentStatus: StudentStatus;
-}
+type AdminUser = RouterOutputs["moderation"]["listUsers"][number];
+type StudentStatus = AdminUser["studentStatus"];
 
 const STATUS_STYLES: Record<StudentStatus, string> = {
   active: "bg-green-500/10 text-green-600",

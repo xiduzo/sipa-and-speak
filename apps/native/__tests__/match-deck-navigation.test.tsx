@@ -56,13 +56,11 @@ jest.mock("@/utils/trpc", () => ({
   },
 }));
 
-jest.mock("@/utils/language-flags", () => ({
+jest.mock("@sip-and-speak/contracts", () => ({
+  ...jest.requireActual("@sip-and-speak/contracts"),
   getLanguageFlag: () => "🏳",
   getLanguageCode: (l: string) => l,
   getNativeName: (l: string) => l,
-}));
-
-jest.mock("@/utils/interest-labels", () => ({
   interestLabel: (t: string) => t,
 }));
 

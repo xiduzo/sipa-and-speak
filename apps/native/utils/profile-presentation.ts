@@ -3,8 +3,7 @@
 // No React — mirrors the extracted-projection pattern of
 // `components/home/home-state.ts`.
 
-import { interestLabel } from "@/utils/interest-labels";
-import { getLanguageFlag } from "@/utils/language-flags";
+import { getLanguageFlag, interestLabel } from "@sip-and-speak/contracts";
 
 const WHITESPACE_RE = /\s+/u;
 

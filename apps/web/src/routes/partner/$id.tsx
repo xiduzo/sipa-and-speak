@@ -1,8 +1,7 @@
+import { interestLabel } from "@sip-and-speak/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-
 import { authClient } from "@/lib/auth-client";
-import { interestLabel } from "@/utils/interest-labels";
 import { trpc } from "@/utils/trpc";
 
 export const Route = createFileRoute("/partner/$id")({

@@ -9,6 +9,7 @@ import { toast } from "sonner";
 
 import { PageHeader } from "@/components/page-header";
 import { authClient } from "@/lib/auth-client";
+import type { RouterOutputs } from "@/utils/trpc";
 import { trpc } from "@/utils/trpc";
 
 export const Route = createFileRoute("/admin/locations")({
@@ -22,12 +23,10 @@ export const Route = createFileRoute("/admin/locations")({
   },
 });
 
-interface Venue {
-  description: string | null;
-  id: string;
-  isActive: boolean;
-  name: string;
-}
+type Venue = Pick<
+  RouterOutputs["adminVenue"]["findAll"][number],
+  "description" | "id" | "isActive" | "name"
+>;
 
 type FormMode = { type: "add" } | { type: "edit"; venue: Venue } | null;
 

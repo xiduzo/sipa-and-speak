@@ -29,6 +29,14 @@ module.exports = {
       to: { path: "^apps/" },
     },
     {
+      name: "contracts-is-a-leaf",
+      severity: "error",
+      comment:
+        "@sip-and-speak/contracts is the shared vocabulary every runtime (React Native, browser, Bun) imports. It depends on nothing, not even type-only. Its own tests may import bun:test.",
+      from: { path: "^packages/contracts/", pathNot: "/__tests__/" },
+      to: { pathNot: "^packages/contracts/" },
+    },
+    {
       name: "clients-only-type-import-server",
       severity: "error",
       comment:

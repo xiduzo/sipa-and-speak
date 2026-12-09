@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-
+import type { RouterOutputs } from "@/utils/trpc";
 import { trpc } from "@/utils/trpc";
 
 interface CardDeckProps {
@@ -33,13 +33,13 @@ export function CardDeck({ language }: CardDeckProps) {
     return <DeckError />;
   }
 
-  const cards = cardsQuery.data?.cards ?? [];
+  const [first, ...rest] = cardsQuery.data?.cards ?? [];
 
-  if (cards.length === 0) {
+  if (!first) {
     return <DeckEmpty language={language} />;
   }
 
-  return <DeckBrowser cards={cards} language={language} />;
+  return <DeckBrowser cards={[first, ...rest]} language={language} />;
 }
 
 function cardAccessibilityLabel(
@@ -54,13 +54,16 @@ function cardAccessibilityLabel(
     : "Card. Tap to reveal the English translation.";
 }
 
-interface Card {
-  id: string;
-  text: string;
-  translation: string;
-}
+type Card =
+  RouterOutputs["content"]["starters"]["listByLanguage"]["cards"][number];
 
-function DeckBrowser({ cards, language }: { cards: Card[]; language: string }) {
+function DeckBrowser({
+  cards,
+  language,
+}: {
+  cards: readonly [Card, ...Card[]];
+  language: string;
+}) {
   // The index is stored together with the language it belongs to. Defensive
   // reset: if the same mounted deck ever receives a card set for a new
   // language, the stale index is ignored and browsing starts at the first card.
@@ -76,7 +79,7 @@ function DeckBrowser({ cards, language }: { cards: Card[]; language: string }) {
   }
 
   const safeIndex = Math.min(index, lastIndex);
-  const current = cards[safeIndex];
+  const current = cards[safeIndex] ?? cards[0];
   const isFirst = safeIndex === 0;
   const isLast = safeIndex === lastIndex;
 

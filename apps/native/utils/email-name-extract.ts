@@ -1,5 +1,5 @@
 function capitalize(s: string): string {
-  return s.length === 0 ? s : s[0].toUpperCase() + s.slice(1).toLowerCase();
+  return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 }
 
 export function extractNameFromEmail(email: string): {
@@ -9,9 +9,10 @@ export function extractNameFromEmail(email: string): {
   const local = email.split("@")[0] ?? "";
   const parts = local.split(".");
 
-  if (parts.length >= 2) {
-    return { name: capitalize(parts[0]), surname: capitalize(parts[1]) };
+  const [first = "", second] = parts;
+  if (second !== undefined) {
+    return { name: capitalize(first), surname: capitalize(second) };
   }
 
-  return { name: "", surname: capitalize(parts[0] ?? "") };
+  return { name: "", surname: capitalize(first) };
 }

@@ -1,0 +1,22 @@
+{
+  "name": "@sip-and-speak/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./interests": "./src/interests.ts",
+    "./languages": "./src/languages.ts",
+    "./events": "./src/events.ts",
+    "./push": "./src/push.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@sip-and-speak/config": "workspace:*",
+    "@types/bun": "catalog:",
+    "typescript": "^5"
+  }
+}

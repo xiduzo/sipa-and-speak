@@ -39,6 +39,7 @@
         "@react-navigation/elements": "^2.8.1",
         "@sentry/react-native": "^8.10.0",
         "@sip-and-speak/api": "workspace:*",
+        "@sip-and-speak/contracts": "workspace:*",
         "@sip-and-speak/env": "workspace:*",
         "@tanstack/react-form": "catalog:",
         "@tanstack/react-query": "catalog:",
@@ -129,6 +130,7 @@
         "@polar-sh/better-auth": "catalog:",
         "@sip-and-speak/api": "workspace:*",
         "@sip-and-speak/auth": "workspace:*",
+        "@sip-and-speak/contracts": "workspace:*",
         "@sip-and-speak/env": "workspace:*",
         "@sip-and-speak/ui": "workspace:*",
         "@tailwindcss/vite": "^4.1.18",
@@ -172,6 +174,7 @@
       "name": "@sip-and-speak/api",
       "dependencies": {
         "@sip-and-speak/auth": "workspace:*",
+        "@sip-and-speak/contracts": "workspace:*",
         "@sip-and-speak/db": "workspace:*",
         "@sip-and-speak/env": "workspace:*",
         "@trpc/client": "catalog:",
@@ -211,9 +214,19 @@
       "name": "@sip-and-speak/config",
       "version": "0.0.0",
     },
+    "packages/contracts": {
+      "name": "@sip-and-speak/contracts",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@sip-and-speak/config": "workspace:*",
+        "@types/bun": "catalog:",
+        "typescript": "^5",
+      },
+    },
     "packages/db": {
       "name": "@sip-and-speak/db",
       "dependencies": {
+        "@sip-and-speak/contracts": "workspace:*",
         "@sip-and-speak/env": "workspace:*",
         "dotenv": "catalog:",
         "drizzle-orm": "^0.45.1",
@@ -246,6 +259,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@sip-and-speak/api": "workspace:*",
+        "@sip-and-speak/contracts": "workspace:*",
         "@sip-and-speak/db": "workspace:*",
         "drizzle-orm": "^0.45.2",
       },
@@ -1107,6 +1121,8 @@
     "@sip-and-speak/auth": ["@sip-and-speak/auth@workspace:packages/auth"],
 
     "@sip-and-speak/config": ["@sip-and-speak/config@workspace:packages/config"],
+
+    "@sip-and-speak/contracts": ["@sip-and-speak/contracts@workspace:packages/contracts"],
 
     "@sip-and-speak/db": ["@sip-and-speak/db@workspace:packages/db"],
 

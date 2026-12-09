@@ -1,3 +1,4 @@
+import { INTEREST_SLUGS, PROFICIENCY_LEVELS } from "@sip-and-speak/contracts";
 import {
   boolean,
   doublePrecision,
@@ -46,7 +47,7 @@ export const userLanguage = pgTable(
     language: text("language").notNull(),
     type: text("type", { enum: ["spoken", "learning"] }).notNull(),
     proficiency: text("proficiency", {
-      enum: ["beginner", "intermediate", "advanced", "native"],
+      enum: PROFICIENCY_LEVELS,
     }),
   },
   (table) => [
@@ -68,32 +69,7 @@ export const userInterest = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    interest: text("interest", {
-      enum: [
-        "modern_art",
-        "tech_coding",
-        "jazz_music",
-        "culinary_arts",
-        "sustainability",
-        "cinephile",
-        "cosmology",
-        "photography",
-        "board_games",
-        "hiking_outdoors",
-        "yoga_wellness",
-        "literature",
-        "entrepreneurship",
-        "design_architecture",
-        "travel",
-        "gaming",
-        "fitness_sports",
-        "philosophy",
-        "theatre",
-        "grocery_shopping",
-        "family_conversations",
-        "pronunciation_practice",
-      ],
-    }).notNull(),
+    interest: text("interest", { enum: INTEREST_SLUGS }).notNull(),
   },
   (table) => [
     index("user_interest_userId_idx").on(table.userId),

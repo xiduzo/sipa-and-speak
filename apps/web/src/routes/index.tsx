@@ -162,7 +162,8 @@ function PairingCard() {
     return () => window.clearInterval(interval);
   }, []);
 
-  const buddy = BUDDIES[index];
+  // `index` cycles modulo BUDDIES.length, so the lookup always hits.
+  const buddy = BUDDIES[index] ?? BUDDIES[0];
 
   return (
     <div className="relative lg:justify-self-end">
@@ -192,7 +193,7 @@ function PairingCard() {
           </div>
 
           <PersonRow
-            initial={buddy.name[0]}
+            initial={buddy.name.charAt(0)}
             learning="EN"
             name={buddy.name}
             speaks={buddy.code}

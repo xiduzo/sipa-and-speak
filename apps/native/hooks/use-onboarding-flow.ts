@@ -15,12 +15,12 @@
  * Server stays the source of truth for matching eligibility
  * (`OnboardingProgression`); these are only the wizard's own UX gates.
  */
+
+import type { InterestSlug } from "@sip-and-speak/contracts";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useToast } from "heroui-native";
 import { useEffect, useState } from "react";
 import { Alert } from "react-native";
-
-import type { InterestValue } from "@/utils/interest-labels";
 import type { OnboardingLanguage } from "@/utils/onboarding-flow";
 import {
   isOnboardingStepComplete,
@@ -74,7 +74,7 @@ export function useOnboardingFlow({
   const [learningLanguages, setLearningLanguages] = useState<
     OnboardingLanguage[]
   >([]);
-  const [interests, setInterests] = useState<InterestValue[]>([]);
+  const [interests, setInterests] = useState<InterestSlug[]>([]);
   const [pickerTarget, setPickerTarget] = useState<LanguagePickerTarget | null>(
     null
   );
@@ -203,7 +203,7 @@ export function useOnboardingFlow({
     );
   }
 
-  function toggleInterest(interest: InterestValue) {
+  function toggleInterest(interest: InterestSlug) {
     setInterests((prev) =>
       prev.includes(interest)
         ? prev.filter((i) => i !== interest)
@@ -335,7 +335,7 @@ export function useOnboardingFlow({
       const input: {
         spokenLanguages?: OnboardingLanguage[];
         learningLanguages?: OnboardingLanguage[];
-        interests?: InterestValue[];
+        interests?: InterestSlug[];
       } = {};
       if (spokenLanguages.length > 0) {
         input.spokenLanguages = spokenLanguages;

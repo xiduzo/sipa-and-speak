@@ -9,6 +9,7 @@
  * interests, flags) in utils.
  */
 
+import { getLanguageFlag, INTERESTS } from "@sip-and-speak/contracts";
 import { Spinner } from "heroui-native";
 import type { ReactNode } from "react";
 import {
@@ -21,12 +22,9 @@ import {
   TextInput,
   View,
 } from "react-native";
-
 import { LanguagePickerModal } from "@/components/language-picker-modal";
 import type { OnboardingFlow } from "@/hooks/use-onboarding-flow";
 import { colors, goldButtonBackground } from "@/lib/colors";
-import { INTERESTS } from "@/utils/interest-labels";
-import { getLanguageFlag } from "@/utils/language-flags";
 import type { OnboardingLanguage } from "@/utils/onboarding-flow";
 import {
   LEVEL_BLOCKS,

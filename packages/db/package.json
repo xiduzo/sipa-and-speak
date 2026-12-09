@@ -26,6 +26,7 @@
     "test": "bun test"
   },
   "dependencies": {
+    "@sip-and-speak/contracts": "workspace:*",
     "@sip-and-speak/env": "workspace:*",
     "dotenv": "catalog:",
     "drizzle-orm": "^0.45.1",

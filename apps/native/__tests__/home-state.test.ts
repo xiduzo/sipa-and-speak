@@ -8,7 +8,7 @@ import { needsAction, resolveHomeState } from "@/components/home/home-state";
 function confirmed(partial: Partial<ConfirmedMeetup>): ConfirmedMeetup {
   return {
     meetupId: "m-1",
-    scheduledAt: new Date("2099-01-01T10:00:00Z"),
+    scheduledAt: "2099-01-01T10:00:00Z",
     status: "confirmed",
     isPast: false,
     venue: { id: "v-1", name: "V", description: null, photoUrl: null },
@@ -29,7 +29,7 @@ function pending(partial: Partial<PendingProposal>): PendingProposal {
     isProposer: true,
     partner: { id: "u-1", name: "Marta", image: null },
     venue: { id: "v-1", name: "V", photoUrl: null },
-    scheduledAt: new Date("2099-01-01T10:00:00Z"),
+    scheduledAt: "2099-01-01T10:00:00Z",
     createdAt: "2026-04-28T10:00:00Z",
     ...partial,
   };
@@ -110,11 +110,11 @@ describe("resolveHomeState carousel", () => {
   it("upcoming confirmed are ordered chronologically", () => {
     const a = confirmed({
       meetupId: "later",
-      scheduledAt: new Date("2099-06-01T10:00:00Z"),
+      scheduledAt: "2099-06-01T10:00:00Z",
     });
     const b = confirmed({
       meetupId: "sooner",
-      scheduledAt: new Date("2099-01-01T10:00:00Z"),
+      scheduledAt: "2099-01-01T10:00:00Z",
     });
     const { heros } = resolveHomeState({ ...empty, confirmed: [a, b] });
     const ids = heros.map((h) =>
@@ -126,11 +126,11 @@ describe("resolveHomeState carousel", () => {
   it("partner-proposed reschedule jumps to front of upcoming carousel", () => {
     const earlier = confirmed({
       meetupId: "earlier",
-      scheduledAt: new Date("2099-01-01T09:00:00Z"),
+      scheduledAt: "2099-01-01T09:00:00Z",
     });
     const laterWithAction = confirmed({
       meetupId: "later",
-      scheduledAt: new Date("2099-01-01T10:00:00Z"),
+      scheduledAt: "2099-01-01T10:00:00Z",
       reschedulePending: true,
       rescheduleIsFromMe: false,
     });
@@ -147,11 +147,11 @@ describe("resolveHomeState carousel", () => {
   it("self-initiated reschedule does not jump the queue", () => {
     const earlier = confirmed({
       meetupId: "earlier",
-      scheduledAt: new Date("2099-01-01T09:00:00Z"),
+      scheduledAt: "2099-01-01T09:00:00Z",
     });
     const laterMine = confirmed({
       meetupId: "later",
-      scheduledAt: new Date("2099-01-01T10:00:00Z"),
+      scheduledAt: "2099-01-01T10:00:00Z",
       reschedulePending: true,
       rescheduleIsFromMe: true,
     });

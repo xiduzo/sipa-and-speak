@@ -16,6 +16,7 @@ import { Container } from "@/components/container";
 import { FlagUserModal } from "@/components/flag-user-modal";
 import { colors } from "@/lib/colors";
 import { profileSections } from "@/utils/profile-presentation";
+import type { RouterOutputs } from "@/utils/trpc";
 import { queryClient, trpc } from "@/utils/trpc";
 
 const GOLD = "#F2C94C";
@@ -24,11 +25,10 @@ const WARM_BROWN = "#2C1810";
 const MUTED = "#8A7570";
 const CARD_BG = "#EDE5DC";
 
-interface PartnerComment {
-  authorName: string;
-  content: string;
-  createdAt: string;
-}
+type PartnerComment = Pick<
+  RouterOutputs["profile"]["getCandidateComments"][number],
+  "authorName" | "content" | "createdAt"
+>;
 
 function PartnerComments({ comments }: { comments: PartnerComment[] }) {
   return (

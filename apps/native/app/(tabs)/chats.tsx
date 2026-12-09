@@ -286,7 +286,7 @@ export default function ChatsScreen() {
     );
   }
 
-  const list = entries as ChatEntry[];
+  const list = entries ?? [];
   const { openCount, lockedCount } = chatListCounts(list);
 
   return (

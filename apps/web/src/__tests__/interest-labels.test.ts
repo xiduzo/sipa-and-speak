@@ -1,10 +1,8 @@
+import { interestLabel } from "@sip-and-speak/contracts";
 import { describe, expect, it } from "vitest";
 
-import { interestLabel } from "@/utils/interest-labels";
-
-// Guards the partner page against regressing to raw interest slugs
-// (drift fixed vs. the native app, whose canonical list lives in
-// apps/native/utils/interest-labels.ts).
+// Guards the partner page against regressing to raw interest slugs, and
+// proves the web toolchain resolves the shared contracts package at runtime.
 describe("interestLabel", () => {
   it("maps slugs to the same human labels the native app shows", () => {
     expect(interestLabel("modern_art")).toBe("Art");
