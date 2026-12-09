@@ -176,6 +176,74 @@ module.exports = {
       },
       to: { path: "(__tests__/|__test-support__/|\\.test\\.tsx?$)" },
     },
+    // ── Native app: vertical feature slices ──────────────────────────────
+    // apps/native/app/      expo-router route files: thin, render a screen
+    // apps/native/features/ one folder per feature, public API in index.ts
+    // apps/native/push/     notification registration, taps, foreground refresh
+    // apps/native/shared/   domain-free code used by two or more features
+    {
+      name: "native-feature-public-api",
+      severity: "error",
+      comment:
+        "A feature imports another feature only through its index.ts. Deep imports couple a feature to the other's internals.",
+      from: { path: "^apps/native/features/([^/]+)/" },
+      to: {
+        path: "^apps/native/features/([^/]+)/",
+        pathNot: [
+          "^apps/native/features/$1/",
+          "^apps/native/features/[^/]+/index\\.ts$",
+        ],
+      },
+    },
+    {
+      name: "native-features-sit-below-routes-and-push",
+      severity: "error",
+      comment:
+        "Features never import route files or the push module: app/ and push/ compose features, not the other way round. Tests may render a route file.",
+      from: { path: "^apps/native/features/", pathNot: "/__tests__/" },
+      to: { path: "^apps/native/(app|push)/" },
+    },
+    {
+      name: "native-shared-is-domain-free",
+      severity: "error",
+      comment:
+        "shared/ holds domain-free code. It never imports a feature, a route or push. Domain code belongs in a feature.",
+      from: { path: "^apps/native/shared/" },
+      to: { path: "^apps/native/(features|app|push)/" },
+    },
+    {
+      name: "native-routes-are-thin",
+      severity: "error",
+      comment:
+        "Route files import a feature's index.ts, shared/ or push/ only. Screens and their parts live in the feature.",
+      from: { path: "^apps/native/app/" },
+      to: {
+        path: "^apps/native/",
+        pathNot: [
+          "^apps/native/features/[^/]+/index\\.ts$",
+          "^apps/native/(shared|push)/",
+          "^apps/native/global\\.css$",
+        ],
+      },
+    },
+    {
+      name: "native-push-uses-feature-api",
+      severity: "error",
+      comment: "push/ reaches a feature only through its index.ts.",
+      from: { path: "^apps/native/push/" },
+      to: {
+        path: "^apps/native/features/",
+        pathNot: "^apps/native/features/[^/]+/index\\.ts$",
+      },
+    },
+    {
+      name: "native-no-horizontal-folders",
+      severity: "error",
+      comment:
+        "The native app is sliced by feature. Type folders (components, hooks, utils, lib, contexts) at the app root are gone; put code in its feature or in shared/.",
+      from: {},
+      to: { path: "^apps/native/(components|hooks|utils|lib|contexts)/" },
+    },
     {
       name: "no-unresolvable",
       severity: "error",

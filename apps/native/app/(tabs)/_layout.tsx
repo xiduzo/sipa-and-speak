@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Tabs } from "expo-router";
 import { withUniwind } from "uniwind";
 
-import { trpc } from "@/utils/trpc";
+import { trpc } from "@/shared/trpc";
 
 const StyledIonicons = withUniwind(Ionicons);
 
