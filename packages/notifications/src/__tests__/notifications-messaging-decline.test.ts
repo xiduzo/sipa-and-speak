@@ -5,12 +5,12 @@
  * drizzle, or fetch mocking.
  */
 import { beforeEach, describe, expect, it } from "bun:test";
-import { must } from "@sip-and-speak/api/lib/must";
 import { setDelivery } from "../delivery";
 import { handleMessagingDeclineOutcome } from "../dispatcher";
 import { InMemoryDelivery } from "../in-memory-delivery";
 import { InMemoryTokenStore } from "../in-memory-token-store";
 import { setTokenStore } from "../recipe";
+import { must } from "./support";
 
 const STUDENT_A_ID = "student-a-id";
 const STUDENT_B_ID = "student-b-id";

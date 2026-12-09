@@ -1,3 +1,3 @@
 export { addEmailToBlocklist, isEmailBlocklisted } from "./blocklist";
-export { registerModerationHandlers } from "./handlers";
+export { moderationSubscribers } from "./handlers";
 export { moderationRouter } from "./moderation";

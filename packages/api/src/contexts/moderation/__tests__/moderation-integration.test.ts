@@ -17,6 +17,7 @@
 import "../../../__test-support__/harness";
 
 import { beforeEach, describe, expect, it } from "bun:test";
+import type { Subscriber } from "@sip-and-speak/contracts/events";
 import { db } from "@sip-and-speak/db";
 import { user } from "@sip-and-speak/db/schema/auth";
 import { conversation } from "@sip-and-speak/db/schema/conversation";
@@ -26,13 +27,14 @@ import { eq } from "drizzle-orm";
 import {
   buildSessionContext,
   captureEvents,
+  drainOutbox,
   resetDb,
   TEST_MODERATOR_EMAIL,
 } from "../../../__test-support__/harness";
-import { domainEvents } from "../../../domain-events";
+import { inSequence } from "../../../lib/in-sequence";
 import { must } from "../../../lib/must";
 import { appRouter } from "../../../routers";
-import { registerModerationHandlers } from "../handlers";
+import { moderationSubscribers } from "../handlers";
 
 const MOD_ID = "u-mod";
 const TARGET_ID = "u-target";
@@ -128,7 +130,6 @@ async function trpcCode(promise: Promise<unknown>): Promise<string> {
 describe("moderation integration — suspendStudent", () => {
   beforeEach(() => {
     resetDb();
-    domainEvents.removeAllListeners();
   });
 
   it("suspends the student, resolves the flag, emits StudentSuspended after commit", async () => {
@@ -192,7 +193,6 @@ describe("moderation integration — suspendStudent", () => {
 describe("moderation integration — liftSuspension", () => {
   beforeEach(() => {
     resetDb();
-    domainEvents.removeAllListeners();
   });
 
   it("re-activates a suspended student and emits SuspensionLifted", async () => {
@@ -224,7 +224,6 @@ describe("moderation integration — liftSuspension", () => {
 describe("moderation integration — removeStudent", () => {
   beforeEach(() => {
     resetDb();
-    domainEvents.removeAllListeners();
   });
 
   it("removes the student, resolves the flag, emits StudentRemoved after commit", async () => {
@@ -268,7 +267,6 @@ describe("moderation integration — removeStudent", () => {
 describe("moderation integration — direct admin actions (suspendUser / removeUser)", () => {
   beforeEach(() => {
     resetDb();
-    domainEvents.removeAllListeners();
   });
 
   it("suspendUser suspends and emits StudentSuspended with flagId null", async () => {
@@ -331,11 +329,10 @@ describe("moderation integration — direct admin actions (suspendUser / removeU
 describe("moderation integration — cascade handlers (against pg-mem)", () => {
   beforeEach(() => {
     resetDb();
-    domainEvents.removeAllListeners();
   });
 
-  /** Handlers are fire-and-forget; give the event loop a few ticks. */
-  const settleCascade = () => new Promise((r) => setTimeout(r, 50));
+  /** Deliver the recorded events to the moderation subscribers, as the relay would. */
+  const settleCascade = () => drainOutbox(moderationSubscribers);
 
   async function seedMeetup(
     status: "confirmed" | "pending" | "completed" = "confirmed"
@@ -393,7 +390,6 @@ describe("moderation integration — cascade handlers (against pg-mem)", () => {
     const meetupId = await seedMeetup("confirmed");
     const conversationId = await seedConversation("open");
 
-    registerModerationHandlers();
     const capture = captureEvents();
 
     await moderatorCaller().moderation.suspendUser({ targetId: TARGET_ID });
@@ -417,7 +413,6 @@ describe("moderation integration — cascade handlers (against pg-mem)", () => {
     await seedUsers();
     const meetupId = await seedMeetup("completed");
 
-    registerModerationHandlers();
     const capture = captureEvents();
 
     await moderatorCaller().moderation.suspendUser({ targetId: TARGET_ID });
@@ -435,8 +430,6 @@ describe("moderation integration — cascade handlers (against pg-mem)", () => {
     const suspendedConv = await seedConversation("suspended");
     const closedConv = await seedConversation("closed");
 
-    registerModerationHandlers();
-
     await moderatorCaller().moderation.liftSuspension({ targetId: TARGET_ID });
     await settleCascade();
 
@@ -444,12 +437,45 @@ describe("moderation integration — cascade handlers (against pg-mem)", () => {
     expect(await conversationStatus(closedConv)).toBe("closed");
   });
 
+  it("a late StudentSuspended redelivery is a no-op and does not undo a lift", async () => {
+    await seedUsers();
+    await seedMeetup("confirmed");
+    const conversationId = await seedConversation("open");
+
+    await moderatorCaller().moderation.suspendUser({ targetId: TARGET_ID });
+    await settleCascade();
+    await moderatorCaller().moderation.liftSuspension({ targetId: TARGET_ID });
+    await settleCascade();
+    expect(await conversationStatus(conversationId)).toBe("open");
+
+    // At-least-once delivery: replay the original event against every
+    // StudentSuspended subscriber, as a relay retry would.
+    const capture = captureEvents();
+    const replay = moderationSubscribers.filter(
+      (subscriber) => subscriber.event === "StudentSuspended"
+    ) as Subscriber<"StudentSuspended">[];
+    await inSequence(replay, (subscriber) =>
+      subscriber.handle(
+        {
+          targetId: TARGET_ID,
+          moderatorId: MOD_ID,
+          flagId: null,
+          suspendedAt: new Date(),
+        },
+        { eventId: "redelivery" }
+      )
+    );
+
+    expect(await conversationStatus(conversationId)).toBe("open");
+    expect(capture.events).toHaveLength(0);
+    capture.stop();
+  });
+
   it("removeUser cascades: proposals cancelled, conversations closed, email blocklisted", async () => {
     await seedUsers();
     const meetupId = await seedMeetup("pending");
     const conversationId = await seedConversation("open");
 
-    registerModerationHandlers();
     const capture = captureEvents();
 
     await moderatorCaller().moderation.removeUser({ targetId: TARGET_ID });

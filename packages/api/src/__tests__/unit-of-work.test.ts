@@ -1,8 +1,10 @@
 /**
  * Integration tests for the commitAndEmit unit-of-work seam. Uses the pg-mem
- * harness to prove the two guarantees the seam exists for:
- *   1. buffered events fire only after the transaction commits, and
- *   2. a rolled-back transaction persists nothing and emits nothing.
+ * harness to prove that:
+ *   1. buffered events are recorded in the outbox with the writes, in order, and
+ *   2. a failed unit of work records no events.
+ * The rollback of the writes themselves is proven against real Postgres in
+ * outbox/__tests__/commit-and-emit.pg.test.ts (pg-mem does not emulate it).
  */
 import "../__test-support__/harness";
 
@@ -19,7 +21,7 @@ describe("commitAndEmit", () => {
     resetDb();
   });
 
-  it("commits the writes and emits the buffered events", async () => {
+  it("commits the writes and records the buffered events in the outbox", async () => {
     const cap = captureEvents();
     const id = await commitAndEmit(async (tx) => {
       const [row] = await tx
@@ -53,7 +55,7 @@ describe("commitAndEmit", () => {
     );
   });
 
-  it("emits each buffered event in order", async () => {
+  it("records each buffered event in order", async () => {
     const cap = captureEvents();
     await commitAndEmit(async () => ({
       result: undefined,
@@ -70,12 +72,11 @@ describe("commitAndEmit", () => {
     ]);
   });
 
-  it("emits nothing when the work throws", async () => {
-    // commitAndEmit's own guarantee: if the transaction callback throws, the
-    // promise rejects and the emit loop is never reached — so a failed
+  it("records nothing when the work throws", async () => {
+    // If `work` throws, the outbox insert is never reached — so a failed
     // transition can never leak a domain event. (Whether the *writes* roll back
-    // is a Postgres guarantee; pg-mem does not emulate ROLLBACK, so persistence
-    // is not asserted here — it holds in production.)
+    // is a Postgres guarantee; pg-mem does not emulate ROLLBACK — see the .pg
+    // test.)
     const cap = captureEvents();
     await expect(
       commitAndEmit(async (tx) => {
@@ -85,7 +86,7 @@ describe("commitAndEmit", () => {
           longitude: 2,
           isActive: true,
         });
-        // Throw before returning any events — the emit loop must never run.
+        // Throw before returning any events — nothing may reach the outbox.
         throw new Error("boom");
       })
     ).rejects.toThrow("boom");

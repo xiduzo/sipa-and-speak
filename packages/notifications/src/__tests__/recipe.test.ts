@@ -8,7 +8,6 @@
  *     in-memory store's pruned token ids — no DB, drizzle, or fetch mocking.
  */
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
-import { must } from "@sip-and-speak/api/lib/must";
 import type { DeliveryTicket, NotificationDelivery } from "../delivery";
 import { setDelivery } from "../delivery";
 import { InMemoryDelivery } from "../in-memory-delivery";
@@ -20,6 +19,7 @@ import {
   staleTokenIds,
   toDeliveryMessages,
 } from "../recipe";
+import { must } from "./support";
 
 // ── toDeliveryMessages (pure) ───────────────────────────────────────────────────
 

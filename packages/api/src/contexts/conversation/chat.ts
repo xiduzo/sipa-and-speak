@@ -10,6 +10,7 @@ import { TRPCError } from "@trpc/server";
 import { and, desc, eq, inArray, lt, or } from "drizzle-orm";
 import { z } from "zod";
 import { protectedProcedure, router } from "../../index";
+import { commitAndEmit } from "../../unit-of-work";
 import {
   listConversationsForUser,
   listEntriesForUser,
@@ -182,41 +183,48 @@ export const chatRouter = router({
         .limit(1);
 
       const [existingConversation] = existing;
-      if (existingConversation) {
-        // If greeting provided, send it as a message in the existing conversation
+
+      // The greeting is inserted directly (not via sendMessage): it emits no
+      // MessageSent and skips validateMessageContent — the zod input bound
+      // (1–500 chars) is its only check. Kept as-is deliberately; this only
+      // makes the conversation + greeting writes atomic.
+      return commitAndEmit(async (tx) => {
+        if (existingConversation) {
+          // If greeting provided, send it as a message in the existing conversation
+          if (input.greeting) {
+            await tx.insert(message).values({
+              conversationId: existingConversation.id,
+              senderId: userId,
+              content: input.greeting,
+            });
+          }
+          return { result: existingConversation, events: [] };
+        }
+
+        // Create new conversation
+        const [newConversation] = await tx
+          .insert(conversation)
+          .values({
+            user1Id: userId,
+            user2Id: input.partnerId,
+          })
+          .returning();
+
+        if (!newConversation) {
+          throw new Error("Failed to create conversation");
+        }
+
+        // Send greeting message if provided
         if (input.greeting) {
-          await db.insert(message).values({
-            conversationId: existingConversation.id,
+          await tx.insert(message).values({
+            conversationId: newConversation.id,
             senderId: userId,
             content: input.greeting,
           });
         }
-        return existingConversation;
-      }
 
-      // Create new conversation
-      const [newConversation] = await db
-        .insert(conversation)
-        .values({
-          user1Id: userId,
-          user2Id: input.partnerId,
-        })
-        .returning();
-
-      if (!newConversation) {
-        throw new Error("Failed to create conversation");
-      }
-
-      // Send greeting message if provided
-      if (input.greeting) {
-        await db.insert(message).values({
-          conversationId: newConversation.id,
-          senderId: userId,
-          content: input.greeting,
-        });
-      }
-
-      return newConversation;
+        return { result: newConversation, events: [] };
+      });
     }),
 
   unreadCount: protectedProcedure.query(async ({ ctx }) =>
