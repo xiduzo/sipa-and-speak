@@ -1,13 +1,35 @@
-import { chatRouter, messagingRouter } from "../contexts/conversation";
+/**
+ * Composition root of the api: assembles every context's router into the
+ * AppRouter. It imports contexts only through their index.ts (ADR-0005) and
+ * wires the two read dependencies that point "upstream" against the context
+ * graph — Matching reads Scheduling, Scheduling reads Conversation — so the
+ * contexts themselves stay acyclic.
+ */
+
+import {
+  chatRouter,
+  getMessagingStateForMeetups,
+  messagingRouter,
+} from "../contexts/conversation";
 import { contentRouter } from "../contexts/conversation-practice";
-import { alumniAdminRouter } from "../contexts/identity/alumni-admin";
-import { profileRouter } from "../contexts/identity/profile";
-import { matchingRouter } from "../contexts/matching/matching";
+import { alumniAdminRouter, profileRouter } from "../contexts/identity";
+import { createMatchingRouter } from "../contexts/matching";
 import { moderationRouter } from "../contexts/moderation";
-import { meetupRouter } from "../contexts/scheduling/meetup";
-import { venueRouter } from "../contexts/scheduling/venue";
-import { adminVenueRouter } from "../contexts/scheduling/venue-admin";
+import {
+  adminVenueRouter,
+  createMeetupRouter,
+  getActiveMeetupPartnerIds,
+  getMeetupStatsForStudent,
+  venueRouter,
+} from "../contexts/scheduling";
 import { protectedProcedure, publicProcedure, router } from "../index";
+
+const matchingRouter = createMatchingRouter({
+  getActiveMeetupPartnerIds,
+  getMeetupStatsForStudent,
+});
+
+const meetupRouter = createMeetupRouter({ getMessagingStateForMeetups });
 
 export const appRouter = router({
   healthCheck: publicProcedure.query(() => "OK"),

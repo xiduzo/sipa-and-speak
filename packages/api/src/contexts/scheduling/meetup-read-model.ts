@@ -20,7 +20,22 @@ import {
   venue,
 } from "@sip-and-speak/db/schema/scheduling";
 import { and, desc, eq, gte, or, sql } from "drizzle-orm";
-import { getMessagingStateForUserMeetups } from "../conversation";
+
+/** The post-meetup messaging opt-in state Conversation owns, per meetup. */
+export interface MeetupMessagingView {
+  conversationId: string | null;
+  mine: "accept" | "decline" | null;
+  partner: "accept" | "decline" | null;
+}
+
+/**
+ * Conversation's public `getMessagingStateForMeetups`, passed in by the
+ * composition root (see `MeetupRouterDeps`).
+ */
+export type MessagingStateLookup = (
+  userId: string,
+  meetupIds: string[]
+) => Promise<Map<string, MeetupMessagingView>>;
 
 export type MeetupListStatus = "pending" | "confirmed" | "declined" | "all";
 
@@ -110,8 +125,11 @@ export async function listMeetupsForUser(
  * partner is resolved per-row via a CASE join so a single self-join covers both
  * proposer and receiver perspectives.
  */
-export async function getConfirmedMeetupsForUser(userId: string) {
-  const [rows, myReports, messagingState] = await Promise.all([
+export async function getConfirmedMeetupsForUser(
+  userId: string,
+  getMessagingState: MessagingStateLookup
+) {
+  const [rows, myReports] = await Promise.all([
     db
       .select({
         meetup,
@@ -152,9 +170,13 @@ export async function getConfirmedMeetupsForUser(userId: string) {
       })
       .from(attendanceReport)
       .where(eq(attendanceReport.studentId, userId)),
-    // Conversation context owns its own data — Scheduling consumes the surface
-    getMessagingStateForUserMeetups(userId),
   ]);
+  // Conversation owns the opt-in and conversation rows — read them through its
+  // public query, for exactly the meetups listed here.
+  const messagingState = await getMessagingState(
+    userId,
+    rows.map((row) => row.meetup.id)
+  );
 
   const myReportMap = new Map(myReports.map((r) => [r.meetupId, r]));
   const now = new Date();

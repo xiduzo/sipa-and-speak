@@ -5,21 +5,19 @@ import {
 } from "@sip-and-speak/contracts";
 import { db } from "@sip-and-speak/db";
 import { account, session, user } from "@sip-and-speak/db/schema/auth";
-import { conversation } from "@sip-and-speak/db/schema/conversation";
 import {
   languageProfile,
   userDeviceToken,
   userInterest,
   userLanguage,
 } from "@sip-and-speak/db/schema/identity";
-import { studentComment } from "@sip-and-speak/db/schema/moderation";
-import { meetup } from "@sip-and-speak/db/schema/scheduling";
 import { TRPCError } from "@trpc/server";
-import { and, eq, inArray, ne, or } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { protectedProcedure, router } from "../../index";
-import type { BufferedEvent, Tx } from "../../unit-of-work";
+import type { Tx } from "../../unit-of-work";
 import { commitAndEmit, domainEvent } from "../../unit-of-work";
+import { getPublicCommentsForUser } from "../moderation";
 import type { OnboardingSnapshot } from "./onboarding-progression";
 import {
   OnboardingProgression,
@@ -199,79 +197,35 @@ async function syncMatchingEligibility(
  *
  * Hard-deleting the user row used to cascade away every meetup and conversation,
  * which broke the *other* party's history and silently skipped the meetup
- * `cancelled` transition. Instead we keep the row and:
- *   1. Cancel in-progress meetups (pending/confirmed) and notify the partners
- *      (reusing the `ProposalsCancelledByCascade` cascade the moderation context
- *      already wires to push notifications).
- *   2. Close open conversations (read-only, history preserved).
- *   3. Remove the user from the matching pool.
- *   4. Scrub PII and stamp `deletedAt` so every surface treats them as an
+ * `cancelled` transition. Instead we keep the row and, in one transaction:
+ *   1. Remove the user from the matching pool.
+ *   2. Scrub PII and stamp `deletedAt` so every surface treats them as an
  *      unavailable/placeholder user.
- *   5. Revoke auth (sessions, credentials, device tokens) so the account can no
+ *   3. Revoke auth (sessions, credentials, device tokens) so the account can no
  *      longer be accessed.
+ *   4. Record `AccountDeleted`.
+ *
+ * Identity writes only its own tables (and the shared auth kernel). The owners
+ * of the other data react to `AccountDeleted` (ADR-0005): Scheduling cancels
+ * the in-progress meetups and records `ProposalsCancelledByCascade` for the
+ * partners' push; Conversation closes the open conversations (read-only,
+ * history preserved). The outbox makes that eventual but certain: the event
+ * commits with the scrub, so a crash can never leave a scrubbed user whose
+ * cleanup is lost.
  *
  * Exported for integration testing.
  */
 export function softDeleteAccount(userId: string): Promise<void> {
   const now = new Date();
 
-  // One transaction: a crash half-way must never leave a scrubbed user with
-  // live meetups, or cancelled meetups without the partners' cascade event.
   return commitAndEmit(async (tx) => {
-    const events: BufferedEvent[] = [];
-
-    // 1. Cancel in-progress meetups and collect the affected partners.
-    const cancelled = await tx
-      .update(meetup)
-      .set({ status: "cancelled" })
-      .where(
-        and(
-          or(eq(meetup.proposerId, userId), eq(meetup.receiverId, userId)),
-          inArray(meetup.status, ["pending", "confirmed"])
-        )
-      )
-      .returning({
-        proposerId: meetup.proposerId,
-        receiverId: meetup.receiverId,
-      });
-
-    if (cancelled.length > 0) {
-      const peerIds = [
-        ...new Set(
-          cancelled.map((m) =>
-            m.proposerId === userId ? m.receiverId : m.proposerId
-          )
-        ),
-      ];
-      events.push(
-        domainEvent("ProposalsCancelledByCascade", {
-          targetId: userId,
-          peerIds,
-        })
-      );
-    }
-
-    // 2. Close any open conversations — history stays, but they become read-only.
-    await tx
-      .update(conversation)
-      .set({ status: "closed" })
-      .where(
-        and(
-          or(
-            eq(conversation.user1Id, userId),
-            eq(conversation.user2Id, userId)
-          ),
-          eq(conversation.status, "open")
-        )
-      );
-
-    // 3. Drop out of the matching pool.
+    // 1. Drop out of the matching pool.
     await tx
       .update(languageProfile)
       .set({ onboardingComplete: false })
       .where(eq(languageProfile.userId, userId));
 
-    // 4. Scrub PII and mark soft-deleted. The email is anonymized but kept
+    // 2. Scrub PII and mark soft-deleted. The email is anonymized but kept
     //    unique (the column has a unique constraint) so the original address
     //    can later re-register.
     await tx
@@ -287,12 +241,16 @@ export function softDeleteAccount(userId: string): Promise<void> {
       })
       .where(eq(user.id, userId));
 
-    // 5. Revoke all access for the account.
+    // 3. Revoke all access for the account.
     await tx.delete(session).where(eq(session.userId, userId));
     await tx.delete(account).where(eq(account.userId, userId));
     await tx.delete(userDeviceToken).where(eq(userDeviceToken.userId, userId));
 
-    return { result: undefined, events };
+    // 4. Let Scheduling and Conversation clean up their own data.
+    return {
+      result: undefined,
+      events: [domainEvent("AccountDeleted", { userId, deletedAt: now })],
+    };
   });
 }
 
@@ -814,17 +772,8 @@ export const profileRouter = router({
   getCandidateComments: protectedProcedure
     .input(z.object({ candidateUserId: z.string() }))
     .query(async ({ input }) => {
-      const comments = await db
-        .select({
-          id: studentComment.id,
-          content: studentComment.content,
-          createdAt: studentComment.createdAt,
-          authorName: user.name,
-        })
-        .from(studentComment)
-        .leftJoin(user, eq(studentComment.authorId, user.id))
-        .where(eq(studentComment.targetId, input.candidateUserId))
-        .orderBy(studentComment.createdAt);
+      // Moderation owns the comments; read them through its public query.
+      const comments = await getPublicCommentsForUser(input.candidateUserId);
 
       return comments.map((c) => ({
         authorName: c.authorName ?? "Former Student",

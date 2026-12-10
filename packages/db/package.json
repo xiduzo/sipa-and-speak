@@ -8,6 +8,9 @@
     "./schema": {
       "default": "./src/schema/index.ts"
     },
+    "./schema/*": {
+      "default": "./src/schema/*.ts"
+    },
     "./*": {
       "default": "./src/*.ts"
     }

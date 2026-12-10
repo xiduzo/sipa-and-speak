@@ -5,12 +5,12 @@ import {
   messageReadStatus,
   messagingOptIn,
 } from "@sip-and-speak/db/schema/conversation";
-import { meetup } from "@sip-and-speak/db/schema/scheduling";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, inArray, lt, or } from "drizzle-orm";
 import { z } from "zod";
 import { protectedProcedure, router } from "../../index";
 import { commitAndEmit } from "../../unit-of-work";
+import { getSharedMeetupIds } from "../scheduling";
 import {
   listConversationsForUser,
   listEntriesForUser,
@@ -115,24 +115,10 @@ export const chatRouter = router({
       // Authorization: messaging is only unlocked when the two students share a
       // meetup where BOTH opted in to accept (#139-141). Without this guard any
       // authenticated user could open a conversation with — and message — anyone.
-      const sharedMeetups = await db
-        .select({ id: meetup.id })
-        .from(meetup)
-        .where(
-          or(
-            and(
-              eq(meetup.proposerId, userId),
-              eq(meetup.receiverId, input.partnerId)
-            ),
-            and(
-              eq(meetup.proposerId, input.partnerId),
-              eq(meetup.receiverId, userId)
-            )
-          )
-        );
+      const sharedMeetupIds = await getSharedMeetupIds(userId, input.partnerId);
 
       let mutuallyOptedIn = false;
-      if (sharedMeetups.length > 0) {
+      if (sharedMeetupIds.length > 0) {
         // One query for all shared meetups, then the unlock predicate per meetup in JS.
         const optInRows = await db
           .select({
@@ -140,20 +126,15 @@ export const chatRouter = router({
             response: messagingOptIn.response,
           })
           .from(messagingOptIn)
-          .where(
-            inArray(
-              messagingOptIn.meetupId,
-              sharedMeetups.map((m) => m.id)
-            )
-          );
+          .where(inArray(messagingOptIn.meetupId, sharedMeetupIds));
         const responsesByMeetup = new Map<string, ("accept" | "decline")[]>();
         for (const row of optInRows) {
           const list = responsesByMeetup.get(row.meetupId) ?? [];
           list.push(row.response);
           responsesByMeetup.set(row.meetupId, list);
         }
-        mutuallyOptedIn = sharedMeetups.some((m) =>
-          isMutuallyOptedIn(responsesByMeetup.get(m.id) ?? [])
+        mutuallyOptedIn = sharedMeetupIds.some((id) =>
+          isMutuallyOptedIn(responsesByMeetup.get(id) ?? [])
         );
       }
 

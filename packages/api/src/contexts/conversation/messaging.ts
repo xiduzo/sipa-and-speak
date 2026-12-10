@@ -6,7 +6,6 @@ import {
   message,
   messagingOptIn,
 } from "@sip-and-speak/db/schema/conversation";
-import { meetup } from "@sip-and-speak/db/schema/scheduling";
 import { TRPCError } from "@trpc/server";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
@@ -14,6 +13,7 @@ import { protectedProcedure, router } from "../../index";
 import { must } from "../../lib/must";
 import type { BufferedEvent, Tx } from "../../unit-of-work";
 import { commitAndEmit, domainEvent } from "../../unit-of-work";
+import { getMeetupParticipants } from "../scheduling";
 import {
   checkConversationAccess,
   isMutuallyOptedIn,
@@ -188,16 +188,7 @@ export const messagingRouter = router({
       const studentId = ctx.session.user.id;
 
       // Verify meetup exists and student is a participant
-      const [existing] = await db
-        .select({
-          id: meetup.id,
-          status: meetup.status,
-          proposerId: meetup.proposerId,
-          receiverId: meetup.receiverId,
-        })
-        .from(meetup)
-        .where(eq(meetup.id, input.meetupId))
-        .limit(1);
+      const existing = await getMeetupParticipants(input.meetupId);
 
       if (!existing) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Meetup not found" });

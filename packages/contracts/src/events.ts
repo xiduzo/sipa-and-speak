@@ -258,6 +258,16 @@ export interface StudentRemovedEvent {
   targetId: string;
 }
 
+// #447/#446 — a Student soft-deleted their own account. Identity records it;
+// Scheduling (cancel active proposals) and Conversation (close open
+// conversations) each clean up their own data in a subscriber.
+export interface AccountDeletedEvent {
+  deletedAt: Date;
+  userId: string;
+}
+
+// Recorded by Scheduling after a moderation or account-deletion cascade
+// cancelled the Student's active proposals. `peerIds` are the other parties.
 export interface ProposalsCancelledByCascadeEvent {
   peerIds: string[];
   targetId: string;
@@ -277,6 +287,7 @@ export interface StudentProfileUpdatedEvent {
 
 /** Event name → payload. */
 export interface DomainEventMap {
+  AccountDeleted: AccountDeletedEvent;
   AttendanceReported: AttendanceReportedEvent;
   ConversationOpened: ConversationOpenedEvent;
   InterestProfileUpdated: InterestProfileUpdatedEvent;

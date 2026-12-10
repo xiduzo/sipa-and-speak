@@ -34,7 +34,20 @@ import {
 import { inSequence } from "../../../lib/in-sequence";
 import { must } from "../../../lib/must";
 import { appRouter } from "../../../routers";
+import { conversationSubscribers } from "../../conversation";
+import { schedulingSubscribers } from "../../scheduling";
 import { moderationSubscribers } from "../handlers";
+
+/**
+ * Every subscriber that reacts to moderation events: each context owns the
+ * cascade into its own tables (ADR-0005), in the order apps/server registers
+ * them.
+ */
+const cascadeSubscribers = [
+  ...schedulingSubscribers,
+  ...conversationSubscribers,
+  ...moderationSubscribers,
+];
 
 const MOD_ID = "u-mod";
 const TARGET_ID = "u-target";
@@ -331,8 +344,8 @@ describe("moderation integration — cascade handlers (against pg-mem)", () => {
     resetDb();
   });
 
-  /** Deliver the recorded events to the moderation subscribers, as the relay would. */
-  const settleCascade = () => drainOutbox(moderationSubscribers);
+  /** Deliver the recorded events to the cascade subscribers, as the relay would. */
+  const settleCascade = () => drainOutbox(cascadeSubscribers);
 
   async function seedMeetup(
     status: "confirmed" | "pending" | "completed" = "confirmed"
@@ -451,7 +464,7 @@ describe("moderation integration — cascade handlers (against pg-mem)", () => {
     // At-least-once delivery: replay the original event against every
     // StudentSuspended subscriber, as a relay retry would.
     const capture = captureEvents();
-    const replay = moderationSubscribers.filter(
+    const replay = cascadeSubscribers.filter(
       (subscriber) => subscriber.event === "StudentSuspended"
     ) as Subscriber<"StudentSuspended">[];
     await inSequence(replay, (subscriber) =>

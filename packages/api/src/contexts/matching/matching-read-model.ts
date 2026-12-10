@@ -16,13 +16,9 @@
 
 import { db } from "@sip-and-speak/db";
 import { user } from "@sip-and-speak/db/schema/auth";
-import {
-  languageProfile,
-  userInterest,
-  userLanguage,
-} from "@sip-and-speak/db/schema/identity";
 import { matchRequest } from "@sip-and-speak/db/schema/matching";
-import { and, eq, inArray, isNull, ne, notInArray, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, notInArray, or } from "drizzle-orm";
+import { getDiscoverableProfiles, getLanguagesForUsers } from "../identity";
 import { buildExcludedUserIds, scoreCandidates } from "./matching-utils";
 
 export interface DiscoverOptions {
@@ -42,17 +38,10 @@ export async function getRankedCandidates(
   userId: string,
   { filterLanguage, cursor, limit }: DiscoverOptions
 ) {
-  const myLanguages = await db
-    .select()
-    .from(userLanguage)
-    .where(eq(userLanguage.userId, userId));
-
-  const mySpoken = myLanguages
-    .filter((l) => l.type === "spoken")
-    .map((l) => l.language);
-  const myLearning = myLanguages
-    .filter((l) => l.type === "learning")
-    .map((l) => l.language);
+  // Identity owns profiles and languages; read them through its public queries.
+  const myLanguages = (await getLanguagesForUsers([userId])).get(userId);
+  const mySpoken = myLanguages?.spoken ?? [];
+  const myLearning = myLanguages?.learning ?? [];
 
   // #125 — Build exclusion list: candidates with an active request in either direction
   const activeRequests = await db
@@ -74,36 +63,15 @@ export async function getRankedCandidates(
 
   const excludedUserIds = buildExcludedUserIds(userId, activeRequests);
 
-  // Fetch all other users who have completed onboarding
-  const otherProfiles = await db
-    .select()
-    .from(languageProfile)
-    .where(
-      and(
-        ne(languageProfile.userId, userId),
-        eq(languageProfile.onboardingComplete, true),
-        excludedUserIds.length > 0
-          ? notInArray(languageProfile.userId, excludedUserIds)
-          : undefined
-      )
-    );
+  // Every other matching-eligible profile (onboarding complete), with its
+  // languages and interests batch-loaded by Identity.
+  const otherProfiles = await getDiscoverableProfiles(userId, excludedUserIds);
 
   if (otherProfiles.length === 0) {
     return { partners: [], nextCursor: undefined };
   }
 
   const otherUserIds = otherProfiles.map((p) => p.userId);
-
-  // Batch-fetch languages and interests for all candidates
-  const allLanguages = await db
-    .select()
-    .from(userLanguage)
-    .where(inArray(userLanguage.userId, otherUserIds));
-
-  const allInterests = await db
-    .select()
-    .from(userInterest)
-    .where(inArray(userInterest.userId, otherUserIds));
 
   // Fetch user info (name, image) for candidates — exclude suspended AND
   // permanently removed Students (#100/#108) and soft-deleted accounts (#447)
@@ -120,29 +88,12 @@ export async function getRankedCandidates(
 
   const userMap = new Map(allUsers.map((u) => [u.id, u]));
 
-  // Group languages and interests by userId
-  const langByUser = new Map<string, typeof allLanguages>();
-  for (const l of allLanguages) {
-    const arr = langByUser.get(l.userId) ?? [];
-    arr.push(l);
-    langByUser.set(l.userId, arr);
-  }
-
-  const interestByUser = new Map<string, typeof allInterests>();
-  for (const i of allInterests) {
-    const arr = interestByUser.get(i.userId) ?? [];
-    arr.push(i);
-    interestByUser.set(i.userId, arr);
-  }
-
   // Build candidate list (suspended users absent from userMap are excluded)
   const candidates = otherProfiles.flatMap((profile) => {
     const userInfo = userMap.get(profile.userId);
     if (!userInfo) {
       return [];
     }
-    const langs = langByUser.get(profile.userId) ?? [];
-    const interests = interestByUser.get(profile.userId) ?? [];
     return [
       {
         userId: profile.userId,
@@ -151,13 +102,9 @@ export async function getRankedCandidates(
         bio: profile.bio,
         university: profile.university,
         age: profile.age,
-        spokenLanguages: langs
-          .filter((l) => l.type === "spoken")
-          .map((l) => ({ language: l.language, proficiency: l.proficiency })),
-        learningLanguages: langs
-          .filter((l) => l.type === "learning")
-          .map((l) => l.language),
-        interests: interests.map((i) => i.interest),
+        spokenLanguages: profile.spokenLanguages,
+        learningLanguages: profile.learningLanguages,
+        interests: profile.interests,
       },
     ];
   });
