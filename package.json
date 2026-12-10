@@ -45,7 +45,7 @@
     "dev:web": "turbo -F web dev",
     "fix": "ultracite fix",
     "prepare": "lefthook install",
-    "test": "turbo test --filter=@sip-and-speak/api --filter=@sip-and-speak/auth --filter=@sip-and-speak/db --filter=@sip-and-speak/notifications --ui=stream"
+    "test": "turbo test --filter=@sip-and-speak/api --filter=@sip-and-speak/auth --filter=@sip-and-speak/contracts --filter=@sip-and-speak/db --filter=@sip-and-speak/notifications --ui=stream"
   },
   "resolutions": {
     "expo-constants": "55.0.13"

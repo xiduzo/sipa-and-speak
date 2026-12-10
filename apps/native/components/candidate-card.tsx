@@ -1,10 +1,10 @@
+import { getLanguageFlag } from "@sip-and-speak/contracts";
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { Button, Spinner } from "heroui-native";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Avatar } from "@/components/avatar";
-import { getLanguageFlag } from "@/utils/language-flags";
 import { profileSections } from "@/utils/profile-presentation";
 import { trpc } from "@/utils/trpc";
 

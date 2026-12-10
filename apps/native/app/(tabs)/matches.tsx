@@ -8,6 +8,7 @@ import { Avatar } from "@/components/avatar";
 import { Container } from "@/components/container";
 import { CARD, GOLD } from "@/components/home/tokens";
 import { epochMs } from "@/lib/dates";
+import type { RouterOutputs } from "@/utils/trpc";
 import { queryClient, trpc } from "@/utils/trpc";
 
 const DARK = "#1A1A1A";
@@ -17,13 +18,7 @@ const CREAM_BORDER = "#FAF6F1";
 
 const NEW_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
-interface MatchEntry {
-  matchedAt: string;
-  matchId: string;
-  partnerId: string;
-  partnerName: string;
-  partnerPhotoUrl: string | null;
-}
+type MatchEntry = RouterOutputs["matching"]["getMyMatches"][number];
 
 function MatchAvatar({
   name,
@@ -185,7 +180,7 @@ export default function MatchesScreen() {
     })
   );
 
-  const matches = (matchesQuery.data ?? []) as MatchEntry[];
+  const matches = matchesQuery.data ?? [];
   const requests = incomingRequestsQuery.data ?? [];
   const outgoing = outgoingRequestsQuery.data ?? [];
 

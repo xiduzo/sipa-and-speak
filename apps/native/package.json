@@ -27,6 +27,7 @@
     "@react-navigation/elements": "^2.8.1",
     "@sentry/react-native": "^8.10.0",
     "@sip-and-speak/api": "workspace:*",
+    "@sip-and-speak/contracts": "workspace:*",
     "@sip-and-speak/env": "workspace:*",
     "@tanstack/react-form": "catalog:",
     "@tanstack/react-query": "catalog:",

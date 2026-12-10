@@ -1,4 +1,9 @@
-const INTERESTS = [
+/**
+ * Interest vocabulary. The slug is what the server stores (the
+ * `user_interest.interest` column) and validates (`interestEnum` in api); the
+ * label is what clients show.
+ */
+export const INTERESTS = [
   { value: "modern_art", label: "Art" },
   { value: "tech_coding", label: "Tech" },
   { value: "jazz_music", label: "Music" },
@@ -23,11 +28,22 @@ const INTERESTS = [
   { value: "pronunciation_practice", label: "Pronunciation" },
 ] as const;
 
-/** A server interest slug (the `user_interest.interest` enum in @sip-and-speak/db). */
-export type InterestValue = (typeof INTERESTS)[number]["value"];
+/** A server interest slug. */
+export type InterestSlug = (typeof INTERESTS)[number]["value"];
 
-export function interestLabel(value: string): string {
-  return INTERESTS.find((i) => i.value === value)?.label ?? value;
+/**
+ * Every interest slug, in `INTERESTS` order, typed as a non-empty tuple so it
+ * feeds `z.enum` and drizzle text enums directly.
+ */
+export const INTEREST_SLUGS = INTERESTS.map(
+  (i) => i.value
+) as unknown as readonly [InterestSlug, ...InterestSlug[]];
+
+const INTEREST_LABELS: ReadonlyMap<string, string> = new Map(
+  INTERESTS.map((i) => [i.value, i.label])
+);
+
+/** The human label for an interest slug; unknown slugs are returned as-is. */
+export function interestLabel(slug: string): string {
+  return INTEREST_LABELS.get(slug) ?? slug;
 }
-
-export { INTERESTS };

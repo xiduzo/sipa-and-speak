@@ -17,6 +17,7 @@
     "@polar-sh/better-auth": "catalog:",
     "@sip-and-speak/api": "workspace:*",
     "@sip-and-speak/auth": "workspace:*",
+    "@sip-and-speak/contracts": "workspace:*",
     "@sip-and-speak/env": "workspace:*",
     "@sip-and-speak/ui": "workspace:*",
     "@tailwindcss/vite": "^4.1.18",

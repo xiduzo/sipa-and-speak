@@ -21,7 +21,8 @@ import type {
   StudentSuspendedEvent,
   StudentWarnedEvent,
   SuspensionLiftedEvent,
-} from "@sip-and-speak/api/domain-events";
+} from "@sip-and-speak/contracts/events";
+import type { PushData } from "@sip-and-speak/contracts/push";
 import type { Recipe } from "./recipe";
 
 function buildMatchRequestNotificationBody(
@@ -48,9 +49,10 @@ export function buildMatchRequestSentRecipes(
         event.targetedLanguage
       ),
       data: {
+        type: "match_request",
         matchRequestId: event.matchRequestId,
         requesterId: event.requesterId,
-      },
+      } satisfies PushData,
     },
   ];
 }
@@ -66,8 +68,9 @@ export function buildMatchRequestAcceptedRecipes(
       data: {
         matchRequestId: event.matchRequestId,
         matchedWithUserId: event.receiverId,
+        partnerName: event.receiverName,
         type: "match_accepted",
-      },
+      } satisfies PushData,
       category: "match_accepted",
     },
   ];
@@ -81,7 +84,10 @@ export function buildMatchRequestDeclinedRecipes(
       recipientId: event.requesterId,
       title: "Your match request was not accepted",
       body: "Keep exploring — there are more compatible Students waiting",
-      data: { matchRequestId: event.matchRequestId, type: "match_declined" },
+      data: {
+        matchRequestId: event.matchRequestId,
+        type: "match_declined",
+      } satisfies PushData,
     },
   ];
 }
@@ -94,7 +100,10 @@ export function buildMeetupProposedRecipes(
       recipientId: event.receiverId,
       title: "New meetup proposal",
       body: `${event.venueName} · ${event.date} at ${event.time}`,
-      data: { meetupId: event.meetupId, type: "meetup_proposed" },
+      data: {
+        meetupId: event.meetupId,
+        type: "meetup_proposed",
+      } satisfies PushData,
     },
   ];
 }
@@ -109,7 +118,7 @@ export function buildMeetupConfirmedRecipes(
     venueName: event.venueName,
     date: event.date,
     time: event.time,
-  };
+  } satisfies PushData;
   return [
     {
       recipientId: event.proposerId,
@@ -138,7 +147,7 @@ export function buildMeetupCounterProposedRecipes(
         meetupId: event.meetupId,
         type: "meetup_counter_proposed",
         round: event.round,
-      },
+      } satisfies PushData,
     },
   ];
 }
@@ -147,7 +156,10 @@ export function buildMeetupDeclinedRecipes(
   event: MeetupDeclinedEvent
 ): Recipe[] {
   const body = "The proposal was declined — you can start a fresh proposal";
-  const data = { meetupId: event.meetupId, type: "meetup_declined" };
+  const data = {
+    meetupId: event.meetupId,
+    type: "meetup_declined",
+  } satisfies PushData;
   return [
     {
       recipientId: event.proposerId,
@@ -172,7 +184,10 @@ export function buildMeetupCancelledRecipes(
       recipientId: event.otherStudentId,
       title: "Meetup cancelled",
       body: "Your partner cancelled the meetup — you can start a fresh proposal",
-      data: { meetupId: event.meetupId, type: "meetup_cancelled" },
+      data: {
+        meetupId: event.meetupId,
+        type: "meetup_cancelled",
+      } satisfies PushData,
     },
   ];
 }
@@ -185,7 +200,10 @@ export function buildMeetupRescheduleProposedRecipes(
       recipientId: event.receiverId,
       title: "Reschedule request",
       body: `Your partner wants to move your meetup to ${event.venueName} · ${event.date} at ${event.time}`,
-      data: { meetupId: event.meetupId, type: "meetup_reschedule_proposed" },
+      data: {
+        meetupId: event.meetupId,
+        type: "meetup_reschedule_proposed",
+      } satisfies PushData,
     },
   ];
 }
@@ -194,7 +212,10 @@ export function buildMeetupRescheduledRecipes(
   event: MeetupRescheduledEvent
 ): Recipe[] {
   const body = `New details: ${event.venueName} · ${event.newDate} at ${event.newTime}`;
-  const data = { meetupId: event.meetupId, type: "meetup_rescheduled" };
+  const data = {
+    meetupId: event.meetupId,
+    type: "meetup_rescheduled",
+  } satisfies PushData;
   return [
     { recipientId: event.proposerId, title: "Meetup rescheduled", body, data },
     { recipientId: event.receiverId, title: "Meetup rescheduled", body, data },
@@ -205,7 +226,10 @@ export function buildMeetupRescheduleDeclinedRecipes(
   event: MeetupRescheduleDeclinedEvent
 ): Recipe[] {
   const body = `Original meetup stands: ${event.venueName} · ${event.originalDate} at ${event.originalTime}`;
-  const data = { meetupId: event.meetupId, type: "meetup_reschedule_declined" };
+  const data = {
+    meetupId: event.meetupId,
+    type: "meetup_reschedule_declined",
+  } satisfies PushData;
   return [
     { recipientId: event.proposerId, title: "Reschedule declined", body, data },
     { recipientId: event.receiverId, title: "Reschedule declined", body, data },
@@ -219,7 +243,7 @@ export function buildSipAndSpeakMomentCompletedRecipes(
   const data = {
     meetupId: event.meetupId,
     type: "sip_and_speak_moment_completed",
-  };
+  } satisfies PushData;
   return [
     {
       recipientId: event.studentAId,
@@ -241,7 +265,10 @@ export function buildMeetupNotAttendedRecipes(
 ): Recipe[] {
   const body =
     "The meetup was marked as not attended — you can schedule a new one";
-  const data = { meetupId: event.meetupId, type: "meetup_not_attended" };
+  const data = {
+    meetupId: event.meetupId,
+    type: "meetup_not_attended",
+  } satisfies PushData;
   return [
     { recipientId: event.studentAId, title: "Meetup not attended", body, data },
     { recipientId: event.studentBId, title: "Meetup not attended", body, data },
@@ -255,7 +282,7 @@ export function buildMessagingOptInPromptedRecipes(
     meetupId: event.meetupId,
     type: "messaging_opt_in",
     deepLink: `/messaging/opt-in/${event.meetupId}`,
-  };
+  } satisfies PushData;
   return [
     {
       recipientId: event.studentAId,
@@ -284,7 +311,7 @@ export function buildMessagingNudgeRecipes(
         meetupId: event.meetupId,
         type: "messaging_nudge",
         deepLink: `/messaging/opt-in/${event.meetupId}`,
-      },
+      } satisfies PushData,
     },
   ];
 }
@@ -297,7 +324,7 @@ export function buildConversationOpenedRecipes(
     meetupId: event.meetupId,
     type: "conversation_opened",
     deepLink: `/conversations/${event.conversationId}`,
-  };
+  } satisfies PushData;
   return [
     {
       recipientId: event.studentAId,
@@ -318,7 +345,10 @@ export function buildMessagingDeclineOutcomeRecipes(
   event: MessagingDeclineOutcomeEvent
 ): Recipe[] {
   const body = "One of you decided not to connect via messages — that's OK!";
-  const data = { meetupId: event.meetupId, type: "messaging_decline_outcome" };
+  const data = {
+    meetupId: event.meetupId,
+    type: "messaging_decline_outcome",
+  } satisfies PushData;
   return [
     {
       recipientId: event.studentAId,
@@ -345,7 +375,7 @@ export function buildMessageSentRecipes(event: MessageSentEvent): Recipe[] {
         conversationId: event.conversationId,
         senderId: event.senderId,
         type: "message_received",
-      },
+      } satisfies PushData,
     },
   ];
 }
@@ -356,7 +386,7 @@ export function buildStudentWarnedRecipes(event: StudentWarnedEvent): Recipe[] {
       recipientId: event.targetId,
       title: "Moderation notice",
       body: "A formal warning has been recorded on your account. Please review the community guidelines.",
-      data: { flagId: event.flagId, type: "student_warned" },
+      data: { flagId: event.flagId, type: "student_warned" } satisfies PushData,
     },
   ];
 }
@@ -369,7 +399,10 @@ export function buildStudentSuspendedNotifyRecipes(
       recipientId: event.targetId,
       title: "Account suspended",
       body: "Your account has been temporarily suspended. You will not be able to participate until the suspension is lifted.",
-      data: { flagId: event.flagId, type: "student_suspended" },
+      data: {
+        flagId: event.flagId,
+        type: "student_suspended",
+      } satisfies PushData,
     },
   ];
 }
@@ -382,7 +415,7 @@ export function buildSuspensionLiftedRecipes(
       recipientId: event.targetId,
       title: "Suspension lifted",
       body: "Your suspension has been lifted. You can now participate in Sip & Speak again.",
-      data: { type: "suspension_lifted" },
+      data: { type: "suspension_lifted" } satisfies PushData,
     },
   ];
 }
@@ -395,7 +428,7 @@ export function buildStudentRemovedNotifyRecipes(
       recipientId: event.targetId,
       title: "Your account has been removed",
       body: "Your Sip & Speak account has been permanently removed. You can no longer access the platform.",
-      data: { type: "student_removed" },
+      data: { type: "student_removed" } satisfies PushData,
     },
   ];
 }
@@ -405,6 +438,6 @@ export function buildProposalCancelledRecipes(peerIds: string[]): Recipe[] {
     recipientId: peerId,
     title: "Meetup proposal cancelled",
     body: "Your meetup proposal has been cancelled.",
-    data: { type: "proposal_cancelled" },
+    data: { type: "proposal_cancelled" } satisfies PushData,
   }));
 }

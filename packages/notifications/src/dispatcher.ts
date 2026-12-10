@@ -6,6 +6,8 @@
  * That handler emits ProposalsCancelledByCascade with peer IDs after cancelling proposals;
  * this dispatcher subscribes to that event rather than re-querying the DB.
  */
+
+import { domainEvents } from "@sip-and-speak/api/domain-events";
 import type {
   ConversationOpenedEvent,
   MatchRequestAcceptedEvent,
@@ -30,8 +32,7 @@ import type {
   StudentSuspendedEvent,
   StudentWarnedEvent,
   SuspensionLiftedEvent,
-} from "@sip-and-speak/api/domain-events";
-import { domainEvents } from "@sip-and-speak/api/domain-events";
+} from "@sip-and-speak/contracts/events";
 import {
   buildConversationOpenedRecipes,
   buildMatchRequestAcceptedRecipes,

@@ -1,6 +1,5 @@
+import { getLanguageCode } from "@sip-and-speak/contracts";
 import { Pressable, Text, View } from "react-native";
-
-import { getLanguageCode } from "@/utils/language-flags";
 import type { DiscoverPartner } from "./home-state";
 import { CARD, GOLD } from "./tokens";
 

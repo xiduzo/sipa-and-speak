@@ -1,4 +1,24 @@
-// Shared language → flag emoji + 2-letter code lookup.
+/**
+ * Language vocabulary shared by server and clients: proficiency levels and the
+ * language → flag / 2-letter code / native-name display tables.
+ */
+
+/** Proficiency of a spoken language (`user_language.proficiency`). */
+export const PROFICIENCY_LEVELS = [
+  "beginner",
+  "intermediate",
+  "advanced",
+  "native",
+] as const;
+export type Proficiency = (typeof PROFICIENCY_LEVELS)[number];
+
+/** Proficiency of a language being learned: never `native`. */
+export const LEARNING_PROFICIENCY_LEVELS = [
+  "beginner",
+  "intermediate",
+  "advanced",
+] as const satisfies readonly Proficiency[];
+export type LearningProficiency = (typeof LEARNING_PROFICIENCY_LEVELS)[number];
 
 const LANGUAGE_FLAGS: Record<string, string> = {
   Afrikaans: "🇿🇦",

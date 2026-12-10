@@ -15,13 +15,11 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-jest.mock("@/utils/language-flags", () => ({
+jest.mock("@sip-and-speak/contracts", () => ({
+  ...jest.requireActual("@sip-and-speak/contracts"),
   getLanguageFlag: () => "🏳",
   getLanguageCode: (l: string) => l,
   getNativeName: (l: string) => l,
-}));
-
-jest.mock("@/utils/interest-labels", () => ({
   interestLabel: (t: string) => t,
 }));
 
@@ -42,6 +40,8 @@ const candidate = {
   name: "Anna",
   image: null,
   age: null,
+  bio: null,
+  compatibleLanguages: [],
   university: null,
   spokenLanguages: [{ language: "Dutch", proficiency: "native" }],
   learningLanguages: ["English"],
@@ -94,7 +94,7 @@ describe("#313 — confirmation dialog after sending a match request", () => {
       expect(alertSpy).toHaveBeenCalledTimes(1);
     });
 
-    expect(alertSpy.mock.calls[0][0]).toBe("Invitation sent!");
+    expect(alertSpy.mock.calls[0]?.[0]).toBe("Invitation sent!");
   });
 
   it("does not show a confirmation alert when the match request fails", async () => {

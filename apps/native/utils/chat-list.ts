@@ -1,39 +1,16 @@
 // Pure projections for the Chats inbox: the ChatEntry discriminated union
-// (as served by `chat.listEntries`), the locked-conversation subtitle copy,
+// (inferred from `chat.listEntries`), the locked-conversation subtitle copy,
 // and the open/locked counts. No React — mirrors
 // `components/home/home-state.ts`.
 
+import type { RouterOutputs } from "@/utils/trpc";
 import { assertNever } from "./assert-never";
 
-export type ConversationPhase =
-  | "scheduled"
-  | "awaiting_attendance"
-  | "awaiting_partner_attendance"
-  | "awaiting_my_optin"
-  | "awaiting_partner_optin"
-  | "declined";
-
-export interface OpenChatEntry {
-  conversationId: string;
-  hasUnread: boolean;
-  id: string;
-  kind: "open";
-  lastMessage: { content: string; createdAt: string | Date } | null;
-  meetupId: string | null;
-  partner: { id: string; name: string; image: string | null } | null;
-}
-
-export interface LockedChatEntry {
-  id: string;
-  kind: "locked";
-  meetupAt: string;
-  meetupId: string;
-  partner: { id: string; name: string; image: string | null };
-  phase: ConversationPhase;
-  venue: { id: string; name: string; photoUrl: string | null };
-}
-
-export type ChatEntry = OpenChatEntry | LockedChatEntry;
+/** One row of the Chats inbox, exactly as `chat.listEntries` serves it. */
+export type ChatEntry = RouterOutputs["chat"]["listEntries"][number];
+export type OpenChatEntry = Extract<ChatEntry, { kind: "open" }>;
+export type LockedChatEntry = Extract<ChatEntry, { kind: "locked" }>;
+export type ConversationPhase = LockedChatEntry["phase"];
 
 /** Subtitle shown under a locked conversation, per phase. */
 export function conversationSubtitle(

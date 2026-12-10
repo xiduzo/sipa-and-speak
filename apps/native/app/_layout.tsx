@@ -13,6 +13,8 @@ import {
   PlusJakartaSans_700Bold,
   PlusJakartaSans_800ExtraBold,
 } from "@expo-google-fonts/plus-jakarta-sans";
+import type { PushType } from "@sip-and-speak/contracts/push";
+import { isPushType } from "@sip-and-speak/contracts/push";
 import {
   focusManager,
   QueryClientProvider,
@@ -45,15 +47,18 @@ import { queryClient, trpc } from "@/utils/trpc";
 
 SplashScreen.preventAutoHideAsync();
 
-const CUSTOM_MODAL_TYPES = new Set(["match_accepted", "meetup_confirmed"]);
+/** Pushes shown as an in-app modal instead of a system alert. */
+const CUSTOM_MODAL_TYPES: ReadonlySet<PushType> = new Set<PushType>([
+  "match_accepted",
+  "meetup_confirmed",
+]);
 
 function useNotificationCategories() {
   useEffect(() => {
     Notifications.setNotificationHandler({
       handleNotification: (notification) => {
         const type = notification.request.content.data?.type;
-        const hasCustomModal =
-          typeof type === "string" && CUSTOM_MODAL_TYPES.has(type);
+        const hasCustomModal = isPushType(type) && CUSTOM_MODAL_TYPES.has(type);
         return Promise.resolve({
           shouldShowAlert: !hasCustomModal,
           shouldPlaySound: !hasCustomModal,
@@ -132,10 +137,10 @@ function useForegroundMatchAlert(): [MatchAlert | null, () => void] {
         if (!partnerId) {
           return;
         }
-        // Extract name from notification body ("X accepted your request")
-        const body = notification.request.content.body ?? "";
         const partnerName =
-          body.replace(" accepted your request", "") || "Your match";
+          typeof data.partnerName === "string" && data.partnerName
+            ? data.partnerName
+            : "your match";
         setAlert({ partnerName, partnerId });
       }
     );

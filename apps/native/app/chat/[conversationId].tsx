@@ -17,16 +17,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { authClient } from "@/lib/auth-client";
 import { formatChatSectionLabel, formatTime, startOfDayMs } from "@/lib/dates";
+import type { RouterOutputs } from "@/utils/trpc";
 import { trpc } from "@/utils/trpc";
 
-interface Message {
-  content: string;
-  conversationId: string;
-  createdAt: Date | string;
-  id: string;
-  isUnread: boolean;
-  senderId: string;
-}
+type Message = RouterOutputs["chat"]["getMessages"]["messages"][number];
 
 type Row =
   | { kind: "divider"; id: string; label: string }
@@ -130,7 +124,7 @@ export default function ChatScreen() {
     return null;
   }, [entries, conversationId]);
 
-  const messages = (data?.messages ?? []) as Message[];
+  const messages = data?.messages ?? [];
   const rows = useMemo(() => buildRows(messages), [messages]);
 
   useEffect(() => {

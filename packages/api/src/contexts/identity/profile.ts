@@ -1,3 +1,8 @@
+import {
+  INTEREST_SLUGS,
+  LEARNING_PROFICIENCY_LEVELS,
+  PROFICIENCY_LEVELS,
+} from "@sip-and-speak/contracts";
 import { db } from "@sip-and-speak/db";
 import { account, session, user } from "@sip-and-speak/db/schema/auth";
 import { conversation } from "@sip-and-speak/db/schema/conversation";
@@ -61,48 +66,16 @@ async function loadOnboardingSnapshot(
   };
 }
 
-const interestEnum = z.enum([
-  "modern_art",
-  "tech_coding",
-  "jazz_music",
-  "culinary_arts",
-  "sustainability",
-  "cinephile",
-  "cosmology",
-  "photography",
-  "board_games",
-  "hiking_outdoors",
-  "yoga_wellness",
-  "literature",
-  "entrepreneurship",
-  "design_architecture",
-  "travel",
-  "gaming",
-  "fitness_sports",
-  "philosophy",
-  "theatre",
-  "grocery_shopping",
-  "family_conversations",
-  "pronunciation_practice",
-]);
+const interestEnum = z.enum(INTEREST_SLUGS);
 
-const proficiencyEnum = z.enum([
-  "beginner",
-  "intermediate",
-  "advanced",
-  "native",
-]);
+const proficiencyEnum = z.enum(PROFICIENCY_LEVELS);
 
 const spokenLanguageSchema = z.object({
   language: z.string(),
   proficiency: proficiencyEnum,
 });
 
-const learningProficiencyEnum = z.enum([
-  "beginner",
-  "intermediate",
-  "advanced",
-]);
+const learningProficiencyEnum = z.enum(LEARNING_PROFICIENCY_LEVELS);
 
 const learningLanguageSchema = z.object({
   language: z.string(),

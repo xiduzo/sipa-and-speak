@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@sip-and-speak/auth": "workspace:*",
+    "@sip-and-speak/contracts": "workspace:*",
     "@sip-and-speak/db": "workspace:*",
     "@sip-and-speak/env": "workspace:*",
     "@trpc/client": "catalog:",

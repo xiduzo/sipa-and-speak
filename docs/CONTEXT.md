@@ -278,3 +278,30 @@ Pure row → view-data projections, extracted from JSX (mirrors
 
 Both screens are thin JSX over these projections; the branch logic is
 unit-tested without rendering.
+
+### Contracts package
+
+`packages/contracts` (`@sip-and-speak/contracts`) is the single home for
+vocabulary that the server and both clients share. It is pure TypeScript with
+zero runtime dependencies, so React Native, the browser and Bun all import it
+at runtime. Modules (also subpath exports):
+
+- `interests` — `INTERESTS` (slug + label), `INTEREST_SLUGS` (feeds
+  `interestEnum` in api and the `user_interest.interest` column), `InterestSlug`,
+  `interestLabel`.
+- `languages` — `PROFICIENCY_LEVELS`, `LEARNING_PROFICIENCY_LEVELS`, and the
+  language → flag / 2-letter code / native-name lookups.
+- `events` — every domain event payload and `DomainEventMap`. The typed
+  `domainEvents` emitter itself stays in `packages/api/src/domain-events.ts`.
+- `push` — `PUSH_TYPES`, `PushType` and the `PushData` union that types each
+  push's `data` payload (builders use `satisfies PushData`; native tap routing
+  switches over it exhaustively).
+
+What never goes in: runtime dependencies (no zod, drizzle, env, node builtins
+or other workspace packages — enforced by the `contracts-is-a-leaf`
+dependency-cruiser rule) and server-only logic, which stays in api. Response
+shapes are not copied here either: clients infer them from `AppRouter` via
+`RouterOutputs` in their `utils/trpc.ts`. Both client tsconfigs enable
+`noUncheckedIndexedAccess` like the server, because they compile the router
+source with their own options and would otherwise infer non-null types for
+`rows[0] ?? null` lookups.

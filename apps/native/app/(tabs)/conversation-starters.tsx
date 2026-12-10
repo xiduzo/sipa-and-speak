@@ -108,7 +108,7 @@ function ReadyState({ languages }: { languages: ProfileLanguage[] }) {
   const options = dedupeLanguages(languages);
   // A buddy with exactly one profile language never needs to pick — the
   // language is auto-selected and the picker collapses (issue #403).
-  const autoSelected = options.length === 1 ? options[0] : null;
+  const autoSelected = options.length === 1 ? (options[0] ?? null) : null;
   const [activeLanguage, setActiveLanguage] = useState<string | null>(
     autoSelected
   );

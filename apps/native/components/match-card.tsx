@@ -1,9 +1,10 @@
+import { getLanguageCode, getLanguageFlag } from "@sip-and-speak/contracts";
 import { useMutation } from "@tanstack/react-query";
 import { Alert, Image, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "@/lib/colors";
-import { getLanguageCode, getLanguageFlag } from "@/utils/language-flags";
 import { firstInitial, profileSections } from "@/utils/profile-presentation";
+import type { RouterOutputs } from "@/utils/trpc";
 import { trpc } from "@/utils/trpc";
 
 const GOLD = "#F2C94C";
@@ -11,23 +12,9 @@ const CHIP = "#C8E0E0";
 const ROSE = "#C99A8A";
 const CREAM = "#FBEFE4";
 
-interface SpokenLanguage {
-  language: string;
-  proficiency: string | null;
-}
-
-export interface MatchCardCandidate {
-  age: number | null;
-  compatibleLanguages?: string[];
-  image: string | null;
-  interests: string[];
-  learningLanguages: string[];
-  name: string;
-  score: number;
-  spokenLanguages: SpokenLanguage[];
-  university: string | null;
-  userId: string;
-}
+/** A discover-deck candidate, as `matching.discover` serves it. */
+export type MatchCardCandidate =
+  RouterOutputs["matching"]["discover"]["partners"][number];
 
 interface MatchCardProps {
   candidate: MatchCardCandidate;
@@ -49,7 +36,7 @@ export function MatchCard({
 
   const matchPct = Math.round(candidate.score * 100);
   const initial = firstInitial(candidate.name);
-  const compatible = new Set(candidate.compatibleLanguages ?? []);
+  const compatible = new Set(candidate.compatibleLanguages);
   const sections = profileSections(candidate);
   const partnerLabel = candidate.name.toUpperCase();
 

@@ -31,6 +31,7 @@ describe("buildMatchRequestSentRecipes", () => {
     expect(recipes[0]?.recipientId).toBe("u2");
     expect(recipes[0]?.title).toBe("New match request");
     expect(recipes[0]?.data).toEqual({
+      type: "match_request",
       matchRequestId: "mr-1",
       requesterId: "u1",
     });
@@ -79,6 +80,7 @@ describe("buildMatchRequestAcceptedRecipes", () => {
     expect(recipes).toHaveLength(1);
     expect(recipes[0]?.recipientId).toBe("u1");
     expect(recipes[0]?.body).toBe("Bob accepted your request");
+    expect(recipes[0]?.data).toMatchObject({ partnerName: "Bob" });
     expect(recipes[0]?.category).toBe("match_accepted");
   });
 });

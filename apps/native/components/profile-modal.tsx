@@ -1,3 +1,4 @@
+import { getLanguageFlag, INTERESTS } from "@sip-and-speak/contracts";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import * as Updates from "expo-updates";
@@ -14,12 +15,10 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
 import { LanguagePickerModal } from "@/components/language-picker-modal";
 import { authClient } from "@/lib/auth-client";
 import { colors } from "@/lib/colors";
-import { INTERESTS } from "@/utils/interest-labels";
-import { getLanguageFlag } from "@/utils/language-flags";
+import { LEVEL_BLOCKS } from "@/utils/onboarding-flow";
 import { pickAndEncodeProfilePicture } from "@/utils/profile-picture";
 import { queryClient, trpc } from "@/utils/trpc";
 
@@ -27,12 +26,6 @@ const GOLD = "#F2C94C";
 const BORDER = "#D9C9BC";
 const MIN_INTERESTS = 3;
 const MAX_INTERESTS = 7;
-
-const LEVEL_BLOCKS = [
-  { value: "beginner" as const, label: "A1–A2", sub: "Beginner" },
-  { value: "intermediate" as const, label: "B1–B2", sub: "Intermediate" },
-  { value: "advanced" as const, label: "C1–C2", sub: "Advanced" },
-];
 
 function SectionLabel({ children }: { children: string }) {
   return (

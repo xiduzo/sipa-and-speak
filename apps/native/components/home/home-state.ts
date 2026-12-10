@@ -1,50 +1,38 @@
 import { epochMs as instant } from "@/lib/dates";
 import { assertNever } from "@/utils/assert-never";
+import type { RouterOutputs } from "@/utils/trpc";
 
-export interface ConfirmedMeetup {
-  hasReported: boolean;
-  isPast: boolean;
-  meetupId: string;
-  myAttendance: boolean | null;
-  myRating: number | null;
-  optIn: {
-    mine: "accept" | "decline" | null;
-    partner: "accept" | "decline" | null;
-    conversationId: string | null;
-  };
-  partner: { id: string; name: string; image: string | null };
-  rescheduleIsFromMe: boolean;
-  reschedulePending: boolean;
-  scheduledAt: Date | string;
-  status: string;
-  venue: {
-    id: string;
-    name: string;
-    description: string | null;
-    photoUrl: string | null;
-  };
-}
+// Server-backed shapes are inferred from the router; each is narrowed with
+// `Pick` to the fields the home heroes read, so fixtures stay small.
 
-export interface PendingProposal {
-  createdAt: Date | string;
-  id: string;
-  isProposer: boolean;
-  partner: { id: string; name: string; image: string | null };
-  scheduledAt: Date | string;
-  venue: { id: string; name: string; photoUrl: string | null };
-}
+type ConfirmedRow = RouterOutputs["meetup"]["getConfirmed"][number];
+type MeetupRow = RouterOutputs["meetup"]["list"][number];
+type DiscoverRow = RouterOutputs["matching"]["discover"]["partners"][number];
 
-export interface MyMatch {
-  matchedAt: string;
-  matchId: string;
-  partnerId: string;
-  partnerName: string;
-  partnerPhotoUrl: string | null;
-}
+export type ConfirmedMeetup = Pick<
+  ConfirmedRow,
+  | "hasReported"
+  | "isPast"
+  | "meetupId"
+  | "myAttendance"
+  | "myRating"
+  | "optIn"
+  | "partner"
+  | "rescheduleIsFromMe"
+  | "reschedulePending"
+  | "scheduledAt"
+  | "status"
+  | "venue"
+>;
 
-export interface DiscoverPartner {
-  spokenLanguages: { language: string; proficiency: string | null }[];
-}
+export type PendingProposal = Pick<
+  MeetupRow,
+  "createdAt" | "id" | "isProposer" | "partner" | "scheduledAt" | "venue"
+>;
+
+export type MyMatch = RouterOutputs["matching"]["getMyMatches"][number];
+
+export type DiscoverPartner = Pick<DiscoverRow, "spokenLanguages">;
 
 export type HomeState =
   | { kind: "post"; meetup: ConfirmedMeetup }

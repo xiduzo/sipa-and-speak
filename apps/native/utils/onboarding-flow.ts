@@ -1,3 +1,5 @@
+import type { LearningProficiency } from "@sip-and-speak/contracts";
+
 /**
  * Onboarding wizard flow rules — the pure view-model logic behind
  * `OnboardingModal`. The component owns React state and JSX; the *rules* for
@@ -68,10 +70,10 @@ export function isOnboardingStepComplete(
 
 // ── shared wizard constants ──────────────────────────────────────────────────
 // Single source for the vocabulary both wizard surfaces (the standalone
-// onboarding screen and the overlay OnboardingModal) render. Interest labels
-// live in `interest-labels.ts`, flags in `language-flags.ts`.
+// onboarding screen and the overlay OnboardingModal) render. Interest labels,
+// flags and proficiency levels live in @sip-and-speak/contracts.
 
-export type LearningProficiency = "beginner" | "intermediate" | "advanced";
+export type { LearningProficiency } from "@sip-and-speak/contracts";
 
 /** A language selection in the wizard (spoken or learning). */
 export interface OnboardingLanguage {

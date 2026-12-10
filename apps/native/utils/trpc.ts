@@ -2,6 +2,7 @@ import type { AppRouter } from "@sip-and-speak/api/routers/index";
 import { env } from "@sip-and-speak/env/native";
 import { QueryClient } from "@tanstack/react-query";
 import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { Platform } from "react-native";
 
@@ -48,3 +49,8 @@ export const trpc = createTRPCOptionsProxy<AppRouter>({
   client: trpcClient,
   queryClient,
 });
+
+/** Response shapes of every procedure, inferred from the server router. */
+export type RouterOutputs = inferRouterOutputs<AppRouter>;
+/** Input shapes of every procedure, inferred from the server router. */
+export type RouterInputs = inferRouterInputs<AppRouter>;

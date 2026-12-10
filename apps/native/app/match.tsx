@@ -1,13 +1,12 @@
+import { getLanguageFlag } from "@sip-and-speak/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { Spinner } from "heroui-native";
 import { useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
 import { MatchCard } from "@/components/match-card";
 import { colors } from "@/lib/colors";
-import { getLanguageFlag } from "@/utils/language-flags";
 import { trpc } from "@/utils/trpc";
 
 const GOLD = "#F2C94C";
