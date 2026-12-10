@@ -5,21 +5,16 @@
  *   - Both Students notified when a proposal is declined
  *   - No notification sent when neither Student has a device token
  *
- * Drives the real `domainEvents` wiring via `registerNotificationHandlers`, with
+ * Drives the real `notificationSubscribers` (as the outbox relay would), with
  * the dispatch seam (InMemoryDelivery + InMemoryTokenStore) replacing DB,
  * drizzle, and fetch mocks.
  */
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { domainEvents } from "@sip-and-speak/api/domain-events";
-import { must } from "@sip-and-speak/api/lib/must";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { setDelivery } from "../delivery";
-import {
-  registerNotificationHandlers,
-  settleNotifications,
-} from "../dispatcher";
 import { InMemoryDelivery } from "../in-memory-delivery";
 import { InMemoryTokenStore } from "../in-memory-token-store";
 import { setTokenStore } from "../recipe";
+import { must, publish } from "./support";
 
 const PROPOSER_ID = "proposer-abc";
 const RECEIVER_ID = "receiver-xyz";
@@ -27,21 +22,12 @@ const RECEIVER_ID = "receiver-xyz";
 const delivery = new InMemoryDelivery();
 const tokens = new InMemoryTokenStore();
 
-const flush = settleNotifications;
-
 describe("handleMeetupDeclined", () => {
   beforeEach(() => {
     delivery.reset();
     tokens.reset();
     setDelivery(delivery);
     setTokenStore(tokens);
-    domainEvents.removeAllListeners();
-    registerNotificationHandlers();
-  });
-
-  afterEach(async () => {
-    await settleNotifications();
-    domainEvents.removeAllListeners();
   });
 
   it("notifies both Students when a proposal is declined", async () => {
@@ -52,14 +38,12 @@ describe("handleMeetupDeclined", () => {
       { id: "rt-1", token: "ExponentPushToken[receiver-token]" },
     ]);
 
-    domainEvents.emit("MeetupDeclined", {
+    await publish("MeetupDeclined", {
       meetupId: "meetup-1",
       proposerId: PROPOSER_ID,
       receiverId: RECEIVER_ID,
       declinedAt: new Date(),
     });
-
-    await flush();
 
     expect(delivery.sent.length).toBe(1);
     const msgs = must(delivery.sent[0]);
@@ -74,14 +58,12 @@ describe("handleMeetupDeclined", () => {
   });
 
   it("sends no notification when neither Student has a device token", async () => {
-    domainEvents.emit("MeetupDeclined", {
+    await publish("MeetupDeclined", {
       meetupId: "meetup-2",
       proposerId: PROPOSER_ID,
       receiverId: RECEIVER_ID,
       declinedAt: new Date(),
     });
-
-    await flush();
 
     expect(delivery.sent.length).toBe(0);
   });

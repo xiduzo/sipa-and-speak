@@ -8,8 +8,8 @@ import { beforeEach, describe, expect, it } from "bun:test";
 import { db } from "@sip-and-speak/db";
 import { user } from "@sip-and-speak/db/schema/auth";
 import { eq } from "drizzle-orm";
-import { domainEvents } from "../../domain-events";
 import { must } from "../../lib/must";
+import { commitAndEmit, domainEvent } from "../../unit-of-work";
 import { captureEvents, resetDb } from "../harness";
 
 describe("harness smoke", () => {
@@ -37,17 +37,22 @@ describe("harness smoke", () => {
     expect(found).toHaveLength(0);
   });
 
-  it("captureEvents records emitted domain events", () => {
+  it("captureEvents records events written to the outbox", async () => {
     const capture = captureEvents();
-    domainEvents.emit("MeetupProposed", {
-      meetupId: "m-1",
-      proposerId: "u-1",
-      receiverId: "u-2",
-      venueName: "Test Cafe",
-      date: "2030-01-01",
-      time: "12:00",
-      proposedAt: new Date(),
-    });
+    await commitAndEmit(async () => ({
+      result: undefined,
+      events: [
+        domainEvent("MeetupProposed", {
+          meetupId: "m-1",
+          proposerId: "u-1",
+          receiverId: "u-2",
+          venueName: "Test Cafe",
+          date: "2030-01-01",
+          time: "12:00",
+          proposedAt: new Date(),
+        }),
+      ],
+    }));
     capture.stop();
     expect(capture.events).toHaveLength(1);
     expect(must(capture.events[0]).name).toBe("MeetupProposed");

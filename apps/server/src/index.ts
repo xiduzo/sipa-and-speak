@@ -3,8 +3,10 @@ import { isModeratorEmail } from "@sip-and-speak/api";
 import { createContext } from "@sip-and-speak/api/context";
 import {
   isEmailBlocklisted,
-  registerModerationHandlers,
+  moderationSubscribers,
 } from "@sip-and-speak/api/contexts/moderation";
+import { createEventBus } from "@sip-and-speak/api/outbox/bus";
+import { startRelay } from "@sip-and-speak/api/outbox/relay";
 import { appRouter } from "@sip-and-speak/api/routers/index";
 import { auth } from "@sip-and-speak/auth";
 import {
@@ -13,17 +15,22 @@ import {
   isAlumniEmail,
 } from "@sip-and-speak/auth/alumni-registry";
 import { validateTueDomain } from "@sip-and-speak/auth/domain-validation";
+import { db } from "@sip-and-speak/db";
 import { env } from "@sip-and-speak/env/server";
-import { registerNotificationHandlers } from "@sip-and-speak/notifications";
+import { notificationSubscribers } from "@sip-and-speak/notifications";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 
-// Wire domain event subscribers on server start.
-// Order matters only loosely — both register independent listeners.
-registerModerationHandlers();
-registerNotificationHandlers();
+// Deliver outbox events to every subscriber. In-process for now; a dedicated
+// worker role will run the relay later. Moderation cascades come first so
+// a cascade's state change lands before the push for the same event goes out.
+// No shutdown hook needed: rows are durable and an abandoned lease expires.
+startRelay({
+  db,
+  bus: createEventBus([...moderationSubscribers, ...notificationSubscribers]),
+});
 
 const app = new Hono();
 

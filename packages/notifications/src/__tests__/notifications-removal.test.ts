@@ -5,27 +5,20 @@
  *   - Removed Student receives push notification
  *   - Notification failure does not roll back removal (dispatch never throws)
  *
- * Drives the real `domainEvents` wiring via `registerNotificationHandlers`, with
+ * Drives the real `notificationSubscribers` (as the outbox relay would), with
  * the dispatch seam (InMemoryDelivery + InMemoryTokenStore) replacing DB,
  * drizzle, and fetch mocks.
  */
-import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
-import { domainEvents } from "@sip-and-speak/api/domain-events";
-import { must } from "@sip-and-speak/api/lib/must";
+import { beforeEach, describe, expect, it, spyOn } from "bun:test";
 import type { NotificationDelivery } from "../delivery";
 import { setDelivery } from "../delivery";
-import {
-  registerNotificationHandlers,
-  settleNotifications,
-} from "../dispatcher";
 import { InMemoryDelivery } from "../in-memory-delivery";
 import { InMemoryTokenStore } from "../in-memory-token-store";
 import { setTokenStore } from "../recipe";
+import { must, publish } from "./support";
 
 const delivery = new InMemoryDelivery();
 const tokens = new InMemoryTokenStore();
-
-const flush = settleNotifications;
 
 describe("handleStudentRemovedNotify (#112)", () => {
   beforeEach(() => {
@@ -33,26 +26,18 @@ describe("handleStudentRemovedNotify (#112)", () => {
     tokens.reset();
     setDelivery(delivery);
     setTokenStore(tokens);
-    domainEvents.removeAllListeners();
-    registerNotificationHandlers();
-  });
-
-  afterEach(async () => {
-    await settleNotifications();
-    domainEvents.removeAllListeners();
   });
 
   it("sends push notification to removed Student", async () => {
     tokens.set("student-1", [
       { id: "tok-removed", token: "ExponentPushToken[removed-student]" },
     ]);
-    domainEvents.emit("StudentRemoved", {
+    await publish("StudentRemoved", {
       flagId: "flag-1",
       targetId: "student-1",
       moderatorId: "mod-1",
       removedAt: new Date(),
     });
-    await flush();
     const batch = delivery.sent.find(
       (b) => b[0]?.title === "Your account has been removed"
     );
@@ -61,13 +46,12 @@ describe("handleStudentRemovedNotify (#112)", () => {
   });
 
   it("no notification sent when Student has no device token", async () => {
-    domainEvents.emit("StudentRemoved", {
+    await publish("StudentRemoved", {
       flagId: "flag-2",
       targetId: "student-2",
       moderatorId: "mod-1",
       removedAt: new Date(),
     });
-    await flush();
     const batch = delivery.sent.find(
       (b) => b[0]?.title === "Your account has been removed"
     );
@@ -86,13 +70,12 @@ describe("handleStudentRemovedNotify (#112)", () => {
       { id: "tok-3", token: "ExponentPushToken[student-3]" },
     ]);
     // Should not throw / produce an unhandled rejection
-    domainEvents.emit("StudentRemoved", {
+    await publish("StudentRemoved", {
       flagId: "flag-3",
       targetId: "student-3",
       moderatorId: "mod-1",
       removedAt: new Date(),
     });
-    await flush();
     expect(errorSpy).toHaveBeenCalled();
     errorSpy.mockRestore();
   });

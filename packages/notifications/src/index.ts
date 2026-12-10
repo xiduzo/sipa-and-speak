@@ -14,7 +14,7 @@ export {
   handleMessagingDeclineOutcome,
   handleMessagingNudge,
   handleMessagingOptInPrompted,
-  registerNotificationHandlers,
+  notificationSubscribers,
 } from "./dispatcher";
 export { InMemoryDelivery } from "./in-memory-delivery";
 export { InMemoryTokenStore } from "./in-memory-token-store";

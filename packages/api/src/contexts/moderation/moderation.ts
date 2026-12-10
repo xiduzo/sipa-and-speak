@@ -5,7 +5,6 @@ import { TRPCError } from "@trpc/server";
 import { and, asc, count, desc, eq, isNull, ne } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
-import { domainEvents } from "../../domain-events";
 import {
   isModeratorEmail,
   moderatorProcedure,
@@ -14,7 +13,7 @@ import {
 } from "../../index";
 import { must } from "../../lib/must";
 import type { Tx } from "../../unit-of-work";
-import { commitAndEmit } from "../../unit-of-work";
+import { commitAndEmit, domainEvent } from "../../unit-of-work";
 import {
   buildFlagDetail,
   buildFlagQueueEntry,
@@ -256,33 +255,38 @@ export const moderationRouter = router({
       }
 
       const warnedAt = new Date();
-      const [warnUpdated] = await db
-        .update(userFlag)
-        .set({
-          status: "resolved",
-          outcome: "warned",
-          moderatorId,
-          resolvedAt: warnedAt,
-        })
-        .where(eq(userFlag.id, input.flagId))
-        .returning({ targetId: userFlag.targetId });
+      return commitAndEmit(async (tx) => {
+        const [warnUpdated] = await tx
+          .update(userFlag)
+          .set({
+            status: "resolved",
+            outcome: "warned",
+            moderatorId,
+            resolvedAt: warnedAt,
+          })
+          .where(eq(userFlag.id, input.flagId))
+          .returning({ targetId: userFlag.targetId });
 
-      domainEvents.emit("StudentWarned", {
-        flagId: input.flagId,
-        targetId: must(warnUpdated, "resolved flag row").targetId,
-        moderatorId,
-        warnedAt,
+        return {
+          result: { success: true as const },
+          events: [
+            domainEvent("StudentWarned", {
+              flagId: input.flagId,
+              targetId: must(warnUpdated, "resolved flag row").targetId,
+              moderatorId,
+              warnedAt,
+            }),
+          ],
+        };
       });
-
-      return { success: true as const };
     }),
 
   /**
    * #100/#103 — Suspend a flagged Student.
    * Loads the flag + student snapshots, runs the StudentAccount aggregate
    * transition, then persists the status change and flag resolution in one
-   * unit of work (`commitAndEmit`) — the StudentSuspended event fires only
-   * after the transaction commits, so a rollback emits nothing.
+   * unit of work (`commitAndEmit`) — the StudentSuspended event is recorded in
+   * the outbox in the same transaction, so a rollback records nothing.
    */
   suspendStudent: moderatorProcedure
     .input(z.object({ flagId: z.string() }))
@@ -320,7 +324,7 @@ export const moderationRouter = router({
   /**
    * #105 — Lift a Student's suspension.
    * Runs the StudentAccount aggregate transition (suspended → active) and
-   * persists via `commitAndEmit`, so SuspensionLifted fires only after commit.
+   * persists via `commitAndEmit`, so SuspensionLifted commits with the change.
    */
   liftSuspension: moderatorProcedure
     .input(z.object({ targetId: z.string() }))
@@ -358,7 +362,7 @@ export const moderationRouter = router({
    * Loads the flag + student snapshots, runs the StudentAccount aggregate
    * transition (idempotent: re-removing is a no-op success), then persists the
    * status change and flag resolution in one unit of work (`commitAndEmit`) —
-   * the StudentRemoved event fires only after the transaction commits.
+   * the StudentRemoved event commits (to the outbox) with the change.
    */
   removeStudent: moderatorProcedure
     .input(z.object({ flagId: z.string() }))
@@ -440,27 +444,32 @@ export const moderationRouter = router({
       }
 
       // #72 — Persist the flag and emit domain event
-      const [insertedFlag] = await db
-        .insert(userFlag)
-        .values({
-          reporterId,
-          targetId: input.targetId,
-          reason: input.reason,
-          detail: input.detail,
-          status: "open",
-        })
-        .returning();
+      return commitAndEmit(async (tx) => {
+        const [insertedFlag] = await tx
+          .insert(userFlag)
+          .values({
+            reporterId,
+            targetId: input.targetId,
+            reason: input.reason,
+            detail: input.detail,
+            status: "open",
+          })
+          .returning();
 
-      const flag = must(insertedFlag, "inserted flag row");
-      domainEvents.emit("StudentFlagged", {
-        flagId: flag.id,
-        reporterId,
-        targetId: input.targetId,
-        reason: input.reason,
-        flaggedAt: flag.createdAt,
+        const flag = must(insertedFlag, "inserted flag row");
+        return {
+          result: { ok: true as const },
+          events: [
+            domainEvent("StudentFlagged", {
+              flagId: flag.id,
+              reporterId,
+              targetId: input.targetId,
+              reason: input.reason,
+              flaggedAt: flag.createdAt,
+            }),
+          ],
+        };
       });
-
-      return { ok: true as const };
     }),
 
   /**

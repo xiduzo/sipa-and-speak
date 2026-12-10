@@ -162,6 +162,13 @@
       "when": 1778972299819,
       "tag": "0022_alumni_registry",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1778972299820,
+      "tag": "0023_outbox_event",
+      "breakpoints": true
     }
   ]
 }

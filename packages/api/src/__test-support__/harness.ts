@@ -3,8 +3,9 @@
  *
  * Boots an in-memory Postgres via pg-mem, applies the production migrations,
  * mocks `@sip-and-speak/db` so router code transparently uses the test DB,
- * and exposes helpers to build a tRPC caller bound to a fake session and to
- * capture emitted domain events.
+ * and exposes helpers to build a tRPC caller bound to a fake session, to read
+ * the domain events recorded in the outbox, and to drain the outbox through
+ * subscribers.
  *
  * Importing this module has side effects: it installs `mock.module` shims for
  * the db package. Import it FIRST in any test file that needs DB-backed
@@ -14,11 +15,15 @@ import { mock } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { SubscriberMap } from "@sip-and-speak/contracts/events";
 import * as schema from "@sip-and-speak/db/schema";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { IMemoryDb } from "pg-mem";
 import { DataType, newDb } from "pg-mem";
-import { domainEvents } from "../domain-events";
+import { createEventBus } from "../outbox/bus";
+import { reviveDates } from "../outbox/payload";
+import type { DrainResult } from "../outbox/relay";
+import { drainOnce } from "../outbox/relay";
 
 /**
  * moderatorProcedure reads the MODERATOR_EMAILS allowlist ONCE, when
@@ -184,71 +189,74 @@ export function resetDb(): void {
   cleanSnapshot.restore();
 }
 
-/**
- * Subscribe to every domain event name and collect emitted payloads.
- * Returns the live `events` array (appended to as events fire) and a
- * `stop()` to detach the listeners.
- */
-const EVENT_NAMES = [
-  "LanguageProfileUpdated",
-  "InterestProfileUpdated",
-  "ProfileCompleted",
-  "MatchRequestSent",
-  "MatchRequestAccepted",
-  "MatchRequestDeclined",
-  "MeetupProposed",
-  "MeetupConfirmed",
-  "MeetupCounterProposed",
-  "MeetupDeclined",
-  "MeetupCancelled",
-  "MeetupWithdrawn",
-  "MeetupRescheduleProposed",
-  "MeetupRescheduled",
-  "MeetupRescheduleDeclined",
-  "AttendanceReported",
-  "SipAndSpeakMomentCompleted",
-  "MeetupNotAttended",
-  "MessagingOptInPrompted",
-  "MessagingAccepted",
-  "MessagingDeclined",
-  "ConversationOpened",
-  "MessagingDeclineOutcome",
-  "MessagingNudgeNeeded",
-  "MessageSent",
-  "StudentFlagged",
-  "StudentWarned",
-  "StudentSuspended",
-  "SuspensionLifted",
-  "StudentRemoved",
-  "ProposalsCancelledByCascade",
-  "StudentProfileCompleted",
-  "StudentProfileUpdated",
-] as const;
-
 export interface CapturedEvent {
   name: string;
   payload: unknown;
 }
 
+interface OutboxRow {
+  id: string;
+  name: string;
+  payload: unknown;
+}
+
+function readOutbox(): OutboxRow[] {
+  // pg-mem is synchronous, so the outbox can be read without awaiting.
+  return memDb.public.many(
+    "SELECT id, name, payload FROM outbox_event"
+  ) as OutboxRow[];
+}
+
+/**
+ * Observe the domain events recorded in the outbox from now on. `events` is a
+ * live view (re-read on every access) of rows inserted after this call, in
+ * insertion order, with `Date` fields revived as the relay would; `stop()`
+ * freezes it.
+ */
 export function captureEvents(): {
   events: CapturedEvent[];
   stop: () => void;
 } {
-  const events: CapturedEvent[] = [];
-  const listeners: [string, (p: unknown) => void][] = [];
-  for (const name of EVENT_NAMES) {
-    const listener = (payload: unknown) => events.push({ name, payload });
-    listeners.push([name, listener]);
-    domainEvents.on(name as never, listener as never);
-  }
+  const before = new Set(readOutbox().map((r) => r.id));
+  let frozen: CapturedEvent[] | null = null;
+  const read = (): CapturedEvent[] =>
+    readOutbox()
+      .filter((r) => !before.has(r.id))
+      .map((r) => ({ name: r.name, payload: reviveDates(r.payload) }));
   return {
-    events,
+    get events() {
+      return frozen ?? read();
+    },
     stop: () => {
-      for (const [name, listener] of listeners) {
-        domainEvents.off(name as never, listener as never);
-      }
+      frozen = read();
     },
   };
+}
+
+/**
+ * Deliver every due outbox row to `subscribers`, repeating until nothing is
+ * left to claim — so events recorded BY subscribers (e.g. a cascade's
+ * ProposalsCancelledByCascade) are delivered too. Returns each drain's result.
+ */
+export function drainOutbox(
+  subscribers: SubscriberMap,
+  now?: Date
+): Promise<DrainResult[]> {
+  const bus = createEventBus(subscribers);
+  const results: DrainResult[] = [];
+  const round = async (left: number): Promise<DrainResult[]> => {
+    if (left === 0) {
+      throw new Error("drainOutbox: outbox did not settle after 20 rounds");
+    }
+    // A fresh clock per round, so rows recorded during the previous round are due.
+    const result = await drainOnce({ db: testDb, bus, now: now ?? new Date() });
+    if (result.claimed === 0) {
+      return results;
+    }
+    results.push(result);
+    return round(left - 1);
+  };
+  return round(20);
 }
 
 /**

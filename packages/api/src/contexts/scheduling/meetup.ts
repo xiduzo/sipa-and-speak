@@ -116,8 +116,8 @@ function enrichPayload(
 
 /**
  * Map aggregate events to buffered events, applying payload enrichment. The
- * buffer is handed to `commitAndEmit`, which fires them only after the
- * transaction commits — so a rolled-back transition emits nothing.
+ * buffer is handed to `commitAndEmit`, which records them in the outbox in
+ * the same transaction — so a rolled-back transition records nothing.
  */
 function toBuffered(
   events: DomainEventToEmit[],

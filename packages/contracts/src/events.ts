@@ -1,7 +1,8 @@
 /**
- * Domain event payloads. The api package emits them on its typed event bus
- * (`domainEvents`); notifications and other contexts subscribe. Pure types:
- * no runtime code lives here.
+ * Domain event payloads. The api package records them in the transactional
+ * outbox (`commitAndEmit`) and its relay delivers them to `Subscriber`s;
+ * notifications and other contexts provide subscribers. Pure types: no runtime
+ * code lives here.
  */
 
 export interface LanguageProfileUpdatedEvent {
@@ -274,42 +275,76 @@ export interface StudentProfileUpdatedEvent {
   userId: string;
 }
 
-/** Event name → listener argument tuple. */
+/** Event name → payload. */
 export interface DomainEventMap {
-  AttendanceReported: [AttendanceReportedEvent];
-  ConversationOpened: [ConversationOpenedEvent];
-  InterestProfileUpdated: [InterestProfileUpdatedEvent];
-  LanguageProfileUpdated: [LanguageProfileUpdatedEvent];
-  MatchRequestAccepted: [MatchRequestAcceptedEvent];
-  MatchRequestDeclined: [MatchRequestDeclinedEvent];
-  MatchRequestSent: [MatchRequestSentEvent];
-  MeetupCancelled: [MeetupCancelledEvent];
-  MeetupConfirmed: [MeetupConfirmedEvent];
-  MeetupCounterProposed: [MeetupCounterProposedEvent];
-  MeetupDeclined: [MeetupDeclinedEvent];
-  MeetupNotAttended: [MeetupNotAttendedEvent];
-  MeetupProposed: [MeetupProposedEvent];
-  MeetupRescheduleDeclined: [MeetupRescheduleDeclinedEvent];
-  MeetupRescheduled: [MeetupRescheduledEvent];
-  MeetupRescheduleProposed: [MeetupRescheduleProposedEvent];
-  MeetupWithdrawn: [MeetupWithdrawnEvent];
-  MessageSent: [MessageSentEvent];
-  MessagingAccepted: [MessagingAcceptedEvent];
-  MessagingDeclined: [MessagingDeclinedEvent];
-  MessagingDeclineOutcome: [MessagingDeclineOutcomeEvent];
-  MessagingNudgeNeeded: [MessagingNudgeNeededEvent];
-  MessagingOptInPrompted: [MessagingOptInPromptedEvent];
-  ProfileCompleted: [ProfileCompletedEvent];
-  ProposalsCancelledByCascade: [ProposalsCancelledByCascadeEvent];
-  SipAndSpeakMomentCompleted: [SipAndSpeakMomentCompletedEvent];
-  StudentFlagged: [StudentFlaggedEvent];
-  StudentProfileCompleted: [StudentProfileCompletedEvent];
-  StudentProfileUpdated: [StudentProfileUpdatedEvent];
-  StudentRemoved: [StudentRemovedEvent];
-  StudentSuspended: [StudentSuspendedEvent];
-  StudentWarned: [StudentWarnedEvent];
-  SuspensionLifted: [SuspensionLiftedEvent];
+  AttendanceReported: AttendanceReportedEvent;
+  ConversationOpened: ConversationOpenedEvent;
+  InterestProfileUpdated: InterestProfileUpdatedEvent;
+  LanguageProfileUpdated: LanguageProfileUpdatedEvent;
+  MatchRequestAccepted: MatchRequestAcceptedEvent;
+  MatchRequestDeclined: MatchRequestDeclinedEvent;
+  MatchRequestSent: MatchRequestSentEvent;
+  MeetupCancelled: MeetupCancelledEvent;
+  MeetupConfirmed: MeetupConfirmedEvent;
+  MeetupCounterProposed: MeetupCounterProposedEvent;
+  MeetupDeclined: MeetupDeclinedEvent;
+  MeetupNotAttended: MeetupNotAttendedEvent;
+  MeetupProposed: MeetupProposedEvent;
+  MeetupRescheduleDeclined: MeetupRescheduleDeclinedEvent;
+  MeetupRescheduled: MeetupRescheduledEvent;
+  MeetupRescheduleProposed: MeetupRescheduleProposedEvent;
+  MeetupWithdrawn: MeetupWithdrawnEvent;
+  MessageSent: MessageSentEvent;
+  MessagingAccepted: MessagingAcceptedEvent;
+  MessagingDeclined: MessagingDeclinedEvent;
+  MessagingDeclineOutcome: MessagingDeclineOutcomeEvent;
+  MessagingNudgeNeeded: MessagingNudgeNeededEvent;
+  MessagingOptInPrompted: MessagingOptInPromptedEvent;
+  ProfileCompleted: ProfileCompletedEvent;
+  ProposalsCancelledByCascade: ProposalsCancelledByCascadeEvent;
+  SipAndSpeakMomentCompleted: SipAndSpeakMomentCompletedEvent;
+  StudentFlagged: StudentFlaggedEvent;
+  StudentProfileCompleted: StudentProfileCompletedEvent;
+  StudentProfileUpdated: StudentProfileUpdatedEvent;
+  StudentRemoved: StudentRemovedEvent;
+  StudentSuspended: StudentSuspendedEvent;
+  StudentWarned: StudentWarnedEvent;
+  SuspensionLifted: SuspensionLiftedEvent;
 }
 
 /** Every domain event name. */
 export type DomainEventName = keyof DomainEventMap;
+
+/** Handling context the outbox relay passes to every subscriber. */
+export interface SubscriberContext {
+  /**
+   * Id of the outbox row being delivered. Stable across retries, so a
+   * subscriber can use it as an idempotency key.
+   */
+  eventId: string;
+}
+
+/**
+ * A durable reaction to one domain event. The outbox relay delivers each event
+ * at-least-once to every subscriber of its name, awaiting `handle`; a throw
+ * schedules a retry of THIS subscriber only. `handle` must therefore be
+ * idempotent (or tolerate a repeat). `id` is stable (e.g.
+ * "notifications.meetupConfirmed") — it is what the relay records as delivered,
+ * so renaming it re-delivers pending events.
+ */
+export interface Subscriber<K extends DomainEventName = DomainEventName> {
+  event: K;
+  handle: (payload: DomainEventMap[K], ctx: SubscriberContext) => Promise<void>;
+  id: string;
+}
+
+/**
+ * A subscriber for any event: a distributive union, so each element keeps its
+ * own `event` ↔ `payload` pairing inside a heterogeneous list.
+ */
+export type AnySubscriber = {
+  [K in DomainEventName]: Subscriber<K>;
+}[DomainEventName];
+
+/** Every subscriber the relay dispatches to, in registration order. */
+export type SubscriberMap = readonly AnySubscriber[];

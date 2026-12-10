@@ -13,6 +13,20 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      # Real Postgres for the one test pg-mem cannot cover (transaction
+      # rollback of state + outbox rows): commit-and-emit.pg.test.ts.
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: pg
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       # Packages validate env at import time. CI needs placeholder values only;
       # backend tests also fill these in test-preload.ts.
@@ -39,6 +53,8 @@ jobs:
         run: bun run check-types
       - name: Test (backend packages)
         run: bun run test
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:pg@localhost:5432/postgres
       - name: Test (native)
         run: bun run --cwd apps/native test
       - name: Test (web)

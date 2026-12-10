@@ -1,49 +1,84 @@
-import type { EventEmitter } from "node:events";
+import type {
+  DomainEventMap,
+  DomainEventName,
+} from "@sip-and-speak/contracts/events";
 import type { Db } from "@sip-and-speak/db";
 import { db } from "@sip-and-speak/db";
-import { domainEvents } from "./domain-events";
+import { outboxEvent } from "@sip-and-speak/db/schema/platform";
+import { outboxRelay } from "./outbox/relay";
 
 /**
- * A domain event captured during a unit of work. Buffered while the
- * transaction is open and emitted only after it commits, so listeners never
- * observe state that was rolled back.
+ * A domain event captured during a unit of work. Written to the outbox inside
+ * the transaction, so it exists iff the state change that produced it
+ * committed.
  */
 export interface BufferedEvent {
   name: string;
   payload: Record<string, unknown>;
 }
 
+/** Build a `BufferedEvent` whose payload is checked against its event name. */
+export function domainEvent<K extends DomainEventName>(
+  name: K,
+  payload: DomainEventMap[K]
+): BufferedEvent {
+  return { name, payload: { ...payload } };
+}
+
 /** The Drizzle transaction handle, derived from the db's own `transaction` type. */
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /**
- * Run `work` inside a single DB transaction, then emit its domain events only
- * after the transaction commits.
+ * Run `work` inside a single DB transaction and record its domain events in the
+ * transactional outbox (`outbox_event`) in that same transaction.
  *
- * This is the one seam where the persist-then-emit ritual lives. Before it,
- * every mutation wrote with the ambient `db` (autocommit) and then called
- * `emit()` by hand — so a crash between the write and the emit left state
- * persisted with its event lost, and a mutation that wrote twice was not
- * atomic. Callers now hand back their rows plus the events to fire; the seam
- * guarantees:
+ * This is the one seam where the persist-then-publish ritual lives. Callers
+ * hand back their result plus the events to publish; the seam guarantees:
  *
  *   - all writes in `work` commit or roll back together (atomicity), and
- *   - a rolled-back transaction emits nothing (state and events never diverge).
+ *   - the events commit or roll back with them — a committed state change
+ *     always has its events, a rolled-back one never does.
  *
- * It is also the single place a durable outbox or per-listener isolation would
- * later slot in, without touching any caller.
+ * Delivery is the relay's job (`outbox/relay.ts`): after the commit we only
+ * nudge it (`outboxRelay.kick()`) for low latency; subscribers run outside the
+ * request, at-least-once, with retries.
  */
-export async function commitAndEmit<T>(
-  work: (tx: Tx) => Promise<{ result: T; events: BufferedEvent[] }>
+export function commitAndEmit<T>(work: UnitOfWork<T>): Promise<T> {
+  return commitAndEmitOn(db, work);
+}
+
+export type UnitOfWork<T> = (
+  tx: Tx
+) => Promise<{ result: T; events: BufferedEvent[] }>;
+
+/**
+ * `commitAndEmit` against an explicit database. Exists so the real-Postgres
+ * test can prove the rollback guarantee without swapping the global `db`.
+ */
+export async function commitAndEmitOn<T>(
+  database: Db,
+  work: UnitOfWork<T>
 ): Promise<T> {
-  const { result, events } = await db.transaction(async (tx) => work(tx));
+  const { result, hasEvents } = await database.transaction(async (tx) => {
+    const { result: value, events } = await work(tx);
+    if (events.length > 0) {
+      // Postgres `now()` is frozen for the whole transaction, so stamp each
+      // event 1 ms apart: the relay orders by `occurred_at` and must keep a
+      // unit of work's events in the order they were buffered.
+      const base = Date.now();
+      await tx.insert(outboxEvent).values(
+        events.map((e, i) => ({
+          name: e.name,
+          payload: e.payload,
+          occurredAt: new Date(base + i),
+        }))
+      );
+    }
+    return { result: value, hasEvents: events.length > 0 };
+  });
 
-  // Emit only after the commit. We route through the base EventEmitter to dodge
-  // the typed-emitter's per-event generic — payloads are already fully built.
-  const emitter = domainEvents as unknown as EventEmitter;
-  for (const e of events) {
-    emitter.emit(e.name, e.payload);
+  if (hasEvents) {
+    outboxRelay.kick();
   }
-
   return result;
 }

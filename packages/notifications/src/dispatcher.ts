@@ -1,15 +1,26 @@
 /**
- * Wires domain events to push notifications.
- * Fire-and-forget: errors are logged in the dispatcher, never thrown to callers.
+ * Push-notification subscribers for the outbox relay.
+ *
+ * `notificationSubscribers` is plain data typed with @sip-and-speak/contracts
+ * only — this package never imports api. apps/server hands the list to the
+ * relay, which awaits each handler and retries it on a throw.
+ *
+ * Idempotency: delivery is at-least-once and pushes are not deduplicated. A
+ * push repeats only if a handler succeeded but its success was not recorded
+ * (relay crash, or a handler outliving its lease) — acceptable for now.
+ * `dispatch` logs and swallows push-transport failures, so a handler throws
+ * (and is retried) only when loading device tokens fails, i.e. before any push
+ * went out.
  *
  * NOTE: moderation cascades live in @sip-and-speak/api/contexts/moderation/handlers.ts.
- * That handler emits ProposalsCancelledByCascade with peer IDs after cancelling proposals;
- * this dispatcher subscribes to that event rather than re-querying the DB.
+ * They record ProposalsCancelledByCascade with peer IDs after cancelling proposals;
+ * this package subscribes to that event rather than re-querying the DB.
  */
 
-import { domainEvents } from "@sip-and-speak/api/domain-events";
 import type {
   ConversationOpenedEvent,
+  DomainEventMap,
+  DomainEventName,
   MatchRequestAcceptedEvent,
   MatchRequestDeclinedEvent,
   MatchRequestSentEvent,
@@ -31,6 +42,8 @@ import type {
   StudentRemovedEvent,
   StudentSuspendedEvent,
   StudentWarnedEvent,
+  Subscriber,
+  SubscriberMap,
   SuspensionLiftedEvent,
 } from "@sip-and-speak/contracts/events";
 import {
@@ -198,98 +211,74 @@ async function handleProposalsCancelledByCascade(
   await dispatch(buildProposalCancelledRecipes(event.peerIds));
 }
 
-const inFlight = new Set<Promise<unknown>>();
-
-/** Keep a handle on every running handler so callers can await them. */
-function track(work: Promise<unknown>): void {
-  inFlight.add(work);
-  work.finally(() => inFlight.delete(work)).catch(() => undefined);
+/** A subscriber with a stable `notifications.<id>` id. */
+function on<K extends DomainEventName>(
+  event: K,
+  id: string,
+  handle: (payload: DomainEventMap[K]) => Promise<void>
+): Subscriber<K> {
+  return { id: `notifications.${id}`, event, handle };
 }
 
-/**
- * Resolves when every notification handler started so far has finished.
- * Tests await this instead of sleeping, so no handler outlives its test.
- */
-export async function settleNotifications(): Promise<void> {
-  if (inFlight.size === 0) {
-    return;
-  }
-  await Promise.allSettled([...inFlight]);
-  // Handlers may have started more work while we waited — drain again.
-  await settleNotifications();
-}
-
-interface Registration {
-  fn: (event: never) => void;
-  name: string;
-}
-let registrations: Registration[] = [];
-
-function listen<K extends Parameters<typeof domainEvents.on>[0]>(
-  name: K,
-  fn: Parameters<typeof domainEvents.on<K>>[1]
-): void {
-  domainEvents.on(name, fn);
-  registrations.push({ name, fn: fn as (event: never) => void });
-}
-
-/** Removes the listeners that registerNotificationHandlers added. */
-export function unregisterNotificationHandlers(): void {
-  for (const { name, fn } of registrations) {
-    domainEvents.off(name as never, fn as never);
-  }
-  registrations = [];
-}
-
-/**
- * Subscribes the push handlers. Idempotent: a second call replaces the first
- * registration, so no event is delivered twice.
- */
-export function registerNotificationHandlers(): void {
-  unregisterNotificationHandlers();
-  listen("MatchRequestSent", (event) => track(handleMatchRequestSent(event)));
-  listen("MatchRequestAccepted", (event) =>
-    track(handleMatchRequestAccepted(event))
-  );
-  listen("MatchRequestDeclined", (event) =>
-    track(handleMatchRequestDeclined(event))
-  );
-  listen("MeetupProposed", (event) => track(handleMeetupProposed(event)));
-  listen("MeetupConfirmed", (event) => track(handleMeetupConfirmed(event)));
-  listen("MeetupCounterProposed", (event) =>
-    track(handleMeetupCounterProposed(event))
-  );
-  listen("MeetupDeclined", (event) => track(handleMeetupDeclined(event)));
-  listen("MeetupCancelled", (event) => track(handleMeetupCancelled(event)));
-  listen("MeetupRescheduleProposed", (event) =>
-    track(handleMeetupRescheduleProposed(event))
-  );
-  listen("MeetupRescheduled", (event) => track(handleMeetupRescheduled(event)));
-  listen("MeetupRescheduleDeclined", (event) =>
-    track(handleMeetupRescheduleDeclined(event))
-  );
-  listen("SipAndSpeakMomentCompleted", (event) =>
-    track(handleSipAndSpeakMomentCompleted(event))
-  );
-  listen("MeetupNotAttended", (event) => track(handleMeetupNotAttended(event)));
-  listen("MessagingOptInPrompted", (event) =>
-    track(handleMessagingOptInPrompted(event))
-  );
-  listen("MessagingNudgeNeeded", (event) => track(handleMessagingNudge(event)));
-  listen("ConversationOpened", (event) =>
-    track(handleConversationOpened(event))
-  );
-  listen("MessagingDeclineOutcome", (event) =>
-    track(handleMessagingDeclineOutcome(event))
-  );
-  listen("MessageSent", (event) => track(handleMessageSent(event)));
-  listen("StudentWarned", (event) => track(handleStudentWarned(event)));
-  listen("StudentSuspended", (event) =>
-    track(handleStudentSuspendedNotify(event))
-  );
-  listen("SuspensionLifted", (event) => track(handleSuspensionLifted(event)));
-  listen("StudentRemoved", (event) => track(handleStudentRemovedNotify(event)));
-  listen("ProposalsCancelledByCascade", (event) =>
-    track(handleProposalsCancelledByCascade(event))
-  );
-}
+/** Every push-notification reaction, for the outbox relay. */
+export const notificationSubscribers: SubscriberMap = [
+  on("MatchRequestSent", "matchRequestSent", handleMatchRequestSent),
+  on(
+    "MatchRequestAccepted",
+    "matchRequestAccepted",
+    handleMatchRequestAccepted
+  ),
+  on(
+    "MatchRequestDeclined",
+    "matchRequestDeclined",
+    handleMatchRequestDeclined
+  ),
+  on("MeetupProposed", "meetupProposed", handleMeetupProposed),
+  on("MeetupConfirmed", "meetupConfirmed", handleMeetupConfirmed),
+  on(
+    "MeetupCounterProposed",
+    "meetupCounterProposed",
+    handleMeetupCounterProposed
+  ),
+  on("MeetupDeclined", "meetupDeclined", handleMeetupDeclined),
+  on("MeetupCancelled", "meetupCancelled", handleMeetupCancelled),
+  on(
+    "MeetupRescheduleProposed",
+    "meetupRescheduleProposed",
+    handleMeetupRescheduleProposed
+  ),
+  on("MeetupRescheduled", "meetupRescheduled", handleMeetupRescheduled),
+  on(
+    "MeetupRescheduleDeclined",
+    "meetupRescheduleDeclined",
+    handleMeetupRescheduleDeclined
+  ),
+  on(
+    "SipAndSpeakMomentCompleted",
+    "sipAndSpeakMomentCompleted",
+    handleSipAndSpeakMomentCompleted
+  ),
+  on("MeetupNotAttended", "meetupNotAttended", handleMeetupNotAttended),
+  on(
+    "MessagingOptInPrompted",
+    "messagingOptInPrompted",
+    handleMessagingOptInPrompted
+  ),
+  on("MessagingNudgeNeeded", "messagingNudgeNeeded", handleMessagingNudge),
+  on("ConversationOpened", "conversationOpened", handleConversationOpened),
+  on(
+    "MessagingDeclineOutcome",
+    "messagingDeclineOutcome",
+    handleMessagingDeclineOutcome
+  ),
+  on("MessageSent", "messageSent", handleMessageSent),
+  on("StudentWarned", "studentWarned", handleStudentWarned),
+  on("StudentSuspended", "studentSuspended", handleStudentSuspendedNotify),
+  on("SuspensionLifted", "suspensionLifted", handleSuspensionLifted),
+  on("StudentRemoved", "studentRemoved", handleStudentRemovedNotify),
+  on(
+    "ProposalsCancelledByCascade",
+    "proposalsCancelledByCascade",
+    handleProposalsCancelledByCascade
+  ),
+];

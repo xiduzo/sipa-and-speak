@@ -58,8 +58,10 @@ to the Meetup aggregate in its first iteration.
 via **pg-mem**, applies the production migrations from the drizzle journal,
 and replaces `@sip-and-speak/db` with the test DB at import time, so router
 code uses it transparently. Helpers: `resetDb()` (restore the
-post-migration snapshot), `captureEvents()` (subscribe to `domainEvents`),
-`buildSessionContext(userId)` (produce a fake tRPC context).
+post-migration snapshot), `captureEvents()` (a live view of the events
+recorded in the outbox since the call), `drainOutbox(subscribers)` (deliver
+due outbox rows to the given subscribers, as the relay would, until nothing is
+left), `buildSessionContext(userId)` (produce a fake tRPC context).
 
 ### MatchRequest aggregate
 
@@ -105,11 +107,76 @@ translates it into a `TRPCError` with the matching code.
 ### Unit of work (`commitAndEmit`)
 
 `packages/api/src/unit-of-work.ts`. The single seam where persistence and
-event emission happen together: it runs a transition's writes in one
-transaction and emits the buffered domain events only after the transaction
-commits, so a rolled-back transition emits nothing. Both the Meetup and
-Matching routers persist through it. (The transactional rollback of the writes
-themselves is a Postgres guarantee; pg-mem does not emulate it — see ADR-0002.)
+domain events happen together: it runs a transition's writes in one
+transaction and inserts one **Outbox** row per buffered event in that same
+transaction, so an event exists iff its state change committed. After the
+commit it only nudges the **Relay** (`outboxRelay.kick()`); it never calls a
+subscriber itself. Every mutation that records an event goes through it —
+there is no other way to publish one. `domainEvent(name, payload)` builds a
+buffered event checked against `DomainEventMap`. (The transactional rollback is
+a Postgres guarantee pg-mem does not emulate — see ADR-0002; it is proven
+against real Postgres in `outbox/__tests__/commit-and-emit.pg.test.ts`, which
+runs when `TEST_DATABASE_URL` is set, as in CI.)
+
+### Outbox
+
+Table `outbox_event` (`packages/db/src/schema/platform.ts`). One row per
+recorded domain event: `name`, `payload` (jsonb — `Date`s become ISO strings
+and are revived on delivery), and the delivery bookkeeping — `available_at`
+(next attempt), `locked_until` (claim lease), `attempts`, `delivered_to`
+(subscriber ids that already succeeded), `processed_at`, `last_error`,
+`dead_at` (dead letter). It is also the durable audit trail of every domain
+event, including events no subscriber listens to yet.
+
+Events kept without a subscriber (deliberately — each records a distinct fact
+and is queryable in the outbox): `LanguageProfileUpdated`,
+`InterestProfileUpdated`, `ProfileCompleted` (onboarding submitted / matching
+eligible), `StudentProfileCompleted` and `StudentProfileUpdated` (identity
+name+surname set for the first time / changed — a different fact from
+`ProfileCompleted`, so not a duplicate), `MeetupWithdrawn` and
+`AttendanceReported` (the job runner will subscribe), `MessagingAccepted`,
+`MessagingDeclined`, `StudentFlagged`. No event was removed: none duplicates
+another event's fact.
+
+### Relay
+
+`packages/api/src/outbox/relay.ts`. Delivers outbox rows to **Subscribers**.
+`drainOnce` claims due rows with a time-boxed lease (an `UPDATE … WHERE id IN
+(due rows) AND <still claimable> RETURNING`, not `SKIP LOCKED`, so pg-mem runs
+the same code), then runs each subscriber not yet in `delivered_to`,
+sequentially and awaited. All succeed → `processed_at`. Any fail → successes
+are recorded, `attempts + 1`, retry after `2^attempts` s (capped at 10 min);
+after 8 attempts the row is parked with `dead_at` and logged as
+`[outbox] dead`. Delivery is **at-least-once**: a crash between a subscriber's
+success and its bookkeeping re-runs it after the lease expires. `startRelay`
+polls (1 s) and drains on `kick()`; drains never overlap. It runs in-process in
+apps/server for now; a worker role will own it later.
+
+### Subscriber
+
+`Subscriber<K>` (type in `@sip-and-speak/contracts/events`): `{ id, event,
+handle(payload, { eventId }) }` — a durable reaction to one event. `id` is
+stable (`"notifications.meetupConfirmed"`, `"moderation.suspendConversations"`)
+because the relay records it in `delivered_to`; renaming one re-delivers
+pending events. Subscribers are plain data with no registration side effects:
+`moderationSubscribers` (api) and `notificationSubscribers` (notifications,
+which imports contracts, never api — enforced by the
+`notifications-never-imports-api` dependency-cruiser rule). apps/server passes
+both lists to `createEventBus` (`outbox/bus.ts`, rejects duplicate ids) and
+`startRelay`.
+
+A subscriber must be idempotent or tolerate a repeat:
+
+- **Moderation cascades** are status transitions filtered on the _from_ state,
+  so a repeat changes nothing and records no event; each also re-checks the
+  Student's current status, so a late retry cannot undo a later moderation
+  action (e.g. a StudentSuspended retry after the suspension was lifted).
+  Each cascade writes through `commitAndEmit`, so cancelling proposals and
+  recording `ProposalsCancelledByCascade` commit together.
+- **Notifications** accept at-least-once: a push can repeat in the rare
+  crash/lease-expiry case. `dispatch` logs and swallows push-transport
+  failures, so a notification subscriber only throws (and is retried) when
+  loading device tokens fails — before anything was sent.
 
 ### Meetup read model
 
@@ -291,8 +358,9 @@ at runtime. Modules (also subpath exports):
   `interestLabel`.
 - `languages` — `PROFICIENCY_LEVELS`, `LEARNING_PROFICIENCY_LEVELS`, and the
   language → flag / 2-letter code / native-name lookups.
-- `events` — every domain event payload and `DomainEventMap`. The typed
-  `domainEvents` emitter itself stays in `packages/api/src/domain-events.ts`.
+- `events` — every domain event payload, `DomainEventMap` (name → payload) and
+  the `Subscriber` / `SubscriberMap` types, so notifications can react to
+  events without importing api. The outbox and relay themselves live in api.
 - `push` — `PUSH_TYPES`, `PushType` and the `PushData` union that types each
   push's `data` payload (builders use `satisfies PushData`; native tap routing
   switches over it exhaustively).

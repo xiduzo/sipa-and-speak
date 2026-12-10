@@ -17,8 +17,9 @@ import { meetup } from "@sip-and-speak/db/schema/scheduling";
 import { TRPCError } from "@trpc/server";
 import { and, eq, inArray, ne, or } from "drizzle-orm";
 import { z } from "zod";
-import { domainEvents } from "../../domain-events";
 import { protectedProcedure, router } from "../../index";
+import type { BufferedEvent, Tx } from "../../unit-of-work";
+import { commitAndEmit, domainEvent } from "../../unit-of-work";
 import type { OnboardingSnapshot } from "./onboarding-progression";
 import {
   OnboardingProgression,
@@ -154,15 +155,18 @@ function assertNoNativeSpokenLearningConflict(
   );
 }
 
-async function syncMatchingEligibility(userId: string): Promise<boolean> {
+async function syncMatchingEligibility(
+  tx: Tx,
+  userId: string
+): Promise<boolean> {
   // The aggregate only needs language/interest counts here — identity is
   // already enforced elsewhere — so build a minimal snapshot.
   const [languages, interests] = await Promise.all([
-    db
+    tx
       .select({ type: userLanguage.type })
       .from(userLanguage)
       .where(eq(userLanguage.userId, userId)),
-    db
+    tx
       .select({ id: userInterest.id })
       .from(userInterest)
       .where(eq(userInterest.userId, userId))
@@ -182,7 +186,7 @@ async function syncMatchingEligibility(userId: string): Promise<boolean> {
   };
   const isEligible = OnboardingProgression.evaluate(snapshot).matchingEligible;
 
-  await db
+  await tx
     .update(languageProfile)
     .set({ onboardingComplete: isEligible })
     .where(eq(languageProfile.userId, userId));
@@ -208,26 +212,16 @@ async function syncMatchingEligibility(userId: string): Promise<boolean> {
  *
  * Exported for integration testing.
  */
-export async function softDeleteAccount(userId: string): Promise<void> {
+export function softDeleteAccount(userId: string): Promise<void> {
   const now = new Date();
 
-  // 1. Cancel in-progress meetups and collect the affected partners.
-  const activeMeetups = await db
-    .select({
-      id: meetup.id,
-      proposerId: meetup.proposerId,
-      receiverId: meetup.receiverId,
-    })
-    .from(meetup)
-    .where(
-      and(
-        or(eq(meetup.proposerId, userId), eq(meetup.receiverId, userId)),
-        inArray(meetup.status, ["pending", "confirmed"])
-      )
-    );
+  // One transaction: a crash half-way must never leave a scrubbed user with
+  // live meetups, or cancelled meetups without the partners' cascade event.
+  return commitAndEmit(async (tx) => {
+    const events: BufferedEvent[] = [];
 
-  if (activeMeetups.length > 0) {
-    await db
+    // 1. Cancel in-progress meetups and collect the affected partners.
+    const cancelled = await tx
       .update(meetup)
       .set({ status: "cancelled" })
       .where(
@@ -235,60 +229,71 @@ export async function softDeleteAccount(userId: string): Promise<void> {
           or(eq(meetup.proposerId, userId), eq(meetup.receiverId, userId)),
           inArray(meetup.status, ["pending", "confirmed"])
         )
+      )
+      .returning({
+        proposerId: meetup.proposerId,
+        receiverId: meetup.receiverId,
+      });
+
+    if (cancelled.length > 0) {
+      const peerIds = [
+        ...new Set(
+          cancelled.map((m) =>
+            m.proposerId === userId ? m.receiverId : m.proposerId
+          )
+        ),
+      ];
+      events.push(
+        domainEvent("ProposalsCancelledByCascade", {
+          targetId: userId,
+          peerIds,
+        })
+      );
+    }
+
+    // 2. Close any open conversations — history stays, but they become read-only.
+    await tx
+      .update(conversation)
+      .set({ status: "closed" })
+      .where(
+        and(
+          or(
+            eq(conversation.user1Id, userId),
+            eq(conversation.user2Id, userId)
+          ),
+          eq(conversation.status, "open")
+        )
       );
 
-    const peerIds = [
-      ...new Set(
-        activeMeetups.map((m) =>
-          m.proposerId === userId ? m.receiverId : m.proposerId
-        )
-      ),
-    ];
-    domainEvents.emit("ProposalsCancelledByCascade", {
-      targetId: userId,
-      peerIds,
-    });
-  }
+    // 3. Drop out of the matching pool.
+    await tx
+      .update(languageProfile)
+      .set({ onboardingComplete: false })
+      .where(eq(languageProfile.userId, userId));
 
-  // 2. Close any open conversations — history stays, but they become read-only.
-  await db
-    .update(conversation)
-    .set({ status: "closed" })
-    .where(
-      and(
-        or(eq(conversation.user1Id, userId), eq(conversation.user2Id, userId)),
-        eq(conversation.status, "open")
-      )
-    );
+    // 4. Scrub PII and mark soft-deleted. The email is anonymized but kept
+    //    unique (the column has a unique constraint) so the original address
+    //    can later re-register.
+    await tx
+      .update(user)
+      .set({
+        deletedAt: now,
+        studentStatus: "removed",
+        name: "Deleted user",
+        surname: null,
+        image: null,
+        email: `deleted+${userId}@deleted.invalid`,
+        emailVerified: false,
+      })
+      .where(eq(user.id, userId));
 
-  // 3. Drop out of the matching pool.
-  await db
-    .update(languageProfile)
-    .set({ onboardingComplete: false })
-    .where(eq(languageProfile.userId, userId));
+    // 5. Revoke all access for the account.
+    await tx.delete(session).where(eq(session.userId, userId));
+    await tx.delete(account).where(eq(account.userId, userId));
+    await tx.delete(userDeviceToken).where(eq(userDeviceToken.userId, userId));
 
-  // 4. Scrub PII and mark soft-deleted. The email is anonymized but kept unique
-  //    (the column has a unique constraint) so the original address can later
-  //    re-register.
-  await db
-    .update(user)
-    .set({
-      deletedAt: now,
-      studentStatus: "removed",
-      name: "Deleted user",
-      surname: null,
-      image: null,
-      email: `deleted+${userId}@deleted.invalid`,
-      emailVerified: false,
-    })
-    .where(eq(user.id, userId));
-
-  // 5. Revoke all access for the account.
-  await Promise.all([
-    db.delete(session).where(eq(session.userId, userId)),
-    db.delete(account).where(eq(account.userId, userId)),
-    db.delete(userDeviceToken).where(eq(userDeviceToken.userId, userId)),
-  ]);
+    return { result: undefined, events };
+  });
 }
 
 const setIdentityProfileInput = z.object({
@@ -300,39 +305,40 @@ const setIdentityProfileInput = z.object({
 export const profileRouter = router({
   setIdentityProfile: protectedProcedure
     .input(setIdentityProfileInput)
-    .mutation(async ({ ctx, input }) => {
+    .mutation(({ ctx, input }) => {
       const userId = ctx.session.user.id;
 
-      const existing = await db
-        .select({ surname: user.surname })
-        .from(user)
-        .where(eq(user.id, userId))
-        .limit(1);
+      return commitAndEmit(async (tx) => {
+        const existing = await tx
+          .select({ surname: user.surname })
+          .from(user)
+          .where(eq(user.id, userId))
+          .limit(1);
 
-      const previousSurname = existing[0]?.surname ?? null;
+        const previousSurname = existing[0]?.surname ?? null;
 
-      await db
-        .update(user)
-        .set({
-          name: input.name,
-          surname: input.surname,
-          image: input.imageUrl ?? null,
-        })
-        .where(eq(user.id, userId));
+        await tx
+          .update(user)
+          .set({
+            name: input.name,
+            surname: input.surname,
+            image: input.imageUrl ?? null,
+          })
+          .where(eq(user.id, userId));
 
-      if (previousSurname === null) {
-        domainEvents.emit("StudentProfileCompleted", {
-          userId,
-          completedAt: new Date(),
-        });
-      } else {
-        domainEvents.emit("StudentProfileUpdated", {
-          userId,
-          updatedAt: new Date(),
-        });
-      }
+        const event =
+          previousSurname === null
+            ? domainEvent("StudentProfileCompleted", {
+                userId,
+                completedAt: new Date(),
+              })
+            : domainEvent("StudentProfileUpdated", {
+                userId,
+                updatedAt: new Date(),
+              });
 
-      return { success: true };
+        return { result: { success: true }, events: [event] };
+      });
     }),
 
   // Read assembly lives in the Identity read model (mirrors the Meetup read
@@ -343,7 +349,7 @@ export const profileRouter = router({
 
   upsertProfile: protectedProcedure
     .input(upsertProfileInput)
-    .mutation(async ({ ctx, input }) => {
+    .mutation(({ ctx, input }) => {
       const userId = ctx.session.user.id;
 
       assertNoNativeSpokenLearningConflict(
@@ -351,7 +357,7 @@ export const profileRouter = router({
         input.learningLanguages
       );
 
-      await db.transaction(async (tx) => {
+      return commitAndEmit(async (tx) => {
         // Upsert language profile
         const existing = await tx.query.languageProfile.findFirst({
           where: eq(languageProfile.userId, userId),
@@ -414,19 +420,22 @@ export const profileRouter = router({
             }))
           );
         }
-      });
 
-      domainEvents.emit("LanguageProfileUpdated", {
-        userId,
-        changedAt: new Date(),
+        return {
+          result: { success: true },
+          events: [
+            domainEvent("LanguageProfileUpdated", {
+              userId,
+              changedAt: new Date(),
+            }),
+          ],
+        };
       });
-
-      return { success: true };
     }),
 
   savePartialProfile: protectedProcedure
     .input(partialProfileInput)
-    .mutation(async ({ ctx, input }) => {
+    .mutation(({ ctx, input }) => {
       const userId = ctx.session.user.id;
 
       if (input.spokenLanguages && input.learningLanguages) {
@@ -436,7 +445,7 @@ export const profileRouter = router({
         );
       }
 
-      await db.transaction(async (tx) => {
+      return commitAndEmit(async (tx) => {
         // Upsert language profile (without setting onboardingComplete)
         const existing = await tx.query.languageProfile.findFirst({
           where: eq(languageProfile.userId, userId),
@@ -495,16 +504,22 @@ export const profileRouter = router({
             );
           }
         }
+
+        const languagesChanged = Boolean(
+          input.spokenLanguages || input.learningLanguages
+        );
+        return {
+          result: { success: true },
+          events: languagesChanged
+            ? [
+                domainEvent("LanguageProfileUpdated", {
+                  userId,
+                  changedAt: new Date(),
+                }),
+              ]
+            : [],
+        };
       });
-
-      if (input.spokenLanguages || input.learningLanguages) {
-        domainEvents.emit("LanguageProfileUpdated", {
-          userId,
-          changedAt: new Date(),
-        });
-      }
-
-      return { success: true };
     }),
 
   getOnboardingStatus: protectedProcedure.query(async ({ ctx }) => {
@@ -544,25 +559,30 @@ export const profileRouter = router({
 
     const wasAlreadyEligible = existing?.onboardingComplete ?? false;
 
-    if (existing) {
-      await db
-        .update(languageProfile)
-        .set({ onboardingComplete: true })
-        .where(eq(languageProfile.userId, userId));
-    } else {
-      await db
-        .insert(languageProfile)
-        .values({ userId, onboardingComplete: true });
-    }
+    return commitAndEmit(async (tx) => {
+      if (existing) {
+        await tx
+          .update(languageProfile)
+          .set({ onboardingComplete: true })
+          .where(eq(languageProfile.userId, userId));
+      } else {
+        await tx
+          .insert(languageProfile)
+          .values({ userId, onboardingComplete: true });
+      }
 
-    if (!wasAlreadyEligible) {
-      domainEvents.emit("ProfileCompleted", {
-        userId,
-        completedAt: new Date(),
-      });
-    }
-
-    return { success: true };
+      return {
+        result: { success: true },
+        events: wasAlreadyEligible
+          ? []
+          : [
+              domainEvent("ProfileCompleted", {
+                userId,
+                completedAt: new Date(),
+              }),
+            ],
+      };
+    });
   }),
 
   upsertLanguage: protectedProcedure
@@ -598,34 +618,23 @@ export const profileRouter = router({
         }
       }
 
-      if (input.type === "spoken" && input.proficiency === "native") {
-        // Auto-remove from learning to enforce the constraint
-        await db
-          .delete(userLanguage)
-          .where(
-            and(
-              eq(userLanguage.userId, userId),
-              eq(userLanguage.language, input.language),
-              eq(userLanguage.type, "learning")
-            )
-          );
-      }
+      return commitAndEmit(async (tx) => {
+        if (input.type === "spoken" && input.proficiency === "native") {
+          // Auto-remove from learning to enforce the constraint
+          await tx
+            .delete(userLanguage)
+            .where(
+              and(
+                eq(userLanguage.userId, userId),
+                eq(userLanguage.language, input.language),
+                eq(userLanguage.type, "learning")
+              )
+            );
+        }
 
-      const existing = await db
-        .select()
-        .from(userLanguage)
-        .where(
-          and(
-            eq(userLanguage.userId, userId),
-            eq(userLanguage.language, input.language),
-            eq(userLanguage.type, input.type)
-          )
-        );
-
-      if (existing.length > 0) {
-        await db
-          .update(userLanguage)
-          .set({ proficiency: input.proficiency ?? null })
+        const existing = await tx
+          .select()
+          .from(userLanguage)
           .where(
             and(
               eq(userLanguage.userId, userId),
@@ -633,22 +642,38 @@ export const profileRouter = router({
               eq(userLanguage.type, input.type)
             )
           );
-      } else {
-        await db.insert(userLanguage).values({
-          userId,
-          language: input.language,
-          type: input.type,
-          proficiency: input.proficiency ?? null,
-        });
-      }
 
-      await syncMatchingEligibility(userId);
-      domainEvents.emit("LanguageProfileUpdated", {
-        userId,
-        changedAt: new Date(),
+        if (existing.length > 0) {
+          await tx
+            .update(userLanguage)
+            .set({ proficiency: input.proficiency ?? null })
+            .where(
+              and(
+                eq(userLanguage.userId, userId),
+                eq(userLanguage.language, input.language),
+                eq(userLanguage.type, input.type)
+              )
+            );
+        } else {
+          await tx.insert(userLanguage).values({
+            userId,
+            language: input.language,
+            type: input.type,
+            proficiency: input.proficiency ?? null,
+          });
+        }
+
+        await syncMatchingEligibility(tx, userId);
+        return {
+          result: { success: true },
+          events: [
+            domainEvent("LanguageProfileUpdated", {
+              userId,
+              changedAt: new Date(),
+            }),
+          ],
+        };
       });
-
-      return { success: true };
     }),
 
   removeLanguage: protectedProcedure
@@ -686,62 +711,72 @@ export const profileRouter = router({
         );
       }
 
-      await db
-        .delete(userLanguage)
-        .where(
-          and(
-            eq(userLanguage.userId, userId),
-            eq(userLanguage.language, input.language),
-            eq(userLanguage.type, input.type)
-          )
-        );
+      return commitAndEmit(async (tx) => {
+        await tx
+          .delete(userLanguage)
+          .where(
+            and(
+              eq(userLanguage.userId, userId),
+              eq(userLanguage.language, input.language),
+              eq(userLanguage.type, input.type)
+            )
+          );
 
-      await syncMatchingEligibility(userId);
-      domainEvents.emit("LanguageProfileUpdated", {
-        userId,
-        changedAt: new Date(),
+        await syncMatchingEligibility(tx, userId);
+        return {
+          result: { success: true },
+          events: [
+            domainEvent("LanguageProfileUpdated", {
+              userId,
+              changedAt: new Date(),
+            }),
+          ],
+        };
       });
-
-      return { success: true };
     }),
 
   toggleInterest: protectedProcedure
     .input(z.object({ interest: interestEnum }))
-    .mutation(async ({ ctx, input }) => {
+    .mutation(({ ctx, input }) => {
       const userId = ctx.session.user.id;
 
-      const existing = await db
-        .select()
-        .from(userInterest)
-        .where(
-          and(
-            eq(userInterest.userId, userId),
-            eq(userInterest.interest, input.interest)
-          )
-        );
-
-      if (existing.length > 0) {
-        await db
-          .delete(userInterest)
+      return commitAndEmit(async (tx) => {
+        const existing = await tx
+          .select()
+          .from(userInterest)
           .where(
             and(
               eq(userInterest.userId, userId),
               eq(userInterest.interest, input.interest)
             )
           );
-      } else {
-        await db
-          .insert(userInterest)
-          .values({ userId, interest: input.interest });
-      }
 
-      await syncMatchingEligibility(userId);
-      domainEvents.emit("InterestProfileUpdated", {
-        userId,
-        changedAt: new Date(),
+        if (existing.length > 0) {
+          await tx
+            .delete(userInterest)
+            .where(
+              and(
+                eq(userInterest.userId, userId),
+                eq(userInterest.interest, input.interest)
+              )
+            );
+        } else {
+          await tx
+            .insert(userInterest)
+            .values({ userId, interest: input.interest });
+        }
+
+        await syncMatchingEligibility(tx, userId);
+        return {
+          result: { success: true },
+          events: [
+            domainEvent("InterestProfileUpdated", {
+              userId,
+              changedAt: new Date(),
+            }),
+          ],
+        };
       });
-
-      return { success: true };
     }),
 
   registerDeviceToken: protectedProcedure

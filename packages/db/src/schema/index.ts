@@ -4,5 +4,6 @@ export * from "./conversation";
 export * from "./identity";
 export * from "./matching";
 export * from "./moderation";
+export * from "./platform";
 export * from "./relations";
 export * from "./scheduling";
