@@ -6,3 +6,4 @@ export {
   getMessagingStateForMeetups,
   type MeetupMessagingState,
 } from "./queries";
+export { authoredMessagesPurger } from "./retention";

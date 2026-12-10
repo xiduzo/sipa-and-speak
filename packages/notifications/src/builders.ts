@@ -1,14 +1,18 @@
 import type {
+  AttendancePromptDueEvent,
   ConversationOpenedEvent,
   MatchRequestAcceptedEvent,
   MatchRequestDeclinedEvent,
+  MatchRequestExpiredEvent,
   MatchRequestSentEvent,
   MeetupCancelledEvent,
   MeetupConfirmedEvent,
   MeetupCounterProposedEvent,
   MeetupDeclinedEvent,
+  MeetupExpiredEvent,
   MeetupNotAttendedEvent,
   MeetupProposedEvent,
+  MeetupReminderDueEvent,
   MeetupRescheduleDeclinedEvent,
   MeetupRescheduledEvent,
   MeetupRescheduleProposedEvent,
@@ -440,4 +444,67 @@ export function buildProposalCancelledRecipes(peerIds: string[]): Recipe[] {
     body: "Your meetup proposal has been cancelled.",
     data: { type: "proposal_cancelled" } satisfies PushData,
   }));
+}
+
+// ── Time-based pushes (job handlers record the events) ─────────────────────────
+
+export function buildMeetupReminderRecipes(
+  event: MeetupReminderDueEvent
+): Recipe[] {
+  const body = `Tomorrow: ${event.venueName} · ${event.date} at ${event.time}`;
+  const data = {
+    meetupId: event.meetupId,
+    type: "meetup_reminder",
+  } satisfies PushData;
+  return [event.studentAId, event.studentBId].map((recipientId) => ({
+    recipientId,
+    title: "Your meetup is coming up ☕",
+    body,
+    data,
+  }));
+}
+
+export function buildAttendancePromptRecipes(
+  event: AttendancePromptDueEvent
+): Recipe[] {
+  const data = {
+    meetupId: event.meetupId,
+    type: "meetup_attendance_prompt",
+  } satisfies PushData;
+  return event.studentIds.map((recipientId) => ({
+    recipientId,
+    title: "How did your meetup go?",
+    body: "Let us know whether you met — it only takes a tap",
+    data,
+  }));
+}
+
+export function buildMeetupExpiredRecipes(event: MeetupExpiredEvent): Recipe[] {
+  return [
+    {
+      recipientId: event.proposerId,
+      title: "Your meetup proposal expired",
+      body: "Your partner did not answer in time — you can propose again",
+      data: {
+        meetupId: event.meetupId,
+        type: "meetup_proposal_expired",
+      } satisfies PushData,
+    },
+  ];
+}
+
+export function buildMatchRequestExpiredRecipes(
+  event: MatchRequestExpiredEvent
+): Recipe[] {
+  return [
+    {
+      recipientId: event.requesterId,
+      title: "Your match request expired",
+      body: "No answer this time — there are more Students to meet",
+      data: {
+        matchRequestId: event.matchRequestId,
+        type: "match_request_expired",
+      } satisfies PushData,
+    },
+  ];
 }

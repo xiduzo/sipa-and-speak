@@ -23,13 +23,14 @@ import type { Db } from "@sip-and-speak/db";
 import * as schema from "@sip-and-speak/db/schema";
 import { outboxEvent } from "@sip-and-speak/db/schema/platform";
 import { venue } from "@sip-and-speak/db/schema/scheduling";
+import { sleep } from "bun";
 import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import { commitAndEmitOn, domainEvent } from "../../unit-of-work";
 import { createEventBus } from "../bus";
-import { drainOnce } from "../relay";
+import { drainOnce, OUTBOX_CHANNEL } from "../relay";
 
 const url = process.env.TEST_DATABASE_URL;
 const MIGRATIONS_DIR = join(import.meta.dir, "../../../../db/src/migrations");
@@ -155,5 +156,28 @@ describe.skipIf(!url)("commitAndEmit on real Postgres", () => {
     const [row] = await db.select().from(outboxEvent);
     expect(row?.deliveredTo).toEqual(["test.pg"]);
     expect(row?.processedAt).toBeInstanceOf(Date);
+  });
+
+  it("NOTIFYs the outbox channel on commit, never on rollback", async () => {
+    const listener = new pg.Client({ connectionString: url });
+    await listener.connect();
+    const notes: string[] = [];
+    listener.on("notification", (n) => notes.push(n.channel));
+    await listener.query(`LISTEN ${listener.escapeIdentifier(OUTBOX_CHANNEL)}`);
+    try {
+      await expect(
+        commitAndEmitOn(db, () => {
+          throw new Error("boom");
+        })
+      ).rejects.toThrow("boom");
+      await commitAndEmitOn(db, async () => ({
+        result: undefined,
+        events: [warned("f-notify")],
+      }));
+      await sleep(200);
+      expect(notes).toEqual([OUTBOX_CHANNEL]);
+    } finally {
+      await listener.end();
+    }
   });
 });

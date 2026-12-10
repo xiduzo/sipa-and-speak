@@ -15,10 +15,16 @@
  *   (none) ──send──▶ pending ──accept──▶ accepted  (+ creates a StudentMatch)
  *                       │   ╲decline────▶ declined
  *                       │    ╲withdraw──▶ (row hard-deleted)
+ *                       │     ╲expire───▶ expired   (no answer in time; job)
  *                    accepted ──unmatch─▶ voided    (+ drops the StudentMatch)
  */
 
-export type MatchRequestStatus = "pending" | "accepted" | "declined" | "voided";
+export type MatchRequestStatus =
+  | "pending"
+  | "accepted"
+  | "declined"
+  | "voided"
+  | "expired";
 
 export interface MatchRequestSnapshot {
   id: string;
@@ -43,7 +49,8 @@ export interface CreateMatch {
 export type MatchRequestEventName =
   | "MatchRequestSent"
   | "MatchRequestAccepted"
-  | "MatchRequestDeclined";
+  | "MatchRequestDeclined"
+  | "MatchRequestExpired";
 
 export interface DomainEventToEmit {
   name: MatchRequestEventName;
@@ -254,5 +261,33 @@ export const MatchRequest = {
       );
     }
     return { voidRequest: true, events: [] };
+  },
+  /**
+   * Expire a request the receiver never answered (matching.expireRequest job).
+   * Returns null when the request is no longer pending — answered or withdrawn
+   * since the job was scheduled — so a stale job does nothing. Like a
+   * declined request, an expired one may be re-sent.
+   */
+  expire(
+    state: MatchRequestSnapshot,
+    args: { now: Date }
+  ): { state: MatchRequestSnapshot; events: DomainEventToEmit[] } | null {
+    if (state.status !== "pending") {
+      return null;
+    }
+    return {
+      state: { ...state, status: "expired" },
+      events: [
+        {
+          name: "MatchRequestExpired",
+          payload: {
+            matchRequestId: state.id,
+            requesterId: state.requesterId,
+            receiverId: state.receiverId,
+            expiredAt: args.now,
+          },
+        },
+      ],
+    };
   },
 };

@@ -9,12 +9,13 @@
  */
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import type { DeliveryTicket, NotificationDelivery } from "../delivery";
-import { setDelivery } from "../delivery";
+import { DeliveryError, setDelivery } from "../delivery";
 import { InMemoryDelivery } from "../in-memory-delivery";
 import { InMemoryTokenStore } from "../in-memory-token-store";
 import type { Recipe, TokenRow } from "../recipe";
 import {
   dispatch,
+  resetSentLedger,
   setTokenStore,
   staleTokenIds,
   toDeliveryMessages,
@@ -144,6 +145,7 @@ describe("dispatch", () => {
   beforeEach(() => {
     delivery.reset();
     store.reset();
+    resetSentLedger();
     setDelivery(delivery);
     setTokenStore(store);
   });
@@ -197,12 +199,17 @@ describe("dispatch", () => {
     expect(store.removed).toHaveLength(0);
   });
 
-  it("swallows delivery errors so callers never see a rejection", async () => {
+  it("logs and swallows a non-transient delivery failure", async () => {
     const errorSpy = spyOn(console, "error").mockImplementation(
       () => undefined
     );
     const failing: NotificationDelivery = {
-      send: () => Promise.reject(new Error("network down")),
+      send: () =>
+        Promise.reject(
+          new DeliveryError("Expo push request failed: 400", {
+            transient: false,
+          })
+        ),
     };
     setDelivery(failing);
     store.set("u1", [{ id: "tok-1", token: "ExponentPushToken[a]" }]);
@@ -214,6 +221,70 @@ describe("dispatch", () => {
     expect(errorSpy).toHaveBeenCalled();
 
     errorSpy.mockRestore();
+  });
+
+  it("throws on a transient failure so the outbox relay retries", async () => {
+    const warnSpy = spyOn(console, "warn").mockImplementation(() => undefined);
+    setDelivery({
+      send: () =>
+        Promise.reject(
+          new DeliveryError("Expo push request failed: 503", {
+            transient: true,
+          })
+        ),
+    });
+    store.set("u1", [{ id: "tok-1", token: "ExponentPushToken[a]" }]);
+
+    await expect(
+      dispatch([{ recipientId: "u1", title: "T", body: "B" }])
+    ).rejects.toBeInstanceOf(DeliveryError);
+
+    warnSpy.mockRestore();
+  });
+
+  it("a retry of the same event re-sends only what did not go out", async () => {
+    const warnSpy = spyOn(console, "warn").mockImplementation(() => undefined);
+    store.set("u1", [{ id: "tok-1", token: "ExponentPushToken[a]" }]);
+    store.set("u2", [{ id: "tok-2", token: "ExponentPushToken[b]" }]);
+    const recipes: Recipe[] = [
+      { recipientId: "u1", title: "T", body: "u1" },
+      { recipientId: "u2", title: "T", body: "u2" },
+    ];
+    const attempts: string[][] = [];
+    // First attempt: the first message is accepted, then the transport fails.
+    setDelivery({
+      send: (messages) => {
+        attempts.push(messages.map((m) => m.to));
+        return Promise.reject(
+          new DeliveryError("Expo push request failed: 502", {
+            transient: true,
+            tickets: [{ status: "ok", id: "t-1" }],
+          })
+        );
+      },
+    });
+    await expect(dispatch(recipes, { eventId: "evt-1" })).rejects.toThrow();
+
+    setDelivery(delivery);
+    await dispatch(recipes, { eventId: "evt-1" });
+
+    expect(attempts).toEqual([
+      ["ExponentPushToken[a]", "ExponentPushToken[b]"],
+    ]);
+    expect(delivery.sent.map((batch) => batch.map((m) => m.to))).toEqual([
+      ["ExponentPushToken[b]"],
+    ]);
+    warnSpy.mockRestore();
+  });
+
+  it("without an eventId every call sends everything", async () => {
+    store.set("u1", [{ id: "tok-1", token: "ExponentPushToken[a]" }]);
+    const recipes: Recipe[] = [{ recipientId: "u1", title: "T", body: "B" }];
+
+    await dispatch(recipes);
+    await dispatch(recipes);
+
+    expect(delivery.sent).toHaveLength(2);
   });
 
   afterEach(() => {

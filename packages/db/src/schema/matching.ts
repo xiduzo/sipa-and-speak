@@ -13,8 +13,10 @@ export const matchRequest = pgTable(
     receiverId: text("receiver_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    // "expired": a pending request the receiver did not answer in time
+    // (matching.expireRequest job). Like "declined", it may be re-sent.
     status: text("status", {
-      enum: ["pending", "accepted", "declined", "voided"],
+      enum: ["pending", "accepted", "declined", "voided", "expired"],
     })
       .notNull()
       .default("pending"),

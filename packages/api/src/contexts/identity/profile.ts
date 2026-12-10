@@ -215,9 +215,10 @@ async function syncMatchingEligibility(
  *
  * Exported for integration testing.
  */
-export function softDeleteAccount(userId: string): Promise<void> {
-  const now = new Date();
-
+export function softDeleteAccount(
+  userId: string,
+  now: Date = new Date()
+): Promise<void> {
   return commitAndEmit(async (tx) => {
     // 1. Drop out of the matching pool.
     await tx

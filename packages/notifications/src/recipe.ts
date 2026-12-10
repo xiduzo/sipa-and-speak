@@ -1,5 +1,9 @@
+import type { Db } from "@sip-and-speak/db";
+import { userDeviceToken } from "@sip-and-speak/db/schema/identity";
+import { inArray } from "drizzle-orm";
 import type { DeliveryMessage, DeliveryTicket } from "./delivery";
-import { getDelivery } from "./delivery";
+import { DeliveryError, getDelivery } from "./delivery";
+import { SentLedger } from "./sent-ledger";
 
 export interface Recipe {
   body: string;
@@ -74,31 +78,16 @@ export interface TokenStore {
   removeStale: (tokenIds: string[]) => Promise<void>;
 }
 
-async function loadDbDeps() {
-  const [{ eq }, { db }, { userDeviceToken }] = await Promise.all([
-    import("drizzle-orm"),
-    import("@sip-and-speak/db"),
-    import("@sip-and-speak/db/schema/identity"),
-  ]);
-  return { eq, db, userDeviceToken };
-}
-type DbDeps = Awaited<ReturnType<typeof loadDbDeps>>;
-
 /**
- * Default DB-backed token store. The `@sip-and-speak/db` (and drizzle) imports
- * are deferred to call time so that merely importing this module does not pull
- * in the env-validated DB client — letting tests inject a fake store without
- * mocking `@sip-and-speak/db`.
+ * DB-backed token store. The composition root (apps/server compose.ts) builds
+ * it with the process's db client and installs it with `setTokenStore`;
+ * nothing here touches the database or env at import time.
  */
 export class DbTokenStore implements TokenStore {
-  private depsPromise: Promise<DbDeps> | undefined;
+  private readonly db: Db;
 
-  /** Lazily load (once) the DB modules this store needs. */
-  private deps(): Promise<DbDeps> {
-    if (!this.depsPromise) {
-      this.depsPromise = loadDbDeps();
-    }
-    return this.depsPromise;
+  constructor(database: Db) {
+    this.db = database;
   }
 
   async load(recipientIds: string[]): Promise<Map<string, TokenRow[]>> {
@@ -106,18 +95,19 @@ export class DbTokenStore implements TokenStore {
     if (recipientIds.length === 0) {
       return map;
     }
-    const { eq, db, userDeviceToken } = await this.deps();
-    const results = await Promise.all(
-      recipientIds.map(async (uid) => {
-        const rows = await db
-          .select({ id: userDeviceToken.id, token: userDeviceToken.token })
-          .from(userDeviceToken)
-          .where(eq(userDeviceToken.userId, uid));
-        return [uid, rows] as const;
+    const rows = await this.db
+      .select({
+        id: userDeviceToken.id,
+        token: userDeviceToken.token,
+        userId: userDeviceToken.userId,
       })
-    );
-    for (const [uid, rows] of results) {
-      map.set(uid, rows);
+      .from(userDeviceToken)
+      .where(inArray(userDeviceToken.userId, recipientIds));
+    for (const uid of recipientIds) {
+      map.set(uid, []);
+    }
+    for (const row of rows) {
+      map.get(row.userId)?.push({ id: row.id, token: row.token });
     }
     return map;
   }
@@ -126,12 +116,9 @@ export class DbTokenStore implements TokenStore {
     if (tokenIds.length === 0) {
       return;
     }
-    const { eq, db, userDeviceToken } = await this.deps();
-    await Promise.all(
-      tokenIds.map((id) =>
-        db.delete(userDeviceToken).where(eq(userDeviceToken.id, id))
-      )
-    );
+    await this.db
+      .delete(userDeviceToken)
+      .where(inArray(userDeviceToken.id, tokenIds));
   }
 }
 
@@ -139,7 +126,9 @@ let currentTokenStore: TokenStore | undefined;
 
 export function getTokenStore(): TokenStore {
   if (!currentTokenStore) {
-    currentTokenStore = new DbTokenStore();
+    throw new Error(
+      "[push] no token store: the composition root must call setTokenStore(new DbTokenStore(db))"
+    );
   }
   return currentTokenStore;
 }
@@ -148,39 +137,113 @@ export function setTokenStore(store: TokenStore): void {
   currentTokenStore = store;
 }
 
+// ── Retry dedupe ──────────────────────────────────────────────────────────────
+
+const sentLedger = new SentLedger();
+
+/** Test seam: forget every remembered send. */
+export function resetSentLedger(): void {
+  sentLedger.clear();
+}
+
 // ── Orchestrator ────────────────────────────────────────────────────────────────
 
-export async function dispatch(recipes: Recipe[]): Promise<void> {
+export interface DispatchOptions {
+  /** The outbox event being delivered; enables retry dedupe (`SentLedger`). */
+  eventId?: string;
+}
+
+/**
+ * Send `recipes` to every device of every recipient.
+ *
+ * Failure semantics (the outbox relay retries a subscriber that throws):
+ *   - transient transport failure (network error, Expo 5xx or 429) → THROWS,
+ *     after recording what already went out, so the retry skips it;
+ *   - any other transport failure (e.g. a 400) → logged, not retried;
+ *   - per-ticket `DeviceNotRegistered` → the token is pruned, no throw;
+ *   - other per-ticket errors → logged.
+ */
+export async function dispatch(
+  recipes: Recipe[],
+  options: DispatchOptions = {}
+): Promise<void> {
   if (recipes.length === 0) {
     return;
   }
   const recipientIds = [...new Set(recipes.map((r) => r.recipientId))];
-  const tokensByRecipient = await getTokenStore().load(recipientIds);
+  const store = getTokenStore();
+  const tokensByRecipient = await store.load(recipientIds);
 
-  const { messages, tokenIds } = toDeliveryMessages(recipes, tokensByRecipient);
+  const all = toDeliveryMessages(recipes, tokensByRecipient);
   const untargeted = recipientIds.filter(
     (id) => (tokensByRecipient.get(id) ?? []).length === 0
   );
   if (untargeted.length > 0) {
     console.info("[push] no device token for recipients", untargeted);
   }
-  if (messages.length === 0) {
+
+  // A message's identity across retries: its token plus its position among
+  // that token's messages (one event can address a token more than once).
+  const seen = new Map<string, number>();
+  const keys = all.tokenIds.map((tokenId) => {
+    const n = seen.get(tokenId) ?? 0;
+    seen.set(tokenId, n + 1);
+    return `${tokenId}#${n}`;
+  });
+  const now = Date.now();
+  const already = options.eventId
+    ? sentLedger.sentKeys(options.eventId, now)
+    : new Set<string>();
+  const pending = all.messages
+    .map((message, i) => ({
+      message,
+      tokenId: all.tokenIds[i] ?? "",
+      key: keys[i] ?? "",
+    }))
+    .filter((m) => !already.has(m.key));
+  if (pending.length === 0) {
     return;
   }
 
+  const settle = async (tickets: DeliveryTicket[]): Promise<void> => {
+    const accepted = pending.slice(0, tickets.length);
+    if (options.eventId) {
+      sentLedger.record(
+        options.eventId,
+        accepted.map((m) => m.key),
+        now
+      );
+    }
+    const stale = staleTokenIds(
+      tickets,
+      accepted.map((m) => m.tokenId)
+    );
+    if (stale.length > 0) {
+      await store.removeStale(stale);
+    }
+  };
+
   try {
-    const tickets = await getDelivery().send(messages);
+    const tickets = await getDelivery().send(pending.map((m) => m.message));
     console.info("[push] sent", {
-      messages: messages.length,
+      messages: pending.length,
       errors: tickets
         .filter((t) => t.status === "error")
         .map((t) => t.details?.error ?? t.message),
     });
-    const stale = staleTokenIds(tickets, tokenIds);
-    if (stale.length > 0) {
-      await getTokenStore().removeStale(stale);
-    }
+    await settle(tickets);
   } catch (err) {
+    if (err instanceof DeliveryError) {
+      await settle(err.tickets);
+      if (err.transient) {
+        console.warn("[push] transient delivery failure, will retry", {
+          eventId: options.eventId,
+          sentBeforeFailure: err.tickets.length,
+          error: err.message,
+        });
+        throw err;
+      }
+    }
     console.error("[push] delivery failed", err);
   }
 }

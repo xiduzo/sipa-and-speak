@@ -22,6 +22,15 @@ export const user = pgTable("user", {
   // the row is retained (so history/joins survive) but PII is scrubbed, the user
   // is excluded from matching, and meetup actions against them are rejected.
   deletedAt: timestamp("deleted_at"),
+  // Authorization role. Set server-side only (Better-Auth additionalField with
+  // `input: false`); MODERATOR_EMAILS bootstraps moderators at startup
+  // (`ensureModeratorRoles`) and never demotes.
+  role: text("role", { enum: ["student", "moderator"] })
+    .notNull()
+    .default("student"),
+  // Retention (identity.retention job): when the personal data of a
+  // soft-deleted account was hard-purged. Null until then.
+  purgedAt: timestamp("purged_at"),
 });
 
 export const session = pgTable(

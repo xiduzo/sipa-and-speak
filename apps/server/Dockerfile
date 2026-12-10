@@ -19,6 +19,9 @@ WORKDIR /app/apps/server
 ENV NODE_ENV=production
 EXPOSE 3000
 
-# Run migrations then start the server
-CMD ["sh", "-c", "bun run ../../packages/db/src/migrate.ts && bun run start"]
+# One image. ROLE=all (default) serves the API and runs the worker in one
+# process, and MIGRATE_ON_BOOT=true (default) migrates first: the current
+# single-service deploy keeps working unchanged. To split into api + worker
+# services, follow docs/runbooks/deploy-roles.md.
+CMD ["bun", "run", "src/main.ts"]
 
