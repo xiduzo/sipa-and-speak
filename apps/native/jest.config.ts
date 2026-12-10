@@ -8,6 +8,7 @@ const config: Config = {
   ],
   moduleNameMapper: {
     "\\.css$": "<rootDir>/jest-mocks/style-mock.ts",
+    "^@/shared/auth-client$": "<rootDir>/jest-mocks/auth-client.ts",
     "^@/(.*)$": "<rootDir>/$1",
     "^react-native-reanimated$":
       "<rootDir>/jest-mocks/react-native-reanimated.ts",

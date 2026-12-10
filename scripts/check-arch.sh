@@ -42,4 +42,26 @@ if [ -n "$offenders" ]; then
 else
   echo "✔ pg-boss is imported only behind the job port"
 fi
+
+# Native: cache invalidation lives in each feature's keys.ts. A mutation calls
+# invalidate<Feature>(); it never builds query keys for invalidateQueries itself.
+echo "▸ native: invalidateQueries only in features/*/keys.ts"
+if grep -rn "invalidateQueries(" apps/native --include='*.ts' --include='*.tsx' \
+  --exclude-dir=node_modules --exclude-dir=__tests__ --exclude-dir=jest-mocks |
+  grep -vE '^apps/native/features/[^/]+/keys\.ts:'; then
+  echo "✘ call a feature's invalidate helper (features/<feature>/keys.ts) instead"
+  status=1
+else
+  echo "✔ ok"
+fi
+
+# Native: no type folders at the app root; code lives in features/ or shared/.
+echo "▸ native: no horizontal folders"
+if find apps/native/components apps/native/hooks apps/native/utils \
+  apps/native/lib apps/native/contexts -type f 2>/dev/null | grep .; then
+  echo "✘ move these files into a feature (features/<name>/) or shared/"
+  status=1
+else
+  echo "✔ ok"
+fi
 exit $status

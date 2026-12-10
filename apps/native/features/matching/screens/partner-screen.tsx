@@ -1,0 +1,307 @@
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { Spinner } from "heroui-native";
+import { useEffect, useState } from "react";
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { FlagUserModal } from "@/features/matching/components/flag-user-modal";
+import { invalidateMatchWith } from "@/features/matching/keys";
+import { profileSections } from "@/features/profile";
+import { colors } from "@/shared/colors";
+import { queryClient, trpc } from "@/shared/trpc";
+import { Avatar } from "@/shared/ui/avatar";
+import { Container } from "@/shared/ui/container";
+import {
+  BORDER,
+  GOLD,
+  MUTED,
+  PartnerComments,
+  PartnerProfileSections,
+  WARM_BROWN,
+} from "../components/partner-profile-parts";
+
+/** "3 sips · 4.5★" — null when there is nothing to show. */
+function sipsAndRatingLabel(
+  sipCount: number,
+  averageRating: number | null
+): string | null {
+  const parts: string[] = [];
+  if (sipCount > 0) {
+    parts.push(`${sipCount} ${sipCount === 1 ? "sip" : "sips"}`);
+  }
+  if (averageRating !== null) {
+    parts.push(`${averageRating}★`);
+  }
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
+function isNotFoundError(error: unknown): boolean {
+  return (
+    (error as { data?: { code?: string } } | null)?.data?.code === "NOT_FOUND"
+  );
+}
+
+export default function PartnerProfileScreen() {
+  // matchRequestId present = opened from an incoming request (handled inline on
+  // the Matches tab); in that context we suppress the matched-only actions.
+  const { id, matchRequestId } = useLocalSearchParams<{
+    id: string;
+    matchRequestId?: string;
+  }>();
+  const router = useRouter();
+
+  const [reportVisible, setReportVisible] = useState(false);
+
+  const profileQuery = useQuery(
+    trpc.matching.getPartnerProfile.queryOptions({ userId: id })
+  );
+
+  const commentsQuery = useQuery(
+    trpc.profile.getCandidateComments.queryOptions({ candidateUserId: id })
+  );
+
+  // #10 — relationship status drives the footer actions (matched → propose/unmatch).
+  // `isMatched` comes from the bidirectional studentMatch record, so it's true
+  // for both buddies regardless of who sent the original request.
+  const statusQuery = useQuery(
+    trpc.matching.getMatchRequestStatus.queryOptions({ candidateUserId: id })
+  );
+
+  const unmatchMutation = useMutation(
+    trpc.matching.unmatch.mutationOptions({
+      onSuccess: () => {
+        invalidateMatchWith(queryClient, id);
+        router.back();
+      },
+      onError: (e) =>
+        Alert.alert(
+          "Couldn't unmatch",
+          (e as { message?: string }).message ?? "Try again later."
+        ),
+    })
+  );
+
+  useEffect(() => {
+    if (profileQuery.error && isNotFoundError(profileQuery.error)) {
+      router.back();
+    }
+  }, [profileQuery.error, router]);
+
+  if (profileQuery.status === "pending") {
+    return (
+      <Container isScrollable={false}>
+        <View className="flex-1 items-center justify-center">
+          <Spinner />
+        </View>
+      </Container>
+    );
+  }
+
+  if (profileQuery.isError) {
+    return (
+      <Container isScrollable={false}>
+        <View className="flex-1 items-center justify-center px-6">
+          <Text className="text-foreground text-center text-lg font-semibold">
+            This profile is no longer available
+          </Text>
+          <Text className="text-muted-foreground mt-2 text-center">
+            The candidate may have left the platform.
+          </Text>
+        </View>
+      </Container>
+    );
+  }
+
+  const profile = profileQuery.data;
+  const comments = commentsQuery.data ?? [];
+  const sections = profileSections(profile);
+  const statsLabel = sipsAndRatingLabel(
+    profile.sipCount,
+    profile.averageRating
+  );
+
+  // Show matched-only actions only when actually matched and not in the
+  // incoming-request context.
+  const isMatched = !matchRequestId && (statusQuery.data?.isMatched ?? false);
+
+  function openPropose() {
+    router.push({
+      pathname: "/propose-meetup",
+      params: { partnerId: id, partnerName: profile.name },
+    });
+  }
+
+  function confirmUnmatch() {
+    Alert.alert(
+      "Unmatch?",
+      "You'll both be removed from each other's matches and won't be suggested again. This can't be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Unmatch",
+          style: "destructive",
+          onPress: () => unmatchMutation.mutate({ partnerId: id }),
+        },
+      ]
+    );
+  }
+
+  return (
+    <Container isScrollable={false}>
+      {/* Custom header */}
+      <View className="flex-row items-center justify-between px-5 pt-4 pb-2">
+        <TouchableOpacity hitSlop={12} onPress={() => router.back()}>
+          <Text className="font-manrope" style={{ color: MUTED, fontSize: 14 }}>
+            ← back
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity hitSlop={12} onPress={() => setReportVisible(true)}>
+          <Text className="font-manrope" style={{ color: MUTED, fontSize: 14 }}>
+            ⊏ safety
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingBottom: 32,
+          paddingTop: 8,
+        }}
+      >
+        {/* Avatar */}
+        <View className="mb-5 items-center">
+          <View
+            style={{
+              borderWidth: 2,
+              borderColor: WARM_BROWN,
+              borderRadius: 60,
+              padding: 3,
+              marginBottom: 16,
+            }}
+          >
+            <Avatar
+              color={WARM_BROWN}
+              fontSize={40}
+              image={profile.image}
+              imageTestID="profile-photo"
+              name={profile.name}
+              placeholderTestID="profile-photo-placeholder"
+              single
+              size={104}
+              tone="#E2C5BD"
+            />
+          </View>
+
+          {/* Name + age */}
+          <Text
+            className="font-jakarta"
+            style={{ fontSize: 28, color: WARM_BROWN, fontStyle: "italic" }}
+            testID="profile-name"
+          >
+            {typeof profile.age === "number"
+              ? `${profile.name}, ${profile.age}`
+              : profile.name}
+          </Text>
+
+          {/* University */}
+          {profile.university ? (
+            <Text
+              className="font-manrope mt-1"
+              style={{ color: MUTED, fontSize: 14 }}
+            >
+              {profile.university}
+            </Text>
+          ) : null}
+
+          {/* Sips + rating chip */}
+          {statsLabel ? (
+            <View
+              className="mt-3 rounded-full px-4 py-1.5"
+              style={{ backgroundColor: GOLD }}
+            >
+              <Text
+                className="font-manrope-semi text-sm"
+                style={{ color: WARM_BROWN }}
+              >
+                {statsLabel}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
+        {/* Bio card */}
+        <PartnerProfileSections bio={profile.bio} sections={sections} />
+
+        <PartnerComments comments={comments} />
+      </ScrollView>
+
+      {/* #10 — matched buddies can propose a meet-up or unmatch */}
+      {isMatched ? (
+        <View
+          style={{
+            paddingHorizontal: 20,
+            paddingTop: 12,
+            paddingBottom: 8,
+            borderTopWidth: 1,
+            borderTopColor: BORDER,
+            gap: 8,
+          }}
+          testID="matched-actions"
+        >
+          <Pressable
+            onPress={openPropose}
+            style={{
+              height: 52,
+              borderRadius: 26,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: GOLD,
+            }}
+            testID="propose-meetup-button"
+          >
+            <Text
+              className="font-manrope-bold"
+              style={{ color: WARM_BROWN, fontSize: 16 }}
+            >
+              Propose a meet-up →
+            </Text>
+          </Pressable>
+          <Pressable
+            disabled={unmatchMutation.isPending}
+            onPress={confirmUnmatch}
+            style={{
+              alignItems: "center",
+              paddingVertical: 10,
+              opacity: unmatchMutation.isPending ? 0.5 : 1,
+            }}
+            testID="unmatch-button"
+          >
+            <Text
+              className="font-manrope text-[13px]"
+              style={{
+                color: colors.destructiveLink,
+                textDecorationLine: "underline",
+              }}
+            >
+              {unmatchMutation.isPending ? "Unmatching…" : "Unmatch"}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      <FlagUserModal
+        onDismiss={() => setReportVisible(false)}
+        targetId={id}
+        targetName={profile.name}
+        visible={reportVisible}
+      />
+    </Container>
+  );
+}

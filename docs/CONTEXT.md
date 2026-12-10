@@ -369,7 +369,7 @@ read side.
 
 ### Onboarding wizard gates
 
-Client-side, `apps/native/utils/onboarding-flow.ts`. The onboarding wizard
+Client-side, `apps/native/features/onboarding/onboarding-flow.ts`. The onboarding wizard
 requires **3–7 interests** (plus ≥1 spoken and ≥1 learning language) to finish
 — deliberately STRICTER than the server's matching-eligibility rule (≥1
 interest, owned by OnboardingProgression). The server stays the source of truth
@@ -383,20 +383,20 @@ display labels for the server's `user_interest` enum slugs) and flags in
 
 The onboarding wizard is split into three layers so each is testable on its own:
 
-1. **Pure rules** — `apps/native/utils/onboarding-flow.ts` (the gates above,
+1. **Pure rules** — `apps/native/features/onboarding/onboarding-flow.ts` (the gates above,
    `validateOnboardingStep`, `isOnboardingStepComplete`) — no React.
-2. **Headless view-model** — `apps/native/hooks/use-onboarding-flow.ts`
+2. **Headless view-model** — `apps/native/features/onboarding/use-onboarding-flow.ts`
    (`useOnboardingFlow`). Owns the step state and per-step advance gates, the
    identity pre-fill / jump-to-step-3 initialisation, the session reset, and
    the mutation cascades — `setIdentityProfile`, finish's
    `upsertProfile` + invalidate + `onFinished`, the header-Skip
    `savePartialProfile` + `onSkipped` — and returns a small view-model.
    Driven directly with `renderHook`.
-3. **Presentation** — `apps/native/components/onboarding-wizard.tsx`
+3. **Presentation** — `apps/native/features/onboarding/components/onboarding-wizard.tsx`
    (`OnboardingWizardBody`, `GoldButton`): pure JSX over the hook. BOTH wizard
    surfaces render it: the standalone screen (`app/index.tsx` — routing,
    always-visible partial-save Skip, gold level blocks) and the overlay
-   `OnboardingModal` (`components/onboarding-modal.tsx` — `Modal` chrome,
+   `OnboardingModal` (`features/onboarding/onboarding-modal.tsx` — `Modal` chrome,
    visibility rule incl. the 2-step identity-only run, step-2-only Skip, dark
    level blocks). Only chrome and genuinely different affordances live in the
    surfaces.
@@ -471,20 +471,22 @@ two pure transforms and two adapters:
 
 The client meetup flow is split into three layers so each is testable on its own:
 
-1. **Pure rules** — `apps/native/utils/meetup-flow.ts`. Transition/validation/date
+1. **Pure rules** — `apps/native/features/meetups/meetup-flow.ts`. Transition/validation/date
    helpers for propose / counter-propose / reschedule
    (`validateProposedScheduledAt`, `validateScheduledAt`, `buildSuggestions`,
    `freeSlotsFor`, `pickProposedScheduledAt`, `isValidTimeFormat`) — no React.
-2. **Headless view-models** — `apps/native/hooks/use-meetup-flow.ts`
-   (`useProposeFlow`, `useRespondFlow`, `useRescheduleFlow`). Each owns the
+2. **Headless view-models** — `apps/native/features/meetups/use-meetup-flow.ts`
+   (`useProposeFlow`), `use-respond-flow.ts` (`useRespondFlow`) and
+   `use-reschedule-flow.ts` (`useRescheduleFlow`). Each owns the
    flow's state, tRPC queries, and the mutation cascades — which queries
    invalidate, which `Alert` fires, dismiss-vs-confirm, the decline branch on
    `canCounterPropose`, the counter pre-fill — and returns a small view-model.
    Driven directly with `renderHook`, so the orchestration is tested without
    rendering the modal.
-3. **Presentation** — `apps/native/components/meetup-flow-modal.tsx`. Pure JSX
-   over the hooks (plus the `GoldButton` / `ErrorBanner` / `VenuePicker`
-   sub-components).
+3. **Presentation** — `apps/native/features/meetups/components/meetup-flow-modal.tsx`
+   picks one of `propose-content.tsx`, `respond-content.tsx` or
+   `reschedule-content.tsx`. Pure JSX over the hooks (plus `ErrorBanner` /
+   `VenuePicker` in `meetup-flow-ui.tsx` and the shared `GoldButton`).
 
 Server-driven rules (`canCounterPropose`, round limits, available slots) stay
 server-owned; the hooks only orchestrate the client calls and the local
@@ -492,16 +494,18 @@ date/slot math. Mirrors `onboarding-flow.ts`.
 
 ### Profile presentation module
 
-Client-side, `apps/native/utils/profile-presentation.ts` + the single
-`apps/native/components/avatar.tsx`. Owns how a person is _shown_:
+Client-side, `apps/native/features/profile/profile-presentation.ts`,
+`apps/native/shared/ui/avatar-presentation.ts` and the single
+`apps/native/shared/ui/avatar.tsx`. Owns how a person is _shown_:
 
-- `avatarTone(seed)` / `initials(name)` / `firstInitial(name)` — the
+- `avatarTone(seed)` / `initials(name)` / `firstInitial(name)`
+  (`avatar-presentation.ts`, domain-free so every feature can use it) — the
   deterministic pastel tone + initials derivation that was copy-pasted across
   the Matches, Chats, Home, partner-profile and card surfaces.
 - `profileSections(profile)` — the Speaks/Learning/Topics view data
   (flag emoji, human label, proficiency detail, stable key) for
   `getPartnerProfile`-shaped data. Interest slugs are mapped to labels here,
-  once; screens own only chip styling. Consumed by `partner/[id]`,
+  once; screens own only chip styling. Exported from `@/features/profile`; consumed by the partner screen,
   `candidate-card`, and `match-card`.
 - `Avatar` — one photo-or-initials circle; per-screen size/palette/testID
   differences are props, not forks.
@@ -514,14 +518,14 @@ two clients (`@sip-and-speak/api` is only type-imported client-side).
 ### Chats & Meetups list projections
 
 Pure row → view-data projections, extracted from JSX (mirrors
-`components/home/home-state.ts` and the meetup-flow view-model split):
+`features/home/home-state.ts` and the meetup-flow view-model split):
 
-- `apps/native/utils/meetup-card-status.ts` — `meetupCardStatus(row)` turns a
+- `apps/native/features/meetups/meetup-card-status.ts` — `meetupCardStatus(row)` turns a
   confirmed-meetup row (`isPast`/`hasReported`/`myAttendance`/
   `reschedulePending`/`rescheduleIsFromMe`) into the card's status pill
   (label + tone) and reschedule affordances (label, disabled,
   partner-proposed flag). Used by the Meetups tab and `hero-confirmed`.
-- `apps/native/utils/chat-list.ts` — the `ChatEntry` discriminated union as
+- `apps/native/features/chat/chat-list.ts` — the `ChatEntry` discriminated union as
   served by `chat.listEntries`, `conversationSubtitle(phase, partnerName)`
   (the six locked-conversation phases → subtitle copy), and
   `chatListCounts(entries)`. Used by the Chats tab and the locked-chat screen.
@@ -552,7 +556,70 @@ What never goes in: runtime dependencies (no zod, drizzle, env, node builtins
 or other workspace packages — enforced by the `contracts-is-a-leaf`
 dependency-cruiser rule) and server-only logic, which stays in api. Response
 shapes are not copied here either: clients infer them from `AppRouter` via
-`RouterOutputs` in their `utils/trpc.ts`. Both client tsconfigs enable
+`RouterOutputs` in their tRPC client module (`apps/native/shared/trpc.ts`,
+`apps/web/src/utils/trpc.ts`). Both client tsconfigs enable
 `noUncheckedIndexedAccess` like the server, because they compile the router
 source with their own options and would otherwise infer non-null types for
 `rows[0] ?? null` lookups.
+
+### Native app layout (vertical slices)
+
+`apps/native` is sliced by feature, not by file type. There are no
+`components/`, `hooks/`, `utils/`, `lib/` or `contexts/` folders.
+
+```
+apps/native/
+  app/        expo-router route files only. Each re-exports a screen from a
+              feature's index.ts (`export { HomeScreen as default } from
+              "@/features/home"`). _layout files compose providers and guards.
+  features/   one folder per feature; names follow the server contexts
+    auth/          enrolment (email OTP) + AuthGuard
+    onboarding/    the first-profile wizard (identity)
+    profile/       my profile tab, profile presentation (identity)
+    matching/      match deck, requests, my matches, partner profile
+    meetups/       propose / respond / reschedule, confirmed list (scheduling)
+    chat/          inbox, threads, locked chats (conversation)
+    practice/      conversation-starter cards (conversation-practice)
+    home/          the hero carousel
+  push/       device-token registration, tap routing (`routeForNotification`),
+              foreground refresh (`invalidateForPush`), in-app push modals
+  shared/     domain-free code used by two or more features: tRPC client, auth
+              client, dates, colors, theme, Sentry, ui/ primitives (Avatar,
+              GoldButton, Container, LanguagePickerModal, tokens)
+```
+
+A feature folder holds `index.ts` (its public API), `screens/`,
+`components/`, hooks (`use-*.ts`), pure view-model modules, `keys.ts`, and its
+tests in `__tests__/`.
+
+**Feature keys (`keys.ts`).** Each feature that owns server data exports its
+cache invalidation helpers: `invalidateMatching`, `invalidateMatchWith`,
+`invalidateMeetups` (+ `invalidateConfirmedMeetups`, `invalidatePendingMeetups`,
+`invalidateMeetupLists`, `invalidateProposalSent`,
+`invalidateProposalAnswered`), `invalidateChat` (+ `invalidateChatList`,
+`invalidateConversation`, `invalidateLockedChat`), `invalidateProfile` and
+`invalidateOnboarding`. A helper encodes which queries a change affects;
+mutations call the helper. `push/foreground-invalidation.ts` maps every
+`PushType` (exhaustive switch) to the same helpers, so a push that arrives in
+the foreground refreshes the open screen.
+
+**Rules** (`bun run check:arch`):
+
+- `native-feature-public-api` — a feature imports another feature only through
+  its `index.ts`.
+- `native-features-sit-below-routes-and-push` — features never import `app/`
+  or `push/` (tests may render a route file).
+- `native-shared-is-domain-free` — `shared/` never imports `features/`, `app/`
+  or `push/`.
+- `native-routes-are-thin` — `app/` imports only `features/*/index.ts`,
+  `shared/` and `push/`.
+- `native-push-uses-feature-api` — `push/` reaches a feature only through its
+  `index.ts`.
+- `native-no-horizontal-folders` — nothing may live in or import from the old
+  type folders.
+- `invalidateQueries(` appears only in `features/*/keys.ts` (grep check).
+- `no-circular` keeps features from importing each other in a cycle.
+
+In Jest, `@/shared/auth-client` maps to `jest-mocks/auth-client.ts` (a
+signed-out stub): feature barrels reach the real client, whose ESM build Jest
+cannot parse. A suite that needs a session mocks the module itself.

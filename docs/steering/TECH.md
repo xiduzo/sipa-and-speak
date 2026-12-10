@@ -86,7 +86,7 @@ bun db:studio
 ## Code Conventions
 
 - **Naming:** PascalCase React components, camelCase functions and variables, kebab-case file names
-- **File structure:** Feature-based folders within each app; shared logic extracted to `packages/`
+- **File structure:** Feature-based folders within each app; shared logic extracted to `packages/`. The native app uses vertical slices: `apps/native/features/<feature>/` holds a feature's screens, components, hooks, view-model, `keys.ts` (its `invalidate<Feature>()` cache helpers) and `__tests__/`, behind one public `index.ts`; `app/` holds thin expo-router files that re-export a feature screen; `shared/` holds domain-free code used by two or more features; `push/` holds notification registration, tap routing and foreground refresh. Features import each other only through `index.ts`, and only `keys.ts` calls `invalidateQueries` — `bun run check:arch` enforces both (see docs/CONTEXT.md → Native app layout)
 - **Imports:** Use package workspace aliases (e.g. `@repo/db`, `@repo/api`) — no deep relative `../../` imports across package boundaries
 - **Routers:** One file per domain in `packages/api/src/routers/`; all routers registered in `packages/api/src/routers/index.ts`
 - **Schema:** Domain tables in `packages/db/src/schema/sip-and-speak.ts`; auth tables in `packages/db/src/schema/auth.ts`
@@ -104,7 +104,7 @@ bun db:studio
 
 ## Known Pain Points
 
-- **Native auth flow** — the Expo + Better-Auth integration is non-standard; changes to `packages/auth` or `apps/native/lib/auth-client.ts` require end-to-end manual testing on both iOS and Android
+- **Native auth flow** — the Expo + Better-Auth integration is non-standard; changes to `packages/auth` or `apps/native/shared/auth-client.ts` require end-to-end manual testing on both iOS and Android
 
 <!-- MANUAL ADDITIONS START -->
 <!-- MANUAL ADDITIONS END -->
