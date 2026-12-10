@@ -11,8 +11,14 @@
  * card-language-picker.test.tsx.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
-import React from "react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
+import type React from "react";
+import ConversationStartersScreen from "../app/(tabs)/conversation-starters";
 
 const mockPush = jest.fn();
 
@@ -57,9 +63,6 @@ jest.mock("@/utils/trpc", () => ({
   },
 }));
 
-// eslint-disable-next-line import/first
-import ConversationStartersScreen from "../app/(tabs)/conversation-starters";
-
 const ENTRY_POINT_TEST_ID = "conversation-starters-entry-point";
 const PICKER_TEST_ID = "card-language-picker";
 const DECK_AREA_TEST_ID = "conversation-starters-deck-area";
@@ -71,12 +74,12 @@ function renderScreen() {
   return render(
     <QueryClientProvider client={client}>
       <ConversationStartersScreen />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
 }
 
 const profileWith = (
-  languages: { language: string; type: "spoken" | "learning" }[],
+  languages: { language: string; type: "spoken" | "learning" }[]
 ) => ({
   identity: { name: "Anna", surname: "de Vries", image: null, email: "a@b.nl" },
   profile: null,
@@ -96,7 +99,7 @@ describe("#403 — Card-language picker on Conversation Starters", () => {
         profileWith([
           { language: "Dutch", type: "spoken" },
           { language: "Spanish", type: "learning" },
-        ]),
+        ])
       );
 
       renderScreen();
@@ -115,7 +118,7 @@ describe("#403 — Card-language picker on Conversation Starters", () => {
         profileWith([
           { language: "Dutch", type: "spoken" },
           { language: "Spanish", type: "learning" },
-        ]),
+        ])
       );
 
       renderScreen();
@@ -135,7 +138,7 @@ describe("#403 — Card-language picker on Conversation Starters", () => {
       // The active option is announced as selected.
       expect(
         screen.getByTestId("card-language-option-Dutch").props
-          .accessibilityState.selected,
+          .accessibilityState.selected
       ).toBe(true);
     });
   });
@@ -143,7 +146,7 @@ describe("#403 — Card-language picker on Conversation Starters", () => {
   describe("Scenario: Single profile language is auto-selected", () => {
     it("auto-selects the only language and collapses the picker", async () => {
       mockGetMyProfile.mockResolvedValue(
-        profileWith([{ language: "Dutch", type: "learning" }]),
+        profileWith([{ language: "Dutch", type: "learning" }])
       );
 
       renderScreen();
@@ -165,7 +168,7 @@ describe("#403 — Card-language picker on Conversation Starters", () => {
         profileWith([
           { language: "Dutch", type: "spoken" },
           { language: "Dutch", type: "learning" },
-        ]),
+        ])
       );
 
       renderScreen();
@@ -175,9 +178,9 @@ describe("#403 — Card-language picker on Conversation Starters", () => {
       });
       // De-duped to one → behaves as a single language: collapsed + auto-select.
       expect(screen.queryByTestId(PICKER_TEST_ID)).toBeNull();
-      expect(screen.getByTestId(DECK_AREA_TEST_ID).props.accessibilityLabel).toBe(
-        "Cards for Dutch",
-      );
+      expect(
+        screen.getByTestId(DECK_AREA_TEST_ID).props.accessibilityLabel
+      ).toBe("Cards for Dutch");
     });
   });
 
@@ -187,7 +190,7 @@ describe("#403 — Card-language picker on Conversation Starters", () => {
         profileWith([
           { language: "Dutch", type: "spoken" },
           { language: "Spanish", type: "learning" },
-        ]),
+        ])
       );
 
       const client = new QueryClient({
@@ -205,17 +208,17 @@ describe("#403 — Card-language picker on Conversation Starters", () => {
       });
 
       fireEvent.press(screen.getByTestId("card-language-option-Spanish"));
-      expect(screen.getByTestId(DECK_AREA_TEST_ID).props.accessibilityLabel).toBe(
-        "Cards for Spanish",
-      );
+      expect(
+        screen.getByTestId(DECK_AREA_TEST_ID).props.accessibilityLabel
+      ).toBe("Cards for Spanish");
 
       // A re-render of the same mounted tree (still on the tab) must keep the
       // chosen language — screen-local useState is the persistence mechanism.
       rerender(tree);
 
-      expect(screen.getByTestId(DECK_AREA_TEST_ID).props.accessibilityLabel).toBe(
-        "Cards for Spanish",
-      );
+      expect(
+        screen.getByTestId(DECK_AREA_TEST_ID).props.accessibilityLabel
+      ).toBe("Cards for Spanish");
     });
   });
 });

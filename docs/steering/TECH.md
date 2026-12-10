@@ -6,21 +6,21 @@ Last updated: 2026-04-05
 
 ## Stack
 
-| Layer | Technology | Version |
-| --- | --- | --- |
-| Language | TypeScript | 5.x |
-| Package manager | Bun | 1.3.10 |
-| Monorepo | Turborepo | 2.8.12 |
-| Server framework | Hono | 4.8.2 |
-| API layer | tRPC | 11.13.4 |
-| Auth | Better-Auth | 1.5.5 |
-| ORM | Drizzle ORM | 0.45.1 |
-| Database | PostgreSQL (node-postgres) | 8.17.1 |
-| Web frontend | React + Vite + TanStack Router | 19.2.3 / 6.2.2 / 1.141.1 |
-| Mobile | React Native + Expo + expo-router | 0.83.2 / 55.0.0 / 55.0.2 |
-| Styling | Tailwind CSS + CVA | 4.1.18 |
-| Validation | Zod | 4.1.13 |
-| Infrastructure | Docker Compose (local DB) | — |
+| Layer            | Technology                        | Version                  |
+| ---------------- | --------------------------------- | ------------------------ |
+| Language         | TypeScript                        | 5.x                      |
+| Package manager  | Bun                               | 1.3.10                   |
+| Monorepo         | Turborepo                         | 2.8.12                   |
+| Server framework | Hono                              | 4.8.2                    |
+| API layer        | tRPC                              | 11.13.4                  |
+| Auth             | Better-Auth                       | 1.5.5                    |
+| ORM              | Drizzle ORM                       | 0.45.1                   |
+| Database         | PostgreSQL (node-postgres)        | 8.17.1                   |
+| Web frontend     | React + Vite + TanStack Router    | 19.2.3 / 6.2.2 / 1.141.1 |
+| Mobile           | React Native + Expo + expo-router | 0.83.2 / 55.0.0 / 55.0.2 |
+| Styling          | Tailwind CSS + CVA                | 4.1.18                   |
+| Validation       | Zod                               | 4.1.13                   |
+| Infrastructure   | Docker Compose (local DB)         | —                        |
 
 ## Architecture
 
@@ -44,6 +44,8 @@ Last updated: 2026-04-05
 - **All API changes via tRPC** — no ad-hoc REST endpoints; new server functionality goes in `packages/api/src/routers/`
 - **Schema changes via Drizzle migrations** — never modify the DB directly; always `bun db:generate` then `bun db:migrate`
 - **Auth via Better-Auth only** — no custom session or credential logic outside `packages/auth`
+- **Lint is strict and blocks CI** — Ultracite (Biome) in `biome.jsonc`, with per-workspace presets in `apps/native/biome.jsonc` and `apps/web/biome.jsonc`. Run `bun run fix`. A `biome-ignore` needs a specific reason after the colon.
+- **Architecture rules block CI** — `bun run check:arch` runs dependency-cruiser with `.dependency-cruiser.cjs`. Do not add an exception to make a rule pass: move the code. Target design: `docs/architecture/target-architecture.html`.
 
 ## Commands
 
@@ -93,16 +95,15 @@ bun db:studio
 
 ## Architecture Decision Records
 
-| Decision | Rationale | Date |
-| --- | --- | --- |
-| tRPC over REST | End-to-end type safety between server and both web + native clients without code generation | 2025 |
-| Better-Auth over Auth.js | Native Expo support and email OTP plugin; Auth.js lacked a stable React Native adapter | 2025 |
-| Drizzle over Prisma | Lighter runtime, SQL-close query API, better Bun compatibility | 2025 |
-| Turborepo | Parallel builds and caching across monorepo packages with minimal config | 2025 |
+| Decision                 | Rationale                                                                                   | Date |
+| ------------------------ | ------------------------------------------------------------------------------------------- | ---- |
+| tRPC over REST           | End-to-end type safety between server and both web + native clients without code generation | 2025 |
+| Better-Auth over Auth.js | Native Expo support and email OTP plugin; Auth.js lacked a stable React Native adapter      | 2025 |
+| Drizzle over Prisma      | Lighter runtime, SQL-close query API, better Bun compatibility                              | 2025 |
+| Turborepo                | Parallel builds and caching across monorepo packages with minimal config                    | 2025 |
 
 ## Known Pain Points
 
-- **No test suite** — zero automated coverage; prioritise writing pure, side-effect-free functions so coverage can be added without major refactoring
 - **Native auth flow** — the Expo + Better-Auth integration is non-standard; changes to `packages/auth` or `apps/native/lib/auth-client.ts` require end-to-end manual testing on both iOS and Android
 
 <!-- MANUAL ADDITIONS START -->

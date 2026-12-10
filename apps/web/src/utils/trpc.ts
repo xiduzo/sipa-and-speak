@@ -23,7 +23,7 @@ export const trpcClient = createTRPCClient<AppRouter>({
     httpBatchLink({
       url: `${env.VITE_SERVER_URL}/trpc`,
       fetch(url, options) {
-        return fetch(url, {
+        return globalThis.fetch(url, {
           ...options,
           credentials: "include",
         });

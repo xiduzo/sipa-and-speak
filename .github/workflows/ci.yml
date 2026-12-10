@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Packages validate env at import time. CI needs placeholder values only;
+      # backend tests also fill these in test-preload.ts.
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      BETTER_AUTH_SECRET: ci-secret-at-least-32-characters-long-xx
+      BETTER_AUTH_URL: http://localhost:3000
+      POLAR_ACCESS_TOKEN: ci
+      POLAR_SUCCESS_URL: http://localhost:3000/success
+      CORS_ORIGIN: http://localhost:5173
+      VITE_SERVER_URL: http://localhost:3000
+      EXPO_PUBLIC_SERVER_URL: http://localhost:3000
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.10
+      - run: bun install --frozen-lockfile
+      - name: Lint (Ultracite / Biome)
+        run: bunx biome ci .
+      - name: Architecture rules
+        run: bun run check:arch
+      - name: Typecheck
+        run: bun run check-types
+      - name: Test (backend packages)
+        run: bun run test
+      - name: Test (native)
+        run: bun run --cwd apps/native test
+      - name: Test (web)
+        run: bun run --cwd apps/web test

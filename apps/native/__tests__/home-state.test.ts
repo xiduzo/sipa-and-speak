@@ -1,10 +1,9 @@
-import {
-  needsAction,
-  resolveHomeState,
-  type ConfirmedMeetup,
-  type PendingProposal,
-  type MyMatch,
+import type {
+  ConfirmedMeetup,
+  MyMatch,
+  PendingProposal,
 } from "@/components/home/home-state";
+import { needsAction, resolveHomeState } from "@/components/home/home-state";
 
 function confirmed(partial: Partial<ConfirmedMeetup>): ConfirmedMeetup {
   return {
@@ -58,7 +57,9 @@ describe("resolveHomeState carousel", () => {
   });
 
   it("nomeetup carries discover count + partners", () => {
-    const partners = [{ spokenLanguages: [{ language: "Italian", proficiency: "native" }] }];
+    const partners = [
+      { spokenLanguages: [{ language: "Italian", proficiency: "native" }] },
+    ];
     const { heros } = resolveHomeState({ ...empty, discover: partners });
     expect(heros[0]).toMatchObject({ kind: "nomeetup", matchCount: 1 });
   });
@@ -90,7 +91,11 @@ describe("resolveHomeState carousel", () => {
   });
 
   it("post entries lead heros before upcoming confirmed", () => {
-    const past = confirmed({ meetupId: "past", isPast: true, hasReported: false });
+    const past = confirmed({
+      meetupId: "past",
+      isPast: true,
+      hasReported: false,
+    });
     const future = confirmed({ meetupId: "future", isPast: false });
     const { heros } = resolveHomeState({ ...empty, confirmed: [past, future] });
     expect(heros.map((h) => h.kind)).toEqual(["post", "confirmed"]);
@@ -103,10 +108,18 @@ describe("resolveHomeState carousel", () => {
   });
 
   it("upcoming confirmed are ordered chronologically", () => {
-    const a = confirmed({ meetupId: "later", scheduledAt: new Date("2099-06-01T10:00:00Z") });
-    const b = confirmed({ meetupId: "sooner", scheduledAt: new Date("2099-01-01T10:00:00Z") });
+    const a = confirmed({
+      meetupId: "later",
+      scheduledAt: new Date("2099-06-01T10:00:00Z"),
+    });
+    const b = confirmed({
+      meetupId: "sooner",
+      scheduledAt: new Date("2099-01-01T10:00:00Z"),
+    });
     const { heros } = resolveHomeState({ ...empty, confirmed: [a, b] });
-    const ids = heros.map((h) => (h.kind === "confirmed" ? h.meetup.meetupId : null));
+    const ids = heros.map((h) =>
+      h.kind === "confirmed" ? h.meetup.meetupId : null
+    );
     expect(ids).toEqual(["sooner", "later"]);
   });
 
@@ -125,12 +138,17 @@ describe("resolveHomeState carousel", () => {
       ...empty,
       confirmed: [earlier, laterWithAction],
     });
-    const ids = heros.map((h) => (h.kind === "confirmed" ? h.meetup.meetupId : null));
+    const ids = heros.map((h) =>
+      h.kind === "confirmed" ? h.meetup.meetupId : null
+    );
     expect(ids).toEqual(["later", "earlier"]);
   });
 
   it("self-initiated reschedule does not jump the queue", () => {
-    const earlier = confirmed({ meetupId: "earlier", scheduledAt: new Date("2099-01-01T09:00:00Z") });
+    const earlier = confirmed({
+      meetupId: "earlier",
+      scheduledAt: new Date("2099-01-01T09:00:00Z"),
+    });
     const laterMine = confirmed({
       meetupId: "later",
       scheduledAt: new Date("2099-01-01T10:00:00Z"),
@@ -141,7 +159,9 @@ describe("resolveHomeState carousel", () => {
       ...empty,
       confirmed: [earlier, laterMine],
     });
-    const ids = heros.map((h) => (h.kind === "confirmed" ? h.meetup.meetupId : null));
+    const ids = heros.map((h) =>
+      h.kind === "confirmed" ? h.meetup.meetupId : null
+    );
     expect(ids).toEqual(["earlier", "later"]);
   });
 
@@ -157,8 +177,10 @@ describe("resolveHomeState carousel", () => {
     const a = match({ matchId: "older", matchedAt: "2026-04-20T10:00:00Z" });
     const b = match({ matchId: "newer", matchedAt: "2026-04-28T10:00:00Z" });
     const { heros } = resolveHomeState({ ...empty, matches: [a, b] });
-    expect(heros[0]).toMatchObject({ kind: "matchfound" });
-    if (heros[0]?.kind === "matchfound") expect(heros[0].match.matchId).toBe("newer");
+    expect(heros[0]).toMatchObject({
+      kind: "matchfound",
+      match: { matchId: "newer" },
+    });
   });
 
   it("always appends Discover (nomeetup) as the last secondary", () => {
@@ -169,11 +191,18 @@ describe("resolveHomeState carousel", () => {
       discover: [{ spokenLanguages: [] }],
     });
     expect(heros[0]?.kind).toBe("post");
-    expect(secondaries.map((s) => s.kind)).toEqual(["waiting", "matchfound", "nomeetup"]);
+    expect(secondaries.map((s) => s.kind)).toEqual([
+      "waiting",
+      "matchfound",
+      "nomeetup",
+    ]);
   });
 
   it("matchfound hero keeps Discover as secondary", () => {
-    const { secondaries } = resolveHomeState({ ...empty, matches: [match({})] });
+    const { secondaries } = resolveHomeState({
+      ...empty,
+      matches: [match({})],
+    });
     expect(secondaries.map((s) => s.kind)).toEqual(["nomeetup"]);
   });
 
@@ -190,7 +219,7 @@ describe("resolveHomeState carousel", () => {
 describe("needsAction", () => {
   it("flags post (attendance report needed)", () => {
     expect(
-      needsAction({ kind: "post", meetup: confirmed({ isPast: true }) }),
+      needsAction({ kind: "post", meetup: confirmed({ isPast: true }) })
     ).toBe(true);
   });
 
@@ -208,16 +237,24 @@ describe("needsAction", () => {
   });
 
   it("flags waiting that needs my reply", () => {
-    const state = { kind: "waiting" as const, proposal: pending({ isProposer: false }) };
+    const state = {
+      kind: "waiting" as const,
+      proposal: pending({ isProposer: false }),
+    };
     expect(needsAction(state)).toBe(true);
   });
 
   it("does not flag waiting where I am the proposer", () => {
-    const state = { kind: "waiting" as const, proposal: pending({ isProposer: true }) };
+    const state = {
+      kind: "waiting" as const,
+      proposal: pending({ isProposer: true }),
+    };
     expect(needsAction(state)).toBe(false);
   });
 
   it("does not flag nomeetup", () => {
-    expect(needsAction({ kind: "nomeetup", matchCount: 0, partners: [] })).toBe(false);
+    expect(needsAction({ kind: "nomeetup", matchCount: 0, partners: [] })).toBe(
+      false
+    );
   });
 });

@@ -19,9 +19,13 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react-native";
-import React from "react";
+import { CardDeck } from "@/components/conversation-starters/card-deck";
 
-type Card = { id: string; text: string; translation: string };
+interface Card {
+  id: string;
+  text: string;
+  translation: string;
+}
 
 const mockListByLanguage = jest.fn();
 
@@ -39,9 +43,6 @@ jest.mock("@/utils/trpc", () => ({
     },
   },
 }));
-
-// eslint-disable-next-line import/first
-import { CardDeck } from "@/components/conversation-starters/card-deck";
 
 const POSITION_TEST_ID = "card-deck-position";
 const CARD_TEXT_TEST_ID = "card-deck-text";
@@ -69,7 +70,7 @@ function renderDeck(language: string) {
   return render(
     <QueryClientProvider client={client}>
       <CardDeck language={language} />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
 }
 
@@ -89,9 +90,11 @@ describe("#405 — Conversation-starter card deck browser", () => {
         expect(screen.getByTestId(CARD_TEXT_TEST_ID)).toBeTruthy();
       });
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-        cards[0].text,
+        cards[0].text
       );
-      expect(screen.getByTestId(POSITION_TEST_ID).props.children).toBe("1 / 30");
+      expect(screen.getByTestId(POSITION_TEST_ID).props.children).toBe(
+        "1 / 30"
+      );
     });
 
     it("renders the card text in the chosen language, not the translation", async () => {
@@ -102,7 +105,7 @@ describe("#405 — Conversation-starter card deck browser", () => {
 
       await waitFor(() => {
         expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-          "Dutch question 1",
+          "Dutch question 1"
         );
       });
       expect(screen.queryByText("English 1")).toBeNull();
@@ -122,15 +125,19 @@ describe("#405 — Conversation-starter card deck browser", () => {
 
       fireEvent.press(screen.getByTestId(NEXT_TEST_ID));
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-        cards[1].text,
+        cards[1].text
       );
-      expect(screen.getByTestId(POSITION_TEST_ID).props.children).toBe("2 / 30");
+      expect(screen.getByTestId(POSITION_TEST_ID).props.children).toBe(
+        "2 / 30"
+      );
 
       fireEvent.press(screen.getByTestId(PREV_TEST_ID));
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-        cards[0].text,
+        cards[0].text
       );
-      expect(screen.getByTestId(POSITION_TEST_ID).props.children).toBe("1 / 30");
+      expect(screen.getByTestId(POSITION_TEST_ID).props.children).toBe(
+        "1 / 30"
+      );
     });
   });
 
@@ -147,10 +154,10 @@ describe("#405 — Conversation-starter card deck browser", () => {
 
       // First card → Previous disabled, Next enabled.
       expect(
-        screen.getByTestId(PREV_TEST_ID).props.accessibilityState.disabled,
+        screen.getByTestId(PREV_TEST_ID).props.accessibilityState.disabled
       ).toBe(true);
       expect(
-        screen.getByTestId(NEXT_TEST_ID).props.accessibilityState.disabled,
+        screen.getByTestId(NEXT_TEST_ID).props.accessibilityState.disabled
       ).toBe(false);
 
       // Pressing a disabled Previous must not wrap to the last card.
@@ -164,10 +171,10 @@ describe("#405 — Conversation-starter card deck browser", () => {
 
       // Last card → Next disabled, Previous enabled.
       expect(
-        screen.getByTestId(NEXT_TEST_ID).props.accessibilityState.disabled,
+        screen.getByTestId(NEXT_TEST_ID).props.accessibilityState.disabled
       ).toBe(true);
       expect(
-        screen.getByTestId(PREV_TEST_ID).props.accessibilityState.disabled,
+        screen.getByTestId(PREV_TEST_ID).props.accessibilityState.disabled
       ).toBe(false);
 
       // Pressing a disabled Next must not wrap to the first card.
@@ -185,7 +192,7 @@ describe("#405 — Conversation-starter card deck browser", () => {
           Promise.resolve({
             language,
             cards: language === "Dutch" ? dutch : spanish,
-          }),
+          })
       );
 
       const client = new QueryClient({
@@ -194,7 +201,7 @@ describe("#405 — Conversation-starter card deck browser", () => {
       const { rerender } = render(
         <QueryClientProvider client={client}>
           <CardDeck language="Dutch" />
-        </QueryClientProvider>,
+        </QueryClientProvider>
       );
 
       await waitFor(() => {
@@ -202,24 +209,28 @@ describe("#405 — Conversation-starter card deck browser", () => {
       });
 
       // Advance to card 5 of Dutch.
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 4; i += 1) {
         fireEvent.press(screen.getByTestId(NEXT_TEST_ID));
       }
-      expect(screen.getByTestId(POSITION_TEST_ID).props.children).toBe("5 / 30");
+      expect(screen.getByTestId(POSITION_TEST_ID).props.children).toBe(
+        "5 / 30"
+      );
 
       // Switch language → deck resets to the first card.
       rerender(
         <QueryClientProvider client={client}>
           <CardDeck language="Spanish" />
-        </QueryClientProvider>,
+        </QueryClientProvider>
       );
 
       await waitFor(() => {
         expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-          spanish[0].text,
+          spanish[0].text
         );
       });
-      expect(screen.getByTestId(POSITION_TEST_ID).props.children).toBe("1 / 30");
+      expect(screen.getByTestId(POSITION_TEST_ID).props.children).toBe(
+        "1 / 30"
+      );
     });
   });
 
@@ -242,11 +253,12 @@ describe("#405 — Conversation-starter card deck browser", () => {
 
   describe("Loading and error states", () => {
     it("shows a loading state while fetching", async () => {
-      let resolve: (v: { language: string; cards: Card[] }) => void = () => {};
+      let resolve: (v: { language: string; cards: Card[] }) => void = () =>
+        undefined;
       mockListByLanguage.mockReturnValue(
         new Promise((r) => {
           resolve = r;
-        }),
+        })
       );
 
       renderDeck("Dutch");
@@ -284,14 +296,14 @@ describe("#406 — Tap-to-reveal English translation on a card", () => {
 
       await waitFor(() => {
         expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-          cards[0].text,
+          cards[0].text
         );
       });
 
       fireEvent.press(screen.getByTestId(CARD_TEST_ID));
 
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-        cards[0].translation,
+        cards[0].translation
       );
     });
   });
@@ -309,12 +321,12 @@ describe("#406 — Tap-to-reveal English translation on a card", () => {
 
       fireEvent.press(screen.getByTestId(CARD_TEST_ID));
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-        cards[0].translation,
+        cards[0].translation
       );
 
       fireEvent.press(screen.getByTestId(CARD_TEST_ID));
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-        cards[0].text,
+        cards[0].text
       );
     });
   });
@@ -333,23 +345,23 @@ describe("#406 — Tap-to-reveal English translation on a card", () => {
       // Reveal the first card's translation.
       fireEvent.press(screen.getByTestId(CARD_TEST_ID));
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-        cards[0].translation,
+        cards[0].translation
       );
 
       // Move to the next card → it must show the chosen language, not English.
       fireEvent.press(screen.getByTestId(NEXT_TEST_ID));
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-        cards[1].text,
+        cards[1].text
       );
 
       // Going back also resets reveal.
       fireEvent.press(screen.getByTestId(CARD_TEST_ID));
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-        cards[1].translation,
+        cards[1].translation
       );
       fireEvent.press(screen.getByTestId(PREV_TEST_ID));
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-        cards[0].text,
+        cards[0].text
       );
     });
   });
@@ -358,7 +370,11 @@ describe("#406 — Tap-to-reveal English translation on a card", () => {
     it("hides the affordance and makes tapping a no-op when text === translation", async () => {
       // English cards carry the same value for text and translation.
       const cards = [
-        { id: "English-001", text: "How are you?", translation: "How are you?" },
+        {
+          id: "English-001",
+          text: "How are you?",
+          translation: "How are you?",
+        },
         { id: "English-002", text: "What's new?", translation: "What's new?" },
       ];
       mockListByLanguage.mockResolvedValue({ language: "English", cards });
@@ -367,7 +383,7 @@ describe("#406 — Tap-to-reveal English translation on a card", () => {
 
       await waitFor(() => {
         expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-          cards[0].text,
+          cards[0].text
         );
       });
 
@@ -377,7 +393,7 @@ describe("#406 — Tap-to-reveal English translation on a card", () => {
       // Tapping does nothing — the card keeps showing the same text.
       fireEvent.press(screen.getByTestId(CARD_TEST_ID));
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-        cards[0].text,
+        cards[0].text
       );
     });
 
@@ -406,17 +422,17 @@ describe("#406 — Tap-to-reveal English translation on a card", () => {
 
       const card = screen.getByTestId(CARD_TEST_ID);
       // Even number of taps → back to the chosen language.
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 6; i += 1) {
         fireEvent.press(card);
       }
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-        cards[0].text,
+        cards[0].text
       );
 
       // Odd number of taps → English translation.
       fireEvent.press(card);
       expect(screen.getByTestId(CARD_TEXT_TEST_ID).props.children).toBe(
-        cards[0].translation,
+        cards[0].translation
       );
     });
   });
@@ -438,7 +454,7 @@ describe("#406 — Tap-to-reveal English translation on a card", () => {
 
       fireEvent.press(card);
       expect(
-        screen.getByTestId(CARD_TEST_ID).props.accessibilityState.expanded,
+        screen.getByTestId(CARD_TEST_ID).props.accessibilityState.expanded
       ).toBe(true);
     });
   });

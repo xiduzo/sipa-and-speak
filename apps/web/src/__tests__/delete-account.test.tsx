@@ -8,31 +8,47 @@
  *   - Page notes data retention
  */
 import { render, screen, within } from "@testing-library/react";
-import { describe, it, expect, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { DeleteAccountPage } from "@/routes/delete-account";
+
+const DELETE_YOUR_SIP_SPEAK_ACCOUNT_RE = /delete your sip & speak account/iu;
+const GO_TO_YOUR_PROFILE_RE = /go to your Profile/iu;
+const TAP_DELETE_ACCOUNT_RE = /Tap Delete account/iu;
+const CONFIRM_WHEN_PROMPTED_RE = /Confirm when prompted/iu;
+const PERMANENTLY_DELETES_ALL_ASSOCIATED_DATA_RE =
+  /permanently deletes all associated data/iu;
+const IMMEDIATE_AND_IRREVERSIBLE_RE = /immediate and irreversible/iu;
+const NO_RECOVERY_RE = /no recovery/iu;
+const KEPT_FOR_THE_SAFETY_OF_RE = /kept for the safety of the\s+community/iu;
+const YOUR_IDENTITY_IS_REMOVED_RE = /your identity is removed/iu;
+const RETENTION_NOTE_IS_PROVISIONAL_RE = /retention note is provisional/iu;
+const HELLO_SIPANDSPEAK_NL_RE = /hello@sipandspeak\.nl/iu;
+const FROM_THE_ADDRESS_LINKED_TO_RE =
+  /from the address linked to your account/iu;
+const WITHIN_30_DAYS_OF_A_RE = /within 30 days of a verified/iu;
+const FOCUS_VISIBLE_RING_RE = /focus-visible:ring/u;
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => () => null,
 }));
-
-import { DeleteAccountPage } from "@/routes/delete-account";
 
 describe("#419 — public /delete-account instructions page", () => {
   it("renders without authentication and shows the in-app deletion steps", () => {
     render(<DeleteAccountPage />);
 
     const heading = screen.getByRole("heading", { level: 1 });
-    expect(heading).toHaveTextContent(/delete your sip & speak account/i);
+    expect(heading).toHaveTextContent(DELETE_YOUR_SIP_SPEAK_ACCOUNT_RE);
 
-    expect(screen.getByText(/go to your Profile/i)).toBeInTheDocument();
-    expect(screen.getByText(/Tap Delete account/i)).toBeInTheDocument();
-    expect(screen.getByText(/Confirm when prompted/i)).toBeInTheDocument();
+    expect(screen.getByText(GO_TO_YOUR_PROFILE_RE)).toBeInTheDocument();
+    expect(screen.getByText(TAP_DELETE_ACCOUNT_RE)).toBeInTheDocument();
+    expect(screen.getByText(CONFIRM_WHEN_PROMPTED_RE)).toBeInTheDocument();
   });
 
   it("discloses that all associated data is deleted and lists it", () => {
     render(<DeleteAccountPage />);
 
     expect(
-      screen.getByText(/permanently deletes all associated data/i),
+      screen.getByText(PERMANENTLY_DELETES_ALL_ASSOCIATED_DATA_RE)
     ).toBeInTheDocument();
 
     const deletedData = within(screen.getByTestId("deleted-data"));
@@ -45,20 +61,18 @@ describe("#419 — public /delete-account instructions page", () => {
   it("states deletion is immediate and irreversible with no recovery", () => {
     render(<DeleteAccountPage />);
 
-    expect(screen.getByText(/immediate and irreversible/i)).toBeInTheDocument();
-    expect(screen.getByText(/no recovery/i)).toBeInTheDocument();
+    expect(screen.getByText(IMMEDIATE_AND_IRREVERSIBLE_RE)).toBeInTheDocument();
+    expect(screen.getByText(NO_RECOVERY_RE)).toBeInTheDocument();
   });
 
   it("states retained moderation records keep their history with identity removed", () => {
     render(<DeleteAccountPage />);
 
-    expect(
-      screen.getByText(/kept for the safety of the\s+community/i),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/your identity is removed/i)).toBeInTheDocument();
+    expect(screen.getByText(KEPT_FOR_THE_SAFETY_OF_RE)).toBeInTheDocument();
+    expect(screen.getByText(YOUR_IDENTITY_IS_REMOVED_RE)).toBeInTheDocument();
     // The provisional placeholder must be gone once the audit is reflected.
     expect(
-      screen.queryByText(/retention note is provisional/i),
+      screen.queryByText(RETENTION_NOTE_IS_PROVISIONAL_RE)
     ).not.toBeInTheDocument();
   });
 });
@@ -68,7 +82,7 @@ describe("#423 — email fallback for members who cannot access the app", () => 
     render(<DeleteAccountPage />);
 
     const link = within(screen.getByRole("main")).getByRole("link", {
-      name: /hello@sipandspeak\.nl/i,
+      name: HELLO_SIPANDSPEAK_NL_RE,
     });
     expect(link).toHaveAttribute("href", "mailto:hello@sipandspeak.nl");
   });
@@ -76,15 +90,13 @@ describe("#423 — email fallback for members who cannot access the app", () => 
   it("states the member must email from the address linked to their account", () => {
     render(<DeleteAccountPage />);
 
-    expect(
-      screen.getByText(/from the address linked to your account/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(FROM_THE_ADDRESS_LINKED_TO_RE)).toBeInTheDocument();
   });
 
   it("states the 30-day fulfillment window", () => {
     render(<DeleteAccountPage />);
 
-    expect(screen.getByText(/within 30 days of a verified/i)).toBeInTheDocument();
+    expect(screen.getByText(WITHIN_30_DAYS_OF_A_RE)).toBeInTheDocument();
   });
 });
 
@@ -99,7 +111,7 @@ describe("#420 — responsive & accessible deletion page", () => {
     render(<DeleteAccountPage />);
 
     expect(
-      screen.getAllByRole("heading", { level: 2 }).length,
+      screen.getAllByRole("heading", { level: 2 }).length
     ).toBeGreaterThanOrEqual(4);
   });
 
@@ -107,10 +119,10 @@ describe("#420 — responsive & accessible deletion page", () => {
     render(<DeleteAccountPage />);
 
     const link = within(screen.getByRole("main")).getByRole("link", {
-      name: /hello@sipandspeak\.nl/i,
+      name: HELLO_SIPANDSPEAK_NL_RE,
     });
     expect(link.tagName).toBe("A");
     expect(link).toHaveAttribute("href", "mailto:hello@sipandspeak.nl");
-    expect(link.className).toMatch(/focus-visible:ring/);
+    expect(link.className).toMatch(FOCUS_VISIBLE_RING_RE);
   });
 });

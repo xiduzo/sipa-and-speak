@@ -9,9 +9,11 @@
  * drizzle, or fetch mocking.
  */
 import { beforeEach, describe, expect, it } from "bun:test";
-import { InMemoryDelivery, setDelivery } from "../delivery";
-import { InMemoryTokenStore, setTokenStore } from "../recipe";
+import { setDelivery } from "../delivery";
 import { handleMessagingOptInPrompted } from "../dispatcher";
+import { InMemoryDelivery } from "../in-memory-delivery";
+import { InMemoryTokenStore } from "../in-memory-token-store";
+import { setTokenStore } from "../recipe";
 
 const STUDENT_A_ID = "student-a-id";
 const STUDENT_B_ID = "student-b-id";
@@ -20,7 +22,13 @@ const delivery = new InMemoryDelivery();
 const tokens = new InMemoryTokenStore();
 
 function makeOptInEvent(
-  overrides: Partial<{ meetupId: string; studentAId: string; studentAName: string; studentBId: string; studentBName: string }> = {},
+  overrides: Partial<{
+    meetupId: string;
+    studentAId: string;
+    studentAName: string;
+    studentBId: string;
+    studentBName: string;
+  }> = {}
 ) {
   return {
     meetupId: overrides.meetupId ?? "meetup-1",
@@ -41,15 +49,21 @@ beforeEach(() => {
 
 describe("#138 — Send opt-in push notification to both Students after meetup is completed", () => {
   it("sends an opt-in push to both Students when their meetup is completed", async () => {
-    tokens.set(STUDENT_A_ID, [{ id: "tok-a", token: "ExponentPushToken[alice]" }]);
-    tokens.set(STUDENT_B_ID, [{ id: "tok-b", token: "ExponentPushToken[bob]" }]);
+    tokens.set(STUDENT_A_ID, [
+      { id: "tok-a", token: "ExponentPushToken[alice]" },
+    ]);
+    tokens.set(STUDENT_B_ID, [
+      { id: "tok-b", token: "ExponentPushToken[bob]" },
+    ]);
 
     await handleMessagingOptInPrompted(makeOptInEvent());
 
     expect(delivery.sent).toHaveLength(1);
 
-    const messages = delivery.sent[0];
-    if (!messages) throw new Error("Expected a delivery batch");
+    const [messages] = delivery.sent;
+    if (!messages) {
+      throw new Error("Expected a delivery batch");
+    }
     expect(messages).toHaveLength(2);
 
     const tokenList = messages.map((m) => m.to);

@@ -4,13 +4,13 @@
  * infrastructure rather than on the aggregate tests.
  */
 import "../harness";
-import { describe, it, expect, beforeEach } from "bun:test";
-import { eq } from "drizzle-orm";
-
+import { beforeEach, describe, expect, it } from "bun:test";
 import { db } from "@sip-and-speak/db";
 import { user } from "@sip-and-speak/db/schema/auth";
-import { resetDb, captureEvents } from "../harness";
+import { eq } from "drizzle-orm";
 import { domainEvents } from "../../domain-events";
+import { must } from "../../lib/must";
+import { captureEvents, resetDb } from "../harness";
 
 describe("harness smoke", () => {
   beforeEach(() => {
@@ -29,7 +29,7 @@ describe("harness smoke", () => {
 
     const found = await db.select().from(user).where(eq(user.id, "u-smoke-1"));
     expect(found).toHaveLength(1);
-    expect(found[0]!.email).toBe("smoke1@example.com");
+    expect(must(found[0]).email).toBe("smoke1@example.com");
   });
 
   it("resetDb wipes state between tests", async () => {
@@ -50,6 +50,6 @@ describe("harness smoke", () => {
     });
     capture.stop();
     expect(capture.events).toHaveLength(1);
-    expect(capture.events[0]!.name).toBe("MeetupProposed");
+    expect(must(capture.events[0]).name).toBe("MeetupProposed");
   });
 });

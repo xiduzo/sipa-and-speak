@@ -27,43 +27,49 @@
 
 export type StudentStatus = "active" | "suspended" | "removed";
 
-export type StudentAccountSnapshot = {
+export interface StudentAccountSnapshot {
   id: string;
   studentStatus: StudentStatus;
-};
+}
 
 /** The flag row a flag-driven transition (suspendStudent/removeStudent) resolves. */
-export type FlagSnapshot = {
+export interface FlagSnapshot {
   id: string;
   status: string; // "open" | "resolved"
   targetId: string;
-};
+}
 
 export type ModerationEventName =
   | "StudentSuspended"
   | "SuspensionLifted"
   | "StudentRemoved";
 
-export type DomainEventToEmit = {
+export interface DomainEventToEmit {
   name: ModerationEventName;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  payload: Record<string, any>;
-};
+  payload: Record<string, unknown>;
+}
 
-export type RuleErrorCode = "BAD_REQUEST" | "FORBIDDEN" | "CONFLICT" | "NOT_FOUND";
+export type RuleErrorCode =
+  | "BAD_REQUEST"
+  | "FORBIDDEN"
+  | "CONFLICT"
+  | "NOT_FOUND";
 
 export class ModerationRuleError extends Error {
-  constructor(public code: RuleErrorCode, message: string) {
+  code: RuleErrorCode;
+
+  constructor(code: RuleErrorCode, message: string) {
     super(message);
+    this.code = code;
     this.name = "ModerationRuleError";
   }
 }
 
 /** Intent to resolve the driving flag in the same unit of work. */
-export type ResolveFlag = {
+export interface ResolveFlag {
   flagId: string;
   outcome: "suspended" | "removed";
-};
+}
 
 /**
  * Flag-path guard shared by suspend/remove: the flag must exist and still be
@@ -72,7 +78,9 @@ export type ResolveFlag = {
  * was missing.
  */
 function ensureOpenFlag(flag: FlagSnapshot | null | undefined): void {
-  if (flag === undefined) return;
+  if (flag === undefined) {
+    return;
+  }
   if (!flag) {
     throw new ModerationRuleError("NOT_FOUND", "Flag not found.");
   }
@@ -82,7 +90,7 @@ function ensureOpenFlag(flag: FlagSnapshot | null | undefined): void {
 }
 
 function ensureStudentExists(
-  student: StudentAccountSnapshot | null,
+  student: StudentAccountSnapshot | null
 ): asserts student is StudentAccountSnapshot {
   if (!student) {
     throw new ModerationRuleError("NOT_FOUND", "Student not found.");
@@ -100,14 +108,22 @@ export const StudentAccount = {
     flag?: FlagSnapshot | null;
     moderatorId: string;
     now: Date;
-  }): { status: StudentStatus; resolveFlag: ResolveFlag | null; events: DomainEventToEmit[] } {
+  }): {
+    targetId: string;
+    status: StudentStatus;
+    resolveFlag: ResolveFlag | null;
+    events: DomainEventToEmit[];
+  } {
     ensureOpenFlag(args.flag);
     ensureStudentExists(args.student);
     if (args.student.studentStatus === "removed") {
       throw new ModerationRuleError("BAD_REQUEST", "Student has been removed.");
     }
     if (args.student.studentStatus === "suspended") {
-      throw new ModerationRuleError("CONFLICT", "Student is already suspended.");
+      throw new ModerationRuleError(
+        "CONFLICT",
+        "Student is already suspended."
+      );
     }
 
     const resolveFlag: ResolveFlag | null = args.flag
@@ -126,7 +142,12 @@ export const StudentAccount = {
       },
     ];
 
-    return { status: "suspended", resolveFlag, events };
+    return {
+      targetId: args.student.id,
+      status: "suspended",
+      resolveFlag,
+      events,
+    };
   },
 
   /** Lift a suspension (suspended → active). */
@@ -134,7 +155,7 @@ export const StudentAccount = {
     student: StudentAccountSnapshot | null;
     moderatorId: string;
     now: Date;
-  }): { status: StudentStatus; events: DomainEventToEmit[] } {
+  }): { targetId: string; status: StudentStatus; events: DomainEventToEmit[] } {
     ensureStudentExists(args.student);
     if (args.student.studentStatus !== "suspended") {
       throw new ModerationRuleError("BAD_REQUEST", "Student is not suspended.");
@@ -151,7 +172,7 @@ export const StudentAccount = {
       },
     ];
 
-    return { status: "active", events };
+    return { targetId: args.student.id, status: "active", events };
   },
 
   /**
@@ -166,12 +187,30 @@ export const StudentAccount = {
     moderatorId: string;
     now: Date;
   }):
-    | { noop: true; status: StudentStatus; resolveFlag: null; events: DomainEventToEmit[] }
-    | { noop: false; status: StudentStatus; resolveFlag: ResolveFlag | null; events: DomainEventToEmit[] } {
+    | {
+        noop: true;
+        targetId: string;
+        status: StudentStatus;
+        resolveFlag: null;
+        events: DomainEventToEmit[];
+      }
+    | {
+        noop: false;
+        targetId: string;
+        status: StudentStatus;
+        resolveFlag: ResolveFlag | null;
+        events: DomainEventToEmit[];
+      } {
     ensureOpenFlag(args.flag);
     ensureStudentExists(args.student);
     if (args.student.studentStatus === "removed") {
-      return { noop: true, status: "removed", resolveFlag: null, events: [] };
+      return {
+        noop: true,
+        targetId: args.student.id,
+        status: "removed",
+        resolveFlag: null,
+        events: [],
+      };
     }
 
     const resolveFlag: ResolveFlag | null = args.flag
@@ -190,6 +229,12 @@ export const StudentAccount = {
       },
     ];
 
-    return { noop: false, status: "removed", resolveFlag, events };
+    return {
+      noop: false,
+      targetId: args.student.id,
+      status: "removed",
+      resolveFlag,
+      events,
+    };
   },
 };

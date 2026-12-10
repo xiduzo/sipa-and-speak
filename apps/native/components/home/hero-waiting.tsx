@@ -1,14 +1,14 @@
 import { Pressable, Text, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
-import { CARD, GOLD } from "./tokens";
 import { formatDayTime, formatRelativeTime } from "./format";
 import type { PendingProposal } from "./home-state";
+import { CARD, GOLD } from "./tokens";
 
-type Props = {
-  proposal: PendingProposal;
+interface Props {
   onRespond: () => void;
-};
+  proposal: PendingProposal;
+}
 
 export function HeroWaiting({ proposal, onRespond }: Props) {
   const dayTime = formatDayTime(proposal.scheduledAt);
@@ -18,24 +18,23 @@ export function HeroWaiting({ proposal, onRespond }: Props) {
     return (
       <View>
         <Text
-          className="font-manrope-semi tracking-widest text-brand-muted-foreground"
+          className="font-manrope-semi text-brand-muted-foreground tracking-widest"
           style={{ fontSize: 12 }}
         >
           WAITING FOR REPLY
         </Text>
 
         <View
+          className="mt-3 rounded-3xl bg-white p-5"
           testID="hero-waiting-outgoing"
-          className="rounded-3xl mt-3 p-5"
-          style={{ backgroundColor: "#FFFFFF" }}
         >
           <View className="flex-row items-center gap-4">
             <Avatar
-              name={proposal.partner.name}
-              image={proposal.partner.image}
-              size={64}
               fontSize={26}
+              image={proposal.partner.image}
+              name={proposal.partner.name}
               single
+              size={64}
               tone="#E2C5BD"
             />
             <View className="flex-1">
@@ -53,13 +52,18 @@ export function HeroWaiting({ proposal, onRespond }: Props) {
               </Text>
             </View>
             <View
+              style={{
+                width: 10,
+                height: 10,
+                borderRadius: 5,
+                backgroundColor: GOLD,
+              }}
               testID="pulse-dot"
-              style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: GOLD }}
             />
           </View>
 
           <View
-            className="rounded-2xl mt-4 p-4"
+            className="mt-4 rounded-2xl p-4"
             style={{ backgroundColor: CARD }}
           >
             <Text
@@ -91,24 +95,23 @@ export function HeroWaiting({ proposal, onRespond }: Props) {
   return (
     <View>
       <Text
-        className="font-manrope-semi tracking-widest text-brand-muted-foreground"
+        className="font-manrope-semi text-brand-muted-foreground tracking-widest"
         style={{ fontSize: 12 }}
       >
         NEEDS YOUR REPLY
       </Text>
 
       <View
+        className="mt-3 rounded-3xl bg-white p-5"
         testID="hero-waiting-incoming"
-        className="rounded-3xl mt-3 p-5"
-        style={{ backgroundColor: "#FFFFFF" }}
       >
         <View className="flex-row items-center gap-4">
           <Avatar
-            name={proposal.partner.name}
-            image={proposal.partner.image}
-            size={64}
             fontSize={26}
+            image={proposal.partner.image}
+            name={proposal.partner.name}
             single
+            size={64}
             tone="#E2C5BD"
           />
           <View className="flex-1">
@@ -128,7 +131,7 @@ export function HeroWaiting({ proposal, onRespond }: Props) {
         </View>
 
         <View
-          className="rounded-2xl mt-4 p-4"
+          className="mt-4 rounded-2xl p-4"
           style={{ backgroundColor: CARD }}
         >
           <Text
@@ -140,13 +143,13 @@ export function HeroWaiting({ proposal, onRespond }: Props) {
         </View>
 
         <Pressable
-          testID="respond-cta"
+          className="mt-5 items-center justify-center rounded-full"
           onPress={onRespond}
-          className="items-center justify-center rounded-full mt-5"
           style={{ height: 52, backgroundColor: GOLD }}
+          testID="respond-cta"
         >
           <Text className="font-manrope-bold" style={{ fontSize: 16 }}>
-            Respond  →
+            Respond →
           </Text>
         </Pressable>
       </View>

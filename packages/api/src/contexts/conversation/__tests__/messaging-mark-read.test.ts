@@ -6,7 +6,7 @@
  *   - lastReadAt never moves backwards (monotone invariant)
  *   - First read (no existing record) uses now
  */
-import { describe, it, expect } from "bun:test";
+import { describe, expect, it } from "bun:test";
 
 import { computeMarkReadAt } from "../messaging-utils";
 

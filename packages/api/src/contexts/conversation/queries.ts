@@ -1,15 +1,18 @@
-import { eq, or } from "drizzle-orm";
 import { db } from "@sip-and-speak/db";
-import { conversation, messagingOptIn } from "@sip-and-speak/db/schema/conversation";
+import {
+  conversation,
+  messagingOptIn,
+} from "@sip-and-speak/db/schema/conversation";
 import { meetup } from "@sip-and-speak/db/schema/scheduling";
+import { eq, or } from "drizzle-orm";
 import { isMutuallyOptedIn } from "./messaging-utils";
 
 export interface MeetupMessagingState {
+  conversationId: string | null;
   mine: "accept" | "decline" | null;
-  partner: "accept" | "decline" | null;
   /** The messaging unlock rule (#141) applied to (mine, partner) — see `isMutuallyOptedIn`. */
   mutuallyOptedIn: boolean;
-  conversationId: string | null;
+  partner: "accept" | "decline" | null;
 }
 
 /**
@@ -18,7 +21,7 @@ export interface MeetupMessagingState {
  * conversation/messagingOptIn tables directly.
  */
 export async function getMessagingStateForUserMeetups(
-  userId: string,
+  userId: string
 ): Promise<Map<string, MeetupMessagingState>> {
   const [optIns, conversations] = await Promise.all([
     db
@@ -33,7 +36,9 @@ export async function getMessagingStateForUserMeetups(
     db
       .select({ meetupId: conversation.meetupId, id: conversation.id })
       .from(conversation)
-      .where(or(eq(conversation.user1Id, userId), eq(conversation.user2Id, userId))),
+      .where(
+        or(eq(conversation.user1Id, userId), eq(conversation.user2Id, userId))
+      ),
   ]);
 
   const result = new Map<string, MeetupMessagingState>();
@@ -47,13 +52,18 @@ export async function getMessagingStateForUserMeetups(
 
   for (const row of optIns) {
     const entry = result.get(row.meetupId) ?? emptyEntry();
-    if (row.studentId === userId) entry.mine = row.response;
-    else entry.partner = row.response;
+    if (row.studentId === userId) {
+      entry.mine = row.response;
+    } else {
+      entry.partner = row.response;
+    }
     result.set(row.meetupId, entry);
   }
 
   for (const c of conversations) {
-    if (c.meetupId === null) continue;
+    if (c.meetupId === null) {
+      continue;
+    }
     const entry = result.get(c.meetupId) ?? emptyEntry();
     entry.conversationId = c.id;
     result.set(c.meetupId, entry);

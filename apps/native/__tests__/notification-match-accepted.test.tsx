@@ -7,6 +7,7 @@
  *   - Existing match-request-sent notification tap behaviour is not regressed
  */
 import { act, renderHook } from "@testing-library/react-native";
+import { useNotificationTapHandler } from "../hooks/use-notification-tap-handler";
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
@@ -43,10 +44,6 @@ function makeNotificationResponse(data: Record<string, unknown>) {
   };
 }
 
-// ── Import after mocks ─────────────────────────────────────────────────────────
-// eslint-disable-next-line import/first
-import { useNotificationTapHandler } from "../hooks/use-notification-tap-handler";
-
 beforeEach(() => {
   tapListener = null;
   mockPush.mockClear();
@@ -61,17 +58,20 @@ describe("#136 — Connect Now CTA in acceptance notification", () => {
   it("tapping the acceptance notification navigates to the scheduling flow", async () => {
     renderHook(() => useNotificationTapHandler());
 
-    await act(async () => {
+    await act(() => {
       tapListener?.(
         makeNotificationResponse({
           type: "match_accepted",
           matchedWithUserId: "partner-abc",
           matchRequestId: "req-123",
-        }),
+        })
       );
+      return Promise.resolve();
     });
 
-    expect(mockPush).toHaveBeenCalledWith("/propose-meetup?partnerId=partner-abc");
+    expect(mockPush).toHaveBeenCalledWith(
+      "/propose-meetup?partnerId=partner-abc"
+    );
   });
 
   it("tapping Connect Now action navigates to the scheduling flow (same listener path)", async () => {
@@ -79,24 +79,28 @@ describe("#136 — Connect Now CTA in acceptance notification", () => {
     // with the action identifier in the response — the navigation logic is identical
     renderHook(() => useNotificationTapHandler());
 
-    await act(async () => {
+    await act(() => {
       tapListener?.(
         makeNotificationResponse({
           type: "match_accepted",
           matchedWithUserId: "partner-xyz",
           matchRequestId: "req-456",
-        }),
+        })
       );
+      return Promise.resolve();
     });
 
-    expect(mockPush).toHaveBeenCalledWith("/propose-meetup?partnerId=partner-xyz");
+    expect(mockPush).toHaveBeenCalledWith(
+      "/propose-meetup?partnerId=partner-xyz"
+    );
   });
 
   it("does not navigate when matchedWithUserId is missing from acceptance notification", async () => {
     renderHook(() => useNotificationTapHandler());
 
-    await act(async () => {
+    await act(() => {
       tapListener?.(makeNotificationResponse({ type: "match_accepted" }));
+      return Promise.resolve();
     });
 
     expect(mockPush).not.toHaveBeenCalled();
@@ -105,12 +109,18 @@ describe("#136 — Connect Now CTA in acceptance notification", () => {
   it("existing match-request-sent notification still navigates to partner profile", async () => {
     renderHook(() => useNotificationTapHandler());
 
-    await act(async () => {
+    await act(() => {
       tapListener?.(
-        makeNotificationResponse({ matchRequestId: "req-old", requesterId: "user-old" }),
+        makeNotificationResponse({
+          matchRequestId: "req-old",
+          requesterId: "user-old",
+        })
       );
+      return Promise.resolve();
     });
 
-    expect(mockPush).toHaveBeenCalledWith("/partner/user-old?matchRequestId=req-old");
+    expect(mockPush).toHaveBeenCalledWith(
+      "/partner/user-old?matchRequestId=req-old"
+    );
   });
 });

@@ -8,6 +8,7 @@
  *   - Listener is cleaned up on unmount
  */
 import { act, renderHook } from "@testing-library/react-native";
+import { useNotificationTapHandler } from "../hooks/use-notification-tap-handler";
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
@@ -41,10 +42,6 @@ function makeNotificationResponse(data: Record<string, unknown>) {
   };
 }
 
-// ── Import after mocks ─────────────────────────────────────────────────────────
-// eslint-disable-next-line import/first
-import { useNotificationTapHandler } from "../hooks/use-notification-tap-handler";
-
 beforeEach(() => {
   tapListener = null;
   mockPush.mockClear();
@@ -58,18 +55,27 @@ describe("#132 — Notification tap deep-links to requester profile", () => {
   it("navigates to requester profile when notification with matchRequestId is tapped (background/foreground)", async () => {
     renderHook(() => useNotificationTapHandler());
 
-    await act(async () => {
+    await act(() => {
       tapListener?.(
-        makeNotificationResponse({ matchRequestId: "req-xyz", requesterId: "user-abc" }),
+        makeNotificationResponse({
+          matchRequestId: "req-xyz",
+          requesterId: "user-abc",
+        })
       );
+      return Promise.resolve();
     });
 
-    expect(mockPush).toHaveBeenCalledWith("/partner/user-abc?matchRequestId=req-xyz");
+    expect(mockPush).toHaveBeenCalledWith(
+      "/partner/user-abc?matchRequestId=req-xyz"
+    );
   });
 
   it("navigates to requester profile on cold-start tap", async () => {
     mockGetLastNotificationResponseAsync.mockResolvedValue(
-      makeNotificationResponse({ matchRequestId: "req-cold", requesterId: "user-cold" }),
+      makeNotificationResponse({
+        matchRequestId: "req-cold",
+        requesterId: "user-cold",
+      })
     );
 
     renderHook(() => useNotificationTapHandler());
@@ -79,14 +85,17 @@ describe("#132 — Notification tap deep-links to requester profile", () => {
       await Promise.resolve();
     });
 
-    expect(mockPush).toHaveBeenCalledWith("/partner/user-cold?matchRequestId=req-cold");
+    expect(mockPush).toHaveBeenCalledWith(
+      "/partner/user-cold?matchRequestId=req-cold"
+    );
   });
 
   it("does not navigate when matchRequestId is missing from payload", async () => {
     renderHook(() => useNotificationTapHandler());
 
-    await act(async () => {
+    await act(() => {
       tapListener?.(makeNotificationResponse({ requesterId: "user-abc" }));
+      return Promise.resolve();
     });
 
     expect(mockPush).not.toHaveBeenCalled();
@@ -95,8 +104,9 @@ describe("#132 — Notification tap deep-links to requester profile", () => {
   it("does not navigate when requesterId is missing from payload", async () => {
     renderHook(() => useNotificationTapHandler());
 
-    await act(async () => {
+    await act(() => {
       tapListener?.(makeNotificationResponse({ matchRequestId: "req-xyz" }));
+      return Promise.resolve();
     });
 
     expect(mockPush).not.toHaveBeenCalled();

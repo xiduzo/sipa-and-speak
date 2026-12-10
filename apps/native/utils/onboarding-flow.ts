@@ -11,6 +11,8 @@
  * profile is matchable; this module only governs the wizard UX.
  */
 
+import { assertNever } from "./assert-never";
+
 /** Interest-count bounds for the onboarding wizard ("Pick 3–7"). */
 export const ONBOARDING_INTEREST_MIN = 3;
 export const ONBOARDING_INTEREST_MAX = 7;
@@ -18,11 +20,11 @@ export const ONBOARDING_INTEREST_MAX = 7;
 /** The wizard steps that carry an advance-gate (1–2 are identity, gated separately). */
 export type GatedStep = 3 | 4 | 5;
 
-export type OnboardingCounts = {
-  spoken: number;
-  learning: number;
+export interface OnboardingCounts {
   interests: number;
-};
+  learning: number;
+  spoken: number;
+}
 
 export type StepValidation = { ok: true } | { ok: false; error: string };
 
@@ -33,7 +35,7 @@ export type StepValidation = { ok: true } | { ok: false; error: string };
  */
 export function validateOnboardingStep(
   step: GatedStep,
-  counts: OnboardingCounts,
+  counts: OnboardingCounts
 ): StepValidation {
   switch (step) {
     case 3:
@@ -47,12 +49,20 @@ export function validateOnboardingStep(
     case 5:
       return counts.interests >= ONBOARDING_INTEREST_MIN
         ? { ok: true }
-        : { ok: false, error: `Pick at least ${ONBOARDING_INTEREST_MIN} topics.` };
+        : {
+            ok: false,
+            error: `Pick at least ${ONBOARDING_INTEREST_MIN} topics.`,
+          };
+    default:
+      return assertNever(step);
   }
 }
 
 /** Convenience for the CTA `disabled` props — true when the step's gate is satisfied. */
-export function isOnboardingStepComplete(step: GatedStep, counts: OnboardingCounts): boolean {
+export function isOnboardingStepComplete(
+  step: GatedStep,
+  counts: OnboardingCounts
+): boolean {
   return validateOnboardingStep(step, counts).ok;
 }
 
@@ -64,10 +74,17 @@ export function isOnboardingStepComplete(step: GatedStep, counts: OnboardingCoun
 export type LearningProficiency = "beginner" | "intermediate" | "advanced";
 
 /** A language selection in the wizard (spoken or learning). */
-export type OnboardingLanguage = { language: string; proficiency: LearningProficiency };
+export interface OnboardingLanguage {
+  language: string;
+  proficiency: LearningProficiency;
+}
 
 /** CEFR proficiency blocks rendered under each selected language. */
-export const LEVEL_BLOCKS: { value: LearningProficiency; label: string; sub: string }[] = [
+export const LEVEL_BLOCKS: {
+  value: LearningProficiency;
+  label: string;
+  sub: string;
+}[] = [
   { value: "beginner", label: "A1–A2", sub: "Beginner" },
   { value: "intermediate", label: "B1–B2", sub: "Intermediate" },
   { value: "advanced", label: "C1–C2", sub: "Advanced" },

@@ -1,10 +1,10 @@
-import { z } from "zod";
-import { TRPCError } from "@trpc/server";
-import { asc, eq } from "drizzle-orm";
-
-import { moderatorProcedure, router } from "../../index";
 import { db } from "@sip-and-speak/db";
 import { alumni } from "@sip-and-speak/db/schema/alumni";
+import { TRPCError } from "@trpc/server";
+import { asc, eq } from "drizzle-orm";
+import { z } from "zod";
+import { moderatorProcedure, router } from "../../index";
+import { must } from "../../lib/must";
 
 // Email is normalized (lowercased + trimmed) before storage so lookups at
 // sign-in time match exactly. Kept permissive on format (must contain "@") to
@@ -18,9 +18,9 @@ const emailInput = z
 
 export const alumniAdminRouter = router({
   /** List every alumni-registry entry, alphabetically by email. */
-  findAll: moderatorProcedure.query(async () => {
-    return db.select().from(alumni).orderBy(asc(alumni.email));
-  }),
+  findAll: moderatorProcedure.query(async () =>
+    db.select().from(alumni).orderBy(asc(alumni.email))
+  ),
 
   /** Add an email to the alumni registry. Rejects duplicates. */
   add: moderatorProcedure
@@ -44,7 +44,7 @@ export const alumniAdminRouter = router({
         .values({ email: input.email })
         .returning();
 
-      return row!;
+      return must(row, "inserted alumni row");
     }),
 
   /** Remove an entry from the alumni registry by id. Idempotent. */

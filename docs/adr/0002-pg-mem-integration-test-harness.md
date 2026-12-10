@@ -47,6 +47,7 @@ Rejected alternatives:
 ## Consequences
 
 **Pros**:
+
 - ms-level test boot (10ms typical for the smoke test, ~50ms per
   integration test).
 - No new infrastructure commitments.
@@ -54,6 +55,7 @@ Rejected alternatives:
   (`meetup-integration.test.ts`) tiers run in the same `bun test` command.
 
 **Hazards (drift risk)**:
+
 - pg-mem does not implement every PG feature. Known wrappers required:
   `rowMode`, `types.getTypeParser`. Future drizzle changes may surface
   more.
@@ -61,7 +63,7 @@ Rejected alternatives:
   preserving V8 insertion order. Holds today; would break if pg-mem ever
   shuffles.
 - The harness mocks `@sip-and-speak/db` at module level. Tests that need
-  a *different* DB instance per file are not supported by this design.
+  a _different_ DB instance per file are not supported by this design.
 
 ## When to revisit
 

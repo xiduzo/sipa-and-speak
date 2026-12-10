@@ -30,10 +30,14 @@ export async function pickAndEncodeProfilePicture(): Promise<PickResult> {
     aspect: [1, 1],
   });
 
-  if (result.canceled) return { imageDataUri: null, error: null };
+  if (result.canceled) {
+    return { imageDataUri: null, error: null };
+  }
 
-  const asset = result.assets[0];
-  if (!asset?.base64) return { imageDataUri: null, error: "Could not encode image" };
+  const [asset] = result.assets;
+  if (!asset?.base64) {
+    return { imageDataUri: null, error: "Could not encode image" };
+  }
 
   const mimeType = asset.mimeType ?? "image/jpeg";
 

@@ -21,17 +21,21 @@ import { useEffect, useState } from "react";
 import { Alert } from "react-native";
 
 import type { InterestValue } from "@/utils/interest-labels";
+import type { OnboardingLanguage } from "@/utils/onboarding-flow";
 import {
   isOnboardingStepComplete,
   validateOnboardingStep,
-  type OnboardingLanguage,
 } from "@/utils/onboarding-flow";
 import { pickAndEncodeProfilePicture } from "@/utils/profile-picture";
 import { queryClient, trpc } from "@/utils/trpc";
 
 export type LanguagePickerTarget = "spoken" | "learning";
 
-export type UseOnboardingFlowArgs = {
+export interface UseOnboardingFlowArgs {
+  /** Runs after the finish cascade (upsert + invalidate). Screen: navigate home. */
+  onFinished?: () => void;
+  /** Runs after the skip-wizard cascade (partial save + invalidate). Screen: navigate home. */
+  onSkipped?: () => void;
   /** Current session user; state resets when it goes away. */
   sessionUserId: string | undefined;
   /**
@@ -40,11 +44,7 @@ export type UseOnboardingFlowArgs = {
    * having a session.
    */
   statusQueryEnabled?: boolean;
-  /** Runs after the finish cascade (upsert + invalidate). Screen: navigate home. */
-  onFinished?: () => void;
-  /** Runs after the skip-wizard cascade (partial save + invalidate). Screen: navigate home. */
-  onSkipped?: () => void;
-};
+}
 
 export function useOnboardingFlow({
   sessionUserId,
@@ -68,10 +68,16 @@ export function useOnboardingFlow({
   const [nameInput, setNameInput] = useState("");
   const [surnameInput, setSurnameInput] = useState("");
   const [imageUri, setImageUri] = useState<string | undefined>();
-  const [spokenLanguages, setSpokenLanguages] = useState<OnboardingLanguage[]>([]);
-  const [learningLanguages, setLearningLanguages] = useState<OnboardingLanguage[]>([]);
+  const [spokenLanguages, setSpokenLanguages] = useState<OnboardingLanguage[]>(
+    []
+  );
+  const [learningLanguages, setLearningLanguages] = useState<
+    OnboardingLanguage[]
+  >([]);
   const [interests, setInterests] = useState<InterestValue[]>([]);
-  const [pickerTarget, setPickerTarget] = useState<LanguagePickerTarget | null>(null);
+  const [pickerTarget, setPickerTarget] = useState<LanguagePickerTarget | null>(
+    null
+  );
   const [validationError, setValidationError] = useState<string | null>(null);
 
   // Counts the wizard's gate rules (in @/utils/onboarding-flow) operate on.
@@ -82,7 +88,8 @@ export function useOnboardingFlow({
   };
 
   const needsFullOnboarding = statusQuery.data?.complete === false;
-  const identityProfileComplete = statusQuery.data?.identityProfileComplete === true;
+  const identityProfileComplete =
+    statusQuery.data?.identityProfileComplete === true;
   const totalSteps = needsFullOnboarding ? 5 : 2;
 
   // Reset state when the user session goes away.
@@ -103,8 +110,10 @@ export function useOnboardingFlow({
   // Pre-fill identity from the profile, and jump past the identity steps when
   // they are already complete.
   useEffect(() => {
-    if (initialized || !profileQuery.data || !statusQuery.data) return;
-    const identity = profileQuery.data.identity;
+    if (initialized || !profileQuery.data || !statusQuery.data) {
+      return;
+    }
+    const { identity } = profileQuery.data;
     if (identity?.name || identity?.surname) {
       setNameInput(identity.name ?? "");
       setSurnameInput(identity.surname ?? "");
@@ -119,13 +128,17 @@ export function useOnboardingFlow({
   const setIdentityMutation = useMutation({
     ...trpc.profile.setIdentityProfile.mutationOptions(),
     onError: (e) => {
-      toast.show({ variant: "danger", label: (e as { message?: string }).message ?? "Failed to save." });
+      toast.show({
+        variant: "danger",
+        label: (e as { message?: string }).message ?? "Failed to save.",
+      });
     },
   });
 
   const upsertMutation = useMutation({
     ...trpc.profile.upsertProfile.mutationOptions(),
-    onError: () => toast.show({ variant: "danger", label: "Failed to save profile." }),
+    onError: () =>
+      toast.show({ variant: "danger", label: "Failed to save profile." }),
   });
 
   const partialMutation = useMutation({
@@ -134,7 +147,9 @@ export function useOnboardingFlow({
   });
 
   const isSaving =
-    setIdentityMutation.isPending || upsertMutation.isPending || partialMutation.isPending;
+    setIdentityMutation.isPending ||
+    upsertMutation.isPending ||
+    partialMutation.isPending;
 
   // ── language / interest selections ─────────────────────────────────────────
 
@@ -149,9 +164,15 @@ export function useOnboardingFlow({
   /** Add the picked language to whichever list the picker was opened for. */
   function addPickedLanguage(language: string) {
     if (pickerTarget === "spoken") {
-      setSpokenLanguages((prev) => [...prev, { language, proficiency: "beginner" }]);
+      setSpokenLanguages((prev) => [
+        ...prev,
+        { language, proficiency: "beginner" },
+      ]);
     } else if (pickerTarget === "learning") {
-      setLearningLanguages((prev) => [...prev, { language, proficiency: "beginner" }]);
+      setLearningLanguages((prev) => [
+        ...prev,
+        { language, proficiency: "beginner" },
+      ]);
     }
     setPickerTarget(null);
   }
@@ -164,21 +185,29 @@ export function useOnboardingFlow({
     setLearningLanguages((prev) => prev.filter((l) => l.language !== language));
   }
 
-  function setSpokenProficiency(language: string, proficiency: OnboardingLanguage["proficiency"]) {
+  function setSpokenProficiency(
+    language: string,
+    proficiency: OnboardingLanguage["proficiency"]
+  ) {
     setSpokenLanguages((prev) =>
-      prev.map((l) => (l.language === language ? { ...l, proficiency } : l)),
+      prev.map((l) => (l.language === language ? { ...l, proficiency } : l))
     );
   }
 
-  function setLearningProficiency(language: string, proficiency: OnboardingLanguage["proficiency"]) {
+  function setLearningProficiency(
+    language: string,
+    proficiency: OnboardingLanguage["proficiency"]
+  ) {
     setLearningLanguages((prev) =>
-      prev.map((l) => (l.language === language ? { ...l, proficiency } : l)),
+      prev.map((l) => (l.language === language ? { ...l, proficiency } : l))
     );
   }
 
   function toggleInterest(interest: InterestValue) {
     setInterests((prev) =>
-      prev.includes(interest) ? prev.filter((i) => i !== interest) : [...prev, interest],
+      prev.includes(interest)
+        ? prev.filter((i) => i !== interest)
+        : [...prev, interest]
     );
   }
 
@@ -196,7 +225,11 @@ export function useOnboardingFlow({
       return;
     }
     try {
-      await setIdentityMutation.mutateAsync({ name, surname, imageUrl: imageUri });
+      await setIdentityMutation.mutateAsync({
+        name,
+        surname,
+        imageUrl: imageUri,
+      });
       setValidationError(null);
       setStep(2);
     } catch {
@@ -212,7 +245,9 @@ export function useOnboardingFlow({
         imageUrl: imageUri,
       });
       setValidationError(null);
-      if (needsFullOnboarding) setStep(3);
+      if (needsFullOnboarding) {
+        setStep(3);
+      }
       // Identity-only run: the refetched status dismisses the wizard.
       void queryClient.invalidateQueries();
     } catch {
@@ -257,7 +292,11 @@ export function useOnboardingFlow({
     }
     setValidationError(null);
     try {
-      await upsertMutation.mutateAsync({ spokenLanguages, learningLanguages, interests });
+      await upsertMutation.mutateAsync({
+        spokenLanguages,
+        learningLanguages,
+        interests,
+      });
       await queryClient.invalidateQueries();
       onFinished?.();
     } catch {
@@ -276,7 +315,11 @@ export function useOnboardingFlow({
       const surname = surnameInput.trim();
       if (name && surname) {
         try {
-          await setIdentityMutation.mutateAsync({ name, surname, imageUrl: imageUri });
+          await setIdentityMutation.mutateAsync({
+            name,
+            surname,
+            imageUrl: imageUri,
+          });
         } catch {
           return; // handled in onError
         }
@@ -294,9 +337,15 @@ export function useOnboardingFlow({
         learningLanguages?: OnboardingLanguage[];
         interests?: InterestValue[];
       } = {};
-      if (spokenLanguages.length > 0) input.spokenLanguages = spokenLanguages;
-      if (learningLanguages.length > 0) input.learningLanguages = learningLanguages;
-      if (interests.length > 0) input.interests = interests;
+      if (spokenLanguages.length > 0) {
+        input.spokenLanguages = spokenLanguages;
+      }
+      if (learningLanguages.length > 0) {
+        input.learningLanguages = learningLanguages;
+      }
+      if (interests.length > 0) {
+        input.interests = interests;
+      }
       await partialMutation.mutateAsync(input);
       await queryClient.invalidateQueries();
       onSkipped?.();
@@ -315,13 +364,15 @@ export function useOnboardingFlow({
       toast.show({ variant: "danger", label: result.error });
       return;
     }
-    if (result.imageDataUri) setImageUri(result.imageDataUri);
+    if (result.imageDataUri) {
+      setImageUri(result.imageDataUri);
+    }
   }
 
   return {
     // status
-    statusPending: statusQuery.isPending,
-    statusFetching: statusQuery.isFetching,
+    statusPending: statusQuery.status === "pending",
+    statusFetching: statusQuery.fetchStatus === "fetching",
     statusComplete: statusQuery.data?.complete === true,
     identityProfileComplete,
     needsFullOnboarding,

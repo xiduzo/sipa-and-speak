@@ -9,9 +9,11 @@
  * drizzle, or fetch mocking.
  */
 import { beforeEach, describe, expect, it } from "bun:test";
-import { InMemoryDelivery, setDelivery } from "../delivery";
-import { InMemoryTokenStore, setTokenStore } from "../recipe";
+import { setDelivery } from "../delivery";
 import { handleMatchRequestSent } from "../dispatcher";
+import { InMemoryDelivery } from "../in-memory-delivery";
+import { InMemoryTokenStore } from "../in-memory-token-store";
+import { setTokenStore } from "../recipe";
 
 const delivery = new InMemoryDelivery();
 const tokens = new InMemoryTokenStore();
@@ -24,7 +26,7 @@ function makeSentEvent(
     receiverId: string;
     offeredLanguage: string | null;
     targetedLanguage: string | null;
-  }> = {},
+  }> = {}
 ) {
   return {
     matchRequestId: overrides.matchRequestId ?? "req-456",
@@ -46,18 +48,24 @@ beforeEach(() => {
 
 describe("#347 — Push notification on MatchRequestSent", () => {
   it("sends a push notification to the receiver when a match request is sent", async () => {
-    tokens.set("receiver-id", [{ id: "tok-1", token: "ExponentPushToken[xyz]" }]);
+    tokens.set("receiver-id", [
+      { id: "tok-1", token: "ExponentPushToken[xyz]" },
+    ]);
 
     await handleMatchRequestSent(makeSentEvent());
 
     expect(delivery.sent).toHaveLength(1);
 
-    const messages = delivery.sent[0];
-    if (!messages) throw new Error("Expected a delivery batch");
+    const [messages] = delivery.sent;
+    if (!messages) {
+      throw new Error("Expected a delivery batch");
+    }
     expect(messages).toHaveLength(1);
 
-    const msg = messages[0];
-    if (!msg) throw new Error("Expected a message");
+    const [msg] = messages;
+    if (!msg) {
+      throw new Error("Expected a message");
+    }
 
     expect(msg.to).toBe("ExponentPushToken[xyz]");
     expect(msg.title).toBe("New match request");

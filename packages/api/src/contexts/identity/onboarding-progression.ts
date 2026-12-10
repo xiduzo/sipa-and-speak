@@ -18,26 +18,38 @@
 
 export type OnboardingPhase = "Registering" | "IdentitySet" | "Submitted";
 
-export type MissingField = "name" | "surname" | "spoken" | "learning" | "interest";
+export type MissingField =
+  | "name"
+  | "surname"
+  | "spoken"
+  | "learning"
+  | "interest";
 
-export type LanguageEntry = { language: string; proficiency?: string; type: "spoken" | "learning" };
+export interface LanguageEntry {
+  language: string;
+  proficiency?: string;
+  type: "spoken" | "learning";
+}
 
-export type OnboardingSnapshot = {
+export interface OnboardingSnapshot {
   identity: { name: string | null; surname: string | null };
-  languages: LanguageEntry[];
   interestCount: number;
-};
+  languages: LanguageEntry[];
+}
 
-export type OnboardingState = {
-  phase: OnboardingPhase;
+export interface OnboardingState {
   identityComplete: boolean;
   matchingEligible: boolean;
   missingFields: MissingField[];
-};
+  phase: OnboardingPhase;
+}
 
 export class OnboardingRuleError extends Error {
-  constructor(public code: "BAD_REQUEST", message: string) {
+  code: "BAD_REQUEST";
+
+  constructor(code: "BAD_REQUEST", message: string) {
     super(message);
+    this.code = code;
     this.name = "OnboardingRuleError";
   }
 }
@@ -57,19 +69,34 @@ export const OnboardingProgression = {
     const hasLearning = snapshot.languages.some((l) => l.type === "learning");
     const hasInterest = snapshot.interestCount > 0;
 
-    const matchingEligible = identityComplete && hasSpoken && hasLearning && hasInterest;
+    const matchingEligible =
+      identityComplete && hasSpoken && hasLearning && hasInterest;
 
     const missingFields: MissingField[] = [];
-    if (!name) missingFields.push("name");
-    if (!surname) missingFields.push("surname");
-    if (!hasSpoken) missingFields.push("spoken");
-    if (!hasLearning) missingFields.push("learning");
-    if (!hasInterest) missingFields.push("interest");
+    if (!name) {
+      missingFields.push("name");
+    }
+    if (!surname) {
+      missingFields.push("surname");
+    }
+    if (!hasSpoken) {
+      missingFields.push("spoken");
+    }
+    if (!hasLearning) {
+      missingFields.push("learning");
+    }
+    if (!hasInterest) {
+      missingFields.push("interest");
+    }
 
     let phase: OnboardingPhase;
-    if (!identityComplete) phase = "Registering";
-    else if (!matchingEligible) phase = "IdentitySet";
-    else phase = "Submitted";
+    if (!identityComplete) {
+      phase = "Registering";
+    } else if (matchingEligible) {
+      phase = "Submitted";
+    } else {
+      phase = "IdentitySet";
+    }
 
     return { phase, identityComplete, matchingEligible, missingFields };
   },
@@ -84,10 +111,10 @@ export const OnboardingProgression = {
     const hasSpoken = snapshot.languages.some((l) => l.type === "spoken");
     const hasLearning = snapshot.languages.some((l) => l.type === "learning");
     const hasInterest = snapshot.interestCount > 0;
-    if (!hasSpoken || !hasLearning || !hasInterest) {
+    if (!(hasSpoken && hasLearning && hasInterest)) {
       throw new OnboardingRuleError(
         "BAD_REQUEST",
-        "Profile is incomplete. Add at least one spoken language, one learning language, and one interest.",
+        "Profile is incomplete. Add at least one spoken language, one learning language, and one interest."
       );
     }
   },
@@ -101,11 +128,14 @@ export const OnboardingProgression = {
    * (i.e. before the removal). Throws if removing the last one would empty the
    * category.
    */
-  assertCanRemoveLanguage(_type: "spoken" | "learning", remainingCount: number): void {
+  assertCanRemoveLanguage(
+    _type: "spoken" | "learning",
+    remainingCount: number
+  ): void {
     if (remainingCount <= 1) {
       throw new OnboardingRuleError(
         "BAD_REQUEST",
-        "You must have at least one language in this category",
+        "You must have at least one language in this category"
       );
     }
   },
@@ -119,7 +149,9 @@ export const OnboardingProgression = {
     learning: Array<{ language: string }>;
   }): void {
     const nativeSpeakerSet = new Set(
-      args.spoken.filter((l) => l.proficiency === "native").map((l) => l.language),
+      args.spoken
+        .filter((l) => l.proficiency === "native")
+        .map((l) => l.language)
     );
     const conflicts = args.learning
       .filter((l) => nativeSpeakerSet.has(l.language))
@@ -127,7 +159,7 @@ export const OnboardingProgression = {
     if (conflicts.length > 0) {
       throw new OnboardingRuleError(
         "BAD_REQUEST",
-        `Cannot add native-spoken language(s) as learning: ${conflicts.join(", ")}`,
+        `Cannot add native-spoken language(s) as learning: ${conflicts.join(", ")}`
       );
     }
   },

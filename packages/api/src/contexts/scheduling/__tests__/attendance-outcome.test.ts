@@ -7,7 +7,7 @@
  *   - "completed" when both Students attended
  *   - "not_attended" when at least one Student did not attend
  */
-import { describe, it, expect } from "bun:test";
+import { describe, expect, it } from "bun:test";
 
 import { computeAttendanceOutcome } from "../meetup-utils";
 
@@ -23,22 +23,22 @@ describe("computeAttendanceOutcome", () => {
 
   it("returns 'completed' when both Students attended", () => {
     expect(
-      computeAttendanceOutcome([{ attended: true }, { attended: true }]),
+      computeAttendanceOutcome([{ attended: true }, { attended: true }])
     ).toBe("completed");
   });
 
   it("returns 'not_attended' when one Student did not attend", () => {
     expect(
-      computeAttendanceOutcome([{ attended: true }, { attended: false }]),
+      computeAttendanceOutcome([{ attended: true }, { attended: false }])
     ).toBe("not_attended");
     expect(
-      computeAttendanceOutcome([{ attended: false }, { attended: true }]),
+      computeAttendanceOutcome([{ attended: false }, { attended: true }])
     ).toBe("not_attended");
   });
 
   it("returns 'not_attended' when both Students did not attend", () => {
     expect(
-      computeAttendanceOutcome([{ attended: false }, { attended: false }]),
+      computeAttendanceOutcome([{ attended: false }, { attended: false }])
     ).toBe("not_attended");
   });
 });

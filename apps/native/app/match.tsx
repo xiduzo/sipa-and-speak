@@ -6,6 +6,7 @@ import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MatchCard } from "@/components/match-card";
+import { colors } from "@/lib/colors";
 import { getLanguageFlag } from "@/utils/language-flags";
 import { trpc } from "@/utils/trpc";
 
@@ -13,12 +14,14 @@ const GOLD = "#F2C94C";
 const CREAM = "#FBEFE4";
 
 function pickYourLanguage(
-  languages: { language: string; type: string; proficiency: string | null }[],
+  languages: { language: string; type: string; proficiency: string | null }[]
 ): string {
   const native = languages.find(
-    (l) => l.type === "spoken" && l.proficiency === "native",
+    (l) => l.type === "spoken" && l.proficiency === "native"
   );
-  if (native) return native.language;
+  if (native) {
+    return native.language;
+  }
   const anySpoken = languages.find((l) => l.type === "spoken");
   return anySpoken?.language ?? "English";
 }
@@ -35,15 +38,12 @@ function EmptyDeck({
   const insets = useSafeAreaInsets();
   return (
     <View
-      testID="empty-suggestion-state"
       className="flex-1"
       style={{ backgroundColor: CREAM }}
+      testID="empty-suggestion-state"
     >
       {/* Top — looking */}
-      <View
-        className="px-6"
-        style={{ flex: 6, paddingTop: 64 }}
-      >
+      <View className="px-6" style={{ flex: 6, paddingTop: 64 }}>
         <View className="items-center" style={{ marginBottom: 32 }}>
           <View className="flex-row items-center" style={{ gap: 12 }}>
             <View
@@ -51,7 +51,7 @@ function EmptyDeck({
               style={{
                 width: 64,
                 height: 64,
-                backgroundColor: "#FFFFFF",
+                backgroundColor: colors.white,
               }}
             >
               <Text style={{ fontSize: 28 }}>
@@ -65,15 +65,15 @@ function EmptyDeck({
               ⇄
             </Text>
             <View
-              testID="empty-deck-pending-slot"
               className="items-center justify-center rounded-full"
               style={{
                 width: 64,
                 height: 64,
                 borderWidth: 2,
                 borderStyle: "dashed",
-                borderColor: "rgba(0,0,0,0.25)",
+                borderColor: colors.black25,
               }}
+              testID="empty-deck-pending-slot"
             >
               <Text
                 className="text-brand-muted-foreground font-manrope-bold"
@@ -109,7 +109,7 @@ function EmptyDeck({
       {/* Status band */}
       <View
         className="flex-row items-center px-6 py-3"
-        style={{ backgroundColor: "#FFFFFF", gap: 8 }}
+        style={{ backgroundColor: colors.white, gap: 8 }}
       >
         <View
           style={{
@@ -140,20 +140,20 @@ function EmptyDeck({
           className="text-brand-foreground font-manrope"
           style={{ fontSize: 16, lineHeight: 24 }}
         >
-          We're brewing fresh pairs right now. Usually a day or two —
-          sometimes the same afternoon.
+          We're brewing fresh pairs right now. Usually a day or two — sometimes
+          the same afternoon.
         </Text>
         <View className="flex-1" />
         <Pressable
-          testID="refresh-action"
-          onPress={onRefresh}
-          disabled={isRefreshing}
           className="items-center justify-center rounded-full"
+          disabled={isRefreshing}
+          onPress={onRefresh}
           style={{
             height: 56,
             backgroundColor: GOLD,
             opacity: isRefreshing ? 0.6 : 1,
           }}
+          testID="refresh-action"
         >
           <Text className="font-manrope-bold" style={{ fontSize: 17 }}>
             {isRefreshing ? "Checking…" : "Tap me when fresh  ☕"}
@@ -174,53 +174,69 @@ export default function MatchModalScreen() {
   const partners = discoverQuery.data?.partners ?? [];
   const yourLanguage = useMemo(
     () => pickYourLanguage(profileQuery.data?.languages ?? []),
-    [profileQuery.data],
+    [profileQuery.data]
   );
 
   function handleClose() {
-    if (router.canGoBack()) router.back();
-    else router.replace("/(tabs)/home");
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/(tabs)/home");
+    }
   }
 
   const current = partners[index];
-  const isLoading = discoverQuery.isPending || profileQuery.isPending;
+  const isLoading =
+    discoverQuery.status === "pending" || profileQuery.status === "pending";
 
-  return (
-    <View className="flex-1 bg-background">
-      {isLoading ? (
+  const renderDeck = () => {
+    if (isLoading) {
+      return (
         <View className="flex-1 items-center justify-center">
           <Spinner />
         </View>
-      ) : !current ? (
-        <EmptyDeck
-          yourLanguage={yourLanguage}
-          onRefresh={() => {
-            setIndex(0);
-            void discoverQuery.refetch();
-          }}
-          isRefreshing={discoverQuery.isFetching}
-        />
-      ) : (
+      );
+    }
+    if (current) {
+      return (
         <MatchCard
           candidate={current}
           onAccept={() => setIndex((i) => i + 1)}
+          onBack={
+            index > 0 ? () => setIndex((i) => Math.max(0, i - 1)) : undefined
+          }
           onDecline={() => setIndex((i) => i + 1)}
-          onBack={index > 0 ? () => setIndex((i) => Math.max(0, i - 1)) : undefined}
         />
-      )}
+      );
+    }
+    return (
+      <EmptyDeck
+        isRefreshing={discoverQuery.isFetching}
+        onRefresh={() => {
+          setIndex(0);
+          void discoverQuery.refetch();
+        }}
+        yourLanguage={yourLanguage}
+      />
+    );
+  };
+
+  return (
+    <View className="bg-background flex-1">
+      {renderDeck()}
 
       <Pressable
-        testID="close-deck"
-        onPress={handleClose}
         accessibilityLabel="Close"
         className="absolute items-center justify-center rounded-full"
+        onPress={handleClose}
         style={{
           top: 8,
           right: 16,
           width: 40,
           height: 40,
-          backgroundColor: "rgba(255,255,255,0.85)",
+          backgroundColor: colors.white85,
         }}
+        testID="close-deck"
       >
         <Text
           className="text-brand-foreground font-manrope-bold"

@@ -19,7 +19,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react-native";
 import { Image } from "react-native";
-import React from "react";
+import { ProfileModal } from "../components/profile-modal";
 
 jest.mock("expo-updates", () => ({
   checkForUpdateAsync: jest.fn().mockResolvedValue({ isAvailable: false }),
@@ -78,16 +78,14 @@ jest.mock("@/utils/trpc", () => ({
   queryClient: { invalidateQueries: jest.fn(), clear: jest.fn() },
 }));
 
-import { ProfileModal } from "../components/profile-modal";
-
 function renderScreen() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <ProfileModal visible={true} onDismiss={() => {}} />
-    </QueryClientProvider>,
+      <ProfileModal onDismiss={() => undefined} visible={true} />
+    </QueryClientProvider>
   );
 }
 
@@ -113,7 +111,7 @@ describe("#281 — Profile identity display", () => {
       await waitFor(() => {
         expect(screen.getByPlaceholderText("Anna").props.value).toBe("Sander");
         expect(screen.getByPlaceholderText("de Vries").props.value).toBe(
-          "Boer",
+          "Boer"
         );
       });
 
@@ -171,7 +169,7 @@ describe("#281 — Profile identity display", () => {
       await waitFor(() => {
         expect(screen.getByPlaceholderText("Anna").props.value).toBe("Alex");
         expect(screen.getByPlaceholderText("de Vries").props.value).toBe(
-          "Updated",
+          "Updated"
         );
       });
     });

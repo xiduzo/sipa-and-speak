@@ -7,26 +7,38 @@
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react-native";
-import React from "react";
+import type React from "react";
+import ChatScreen from "../app/chat/[conversationId]";
 
 // ── FlatList mock ─────────────────────────────────────────────────────────────
 
 jest.mock("react-native", () => {
   const RN = jest.requireActual("react-native");
-  RN.FlatList = ({ data, renderItem, testID, ListEmptyComponent }: {
-    data: unknown[];
-    renderItem: ({ item, index }: { item: unknown; index: number }) => React.ReactNode;
+  RN.FlatList = ({
+    data,
+    renderItem,
+    testID,
+    ListEmptyComponent,
+  }: {
+    data?: unknown[] | null;
+    renderItem: ({
+      item,
+      index,
+    }: {
+      item: unknown;
+      index: number;
+    }) => React.ReactNode;
     testID?: string;
     ListEmptyComponent?: React.ReactNode;
   }) => {
-    const React = require("react");
+    const { createElement } = require("react");
     if (!data || data.length === 0) {
-      return React.createElement(RN.View, { testID }, ListEmptyComponent);
+      return createElement(RN.View, { testID }, ListEmptyComponent);
     }
-    return React.createElement(
+    return createElement(
       RN.View,
       { testID },
-      data.map((item, index) => renderItem({ item, index })),
+      data.map((item, index) => renderItem({ item, index }))
     );
   };
   return RN;
@@ -39,7 +51,11 @@ jest.mock("expo-router", () => {
   return {
     useLocalSearchParams: () => ({ conversationId: "conv-1" }),
     useRouter: () => ({ back: jest.fn() }),
-    useFocusEffect: (cb: () => void) => { useEffect(() => { cb(); }, []); }, // eslint-disable-line react-hooks/exhaustive-deps
+    useFocusEffect: (cb: () => void) => {
+      useEffect(() => {
+        cb();
+      }, []);
+    }, // eslint-disable-line react-hooks/exhaustive-deps
   };
 });
 
@@ -69,19 +85,26 @@ jest.mock("@/utils/trpc", () => ({
         }),
       },
       markRead: {
-        mutationOptions: () => ({ mutationFn: jest.fn().mockResolvedValue({}) }),
+        mutationOptions: () => ({
+          mutationFn: jest.fn().mockResolvedValue({}),
+        }),
       },
     },
     messaging: {
       sendMessage: {
-        mutationOptions: (opts: { onSuccess?: () => void; onError?: (e: Error) => void }) => ({
+        mutationOptions: (opts: {
+          onSuccess?: () => void;
+          onError?: (e: Error) => void;
+        }) => ({
           mutationFn: jest.fn(),
           onSuccess: opts.onSuccess,
           onError: opts.onError,
         }),
       },
       setPresence: {
-        mutationOptions: () => ({ mutationFn: jest.fn().mockResolvedValue({ ok: true }) }),
+        mutationOptions: () => ({
+          mutationFn: jest.fn().mockResolvedValue({ ok: true }),
+        }),
       },
     },
   },
@@ -89,11 +112,13 @@ jest.mock("@/utils/trpc", () => ({
 
 // ── Component import ──────────────────────────────────────────────────────────
 
-import ChatScreen from "../app/chat/[conversationId]";
-
 function Wrapper({ children }: { children: React.ReactNode }) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  );
 }
 
 describe("#150 — Empty conversation state", () => {

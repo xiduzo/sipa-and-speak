@@ -9,10 +9,10 @@
  * colourway.
  */
 import { useRouter } from "expo-router";
+import { Spinner } from "heroui-native";
 import { useEffect } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Spinner } from "heroui-native";
 
 import { OnboardingWizardBody } from "@/components/onboarding-wizard";
 import { useOnboardingFlow } from "@/hooks/use-onboarding-flow";
@@ -30,9 +30,13 @@ export default function OnboardingScreen() {
   });
 
   useEffect(() => {
-    if (flow.statusPending || flow.statusFetching) return;
-    if (flow.statusComplete) router.replace("/(tabs)/home");
-  }, [flow.statusComplete, flow.statusPending, flow.statusFetching]);
+    if (flow.statusPending || flow.statusFetching) {
+      return;
+    }
+    if (flow.statusComplete) {
+      router.replace("/(tabs)/home");
+    }
+  }, [flow.statusComplete, flow.statusPending, flow.statusFetching, router]);
 
   if (flow.statusPending) {
     return (
@@ -44,18 +48,20 @@ export default function OnboardingScreen() {
 
   return (
     <View
-      className="flex-1 bg-background"
+      className="bg-background flex-1"
       style={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom }}
     >
       <OnboardingWizardBody
         flow={flow}
-        levelVariant="gold"
-        learningAddLabel="+ Add another"
         headerAccessory={
-          <Pressable onPress={flow.skipWizard} disabled={flow.isSaving}>
-            <Text className="font-manrope-semi text-[15px] text-foreground">Skip</Text>
+          <Pressable disabled={flow.isSaving} onPress={flow.skipWizard}>
+            <Text className="font-manrope-semi text-foreground text-[15px]">
+              Skip
+            </Text>
           </Pressable>
         }
+        learningAddLabel="+ Add another"
+        levelVariant="gold"
       />
     </View>
   );

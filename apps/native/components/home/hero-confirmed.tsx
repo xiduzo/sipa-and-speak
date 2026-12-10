@@ -1,16 +1,17 @@
 import { Linking, Platform, Pressable, Text, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
+import { colors } from "@/lib/colors";
 import { meetupCardStatus } from "@/utils/meetup-card-status";
-import { GOLD } from "./tokens";
 import { formatDayFull, formatTime } from "./format";
 import type { ConfirmedMeetup } from "./home-state";
+import { GOLD } from "./tokens";
 
-type Props = {
+interface Props {
   meetup: ConfirmedMeetup;
-  onReschedule: () => void;
   onAcceptReschedule?: () => void;
-};
+  onReschedule: () => void;
+}
 
 function openDirections(venueName: string) {
   const q = encodeURIComponent(venueName);
@@ -22,7 +23,11 @@ function openDirections(venueName: string) {
   void Linking.openURL(url);
 }
 
-export function HeroConfirmed({ meetup, onReschedule, onAcceptReschedule }: Props) {
+export function HeroConfirmed({
+  meetup,
+  onReschedule,
+  onAcceptReschedule,
+}: Props) {
   const dayName = formatDayFull(meetup.scheduledAt).toUpperCase();
   const timeLabel = formatTime(meetup.scheduledAt);
 
@@ -32,24 +37,24 @@ export function HeroConfirmed({ meetup, onReschedule, onAcceptReschedule }: Prop
   return (
     <View>
       <Text
-        className="font-manrope-semi tracking-widest text-brand-muted-foreground"
+        className="font-manrope-semi text-brand-muted-foreground tracking-widest"
         style={{ fontSize: 12 }}
       >
         YOUR NEXT SIP
       </Text>
 
       <View
-        testID="hero-confirmed"
-        className="rounded-3xl mt-3 p-5"
+        className="mt-3 rounded-3xl p-5"
         style={{ backgroundColor: GOLD }}
+        testID="hero-confirmed"
       >
         <View className="flex-row items-center gap-4">
           <Avatar
-            name={meetup.partner.name}
-            image={meetup.partner.image}
-            size={64}
             fontSize={26}
+            image={meetup.partner.image}
+            name={meetup.partner.name}
             single
+            size={64}
             tone="#E2C5BD"
           />
           <View className="flex-1">
@@ -63,16 +68,16 @@ export function HeroConfirmed({ meetup, onReschedule, onAcceptReschedule }: Prop
         </View>
 
         <Text
-          className="font-manrope-semi tracking-widest text-brand-foreground mt-6"
+          className="font-manrope-semi text-brand-foreground mt-6 tracking-widest"
           style={{ fontSize: 12 }}
         >
           {dayName}
         </Text>
         <View className="mt-1">
           <Text
-            testID="hero-confirmed-time"
             className="text-brand-foreground font-jakarta"
             style={{ fontSize: 56, lineHeight: 60 }}
+            testID="hero-confirmed-time"
           >
             {timeLabel}
           </Text>
@@ -84,40 +89,46 @@ export function HeroConfirmed({ meetup, onReschedule, onAcceptReschedule }: Prop
           </Text>
         </View>
 
-        <View className="flex-row gap-3 mt-5">
+        <View className="mt-5 flex-row gap-3">
           <Pressable
-            testID="directions-btn"
-            onPress={() => openDirections(meetup.venue.name)}
             className="flex-1 items-center justify-center rounded-full"
-            style={{ height: 52, backgroundColor: "#1A1A1A" }}
+            onPress={() => openDirections(meetup.venue.name)}
+            style={{ height: 52, backgroundColor: colors.ink }}
+            testID="directions-btn"
           >
-            <Text className="font-manrope-bold" style={{ fontSize: 16, color: GOLD }}>
+            <Text
+              className="font-manrope-bold"
+              style={{ fontSize: 16, color: GOLD }}
+            >
               Directions
             </Text>
           </Pressable>
-          {partnerProposedReschedule && onAcceptReschedule && (
+          {partnerProposedReschedule && onAcceptReschedule ? (
             <Pressable
-              testID="accept-reschedule-btn"
-              onPress={onAcceptReschedule}
               className="flex-1 items-center justify-center rounded-full"
-              style={{ height: 52, backgroundColor: "#1A1A1A" }}
+              onPress={onAcceptReschedule}
+              style={{ height: 52, backgroundColor: colors.ink }}
+              testID="accept-reschedule-btn"
             >
-              <Text className="font-manrope-bold" style={{ fontSize: 14, color: GOLD }}>
+              <Text
+                className="font-manrope-bold"
+                style={{ fontSize: 14, color: GOLD }}
+              >
                 Accept
               </Text>
             </Pressable>
-          )}
+          ) : null}
           <Pressable
-            testID="reschedule-btn"
-            onPress={onReschedule}
-            disabled={rescheduleDisabled}
             className="flex-1 items-center justify-center rounded-full"
+            disabled={rescheduleDisabled}
+            onPress={onReschedule}
             style={{
               height: 52,
               borderWidth: 1.5,
-              borderColor: "#1A1A1A",
+              borderColor: colors.ink,
               opacity: rescheduleDisabled ? 0.6 : 1,
             }}
+            testID="reschedule-btn"
           >
             <Text className="font-manrope-bold" style={{ fontSize: 14 }}>
               {rescheduleLabel}

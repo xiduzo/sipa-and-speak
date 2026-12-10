@@ -9,7 +9,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import { seedVenues } from "./seed/venues";
 
-const DATABASE_URL = process.env.DATABASE_URL;
+const { DATABASE_URL } = process.env;
 if (!DATABASE_URL) {
   console.error("DATABASE_URL is required to run migrations");
   process.exit(1);

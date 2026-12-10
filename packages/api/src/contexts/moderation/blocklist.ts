@@ -6,9 +6,10 @@
  * cascade handler on StudentRemoved, and `isEmailBlocklisted` from
  * registration-time gating in apps/server.
  */
-import { eq } from "drizzle-orm";
+
 import { db } from "@sip-and-speak/db";
 import { blockedEmail } from "@sip-and-speak/db/schema/moderation";
+import { eq } from "drizzle-orm";
 import { normalizeEmail } from "./moderation-utils";
 
 /**

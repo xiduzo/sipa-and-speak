@@ -7,20 +7,33 @@
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react-native";
-import React from "react";
+import type React from "react";
+import ChatsScreen from "../app/(tabs)/chats";
+
+const ALICE_OR_BOB_RE = /^(?:Alice|Bob)/u;
+const MARTA_OR_BOB_RE = /^(?:Marta|Bob)/u;
 
 jest.mock("react-native", () => {
   const RN = jest.requireActual("react-native");
-  RN.FlatList = (props: any) => {
-    const React = require("react");
-    const { data, renderItem, testID, ListEmptyComponent } = props;
+  RN.FlatList = ({
+    data,
+    renderItem,
+    testID,
+    ListEmptyComponent,
+  }: {
+    data?: unknown[] | null;
+    renderItem: (info: { item: unknown; index: number }) => React.ReactNode;
+    testID?: string;
+    ListEmptyComponent?: React.ReactNode;
+  }) => {
+    const { createElement } = require("react");
     if (!data || data.length === 0) {
-      return React.createElement(RN.View, { testID }, ListEmptyComponent);
+      return createElement(RN.View, { testID }, ListEmptyComponent);
     }
-    return React.createElement(
+    return createElement(
       RN.View,
       { testID },
-      data.map((item: any, index: number) => renderItem({ item, index })),
+      data.map((item, index) => renderItem({ item, index }))
     );
   };
   return RN;
@@ -50,9 +63,6 @@ jest.mock("@/utils/trpc", () => ({
   },
 }));
 
-// eslint-disable-next-line import/first
-import ChatsScreen from "../app/(tabs)/chats";
-
 function renderWithClient(ui: React.ReactElement) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
@@ -71,7 +81,11 @@ describe("#159 — Inbox sort order", () => {
         conversationId: "conv-recent",
         meetupId: null,
         partner: { id: "u1", name: "Alice (recent)", image: null },
-        lastMessage: { id: "m1", content: "hi", createdAt: new Date("2024-01-10T10:00:00Z") },
+        lastMessage: {
+          id: "m1",
+          content: "hi",
+          createdAt: new Date("2024-01-10T10:00:00Z"),
+        },
         hasUnread: false,
       },
       {
@@ -80,7 +94,11 @@ describe("#159 — Inbox sort order", () => {
         conversationId: "conv-older",
         meetupId: null,
         partner: { id: "u2", name: "Bob (older)", image: null },
-        lastMessage: { id: "m2", content: "hi", createdAt: new Date("2024-01-01T10:00:00Z") },
+        lastMessage: {
+          id: "m2",
+          content: "hi",
+          createdAt: new Date("2024-01-01T10:00:00Z"),
+        },
         hasUnread: false,
       },
     ]);
@@ -88,9 +106,11 @@ describe("#159 — Inbox sort order", () => {
     renderWithClient(<ChatsScreen />);
 
     await waitFor(() => {
-      const texts = screen.getAllByText(/^(Alice|Bob)/).map((n) => String(n.props.children));
+      const texts = screen
+        .getAllByText(ALICE_OR_BOB_RE)
+        .map((n) => String(n.props.children));
       expect(texts.indexOf("Alice (recent)")).toBeLessThan(
-        texts.indexOf("Bob (older)"),
+        texts.indexOf("Bob (older)")
       );
     });
   });
@@ -121,9 +141,11 @@ describe("#159 — Inbox sort order", () => {
     renderWithClient(<ChatsScreen />);
 
     await waitFor(() => {
-      const texts = screen.getAllByText(/^(Marta|Bob)/).map((n) => String(n.props.children));
+      const texts = screen
+        .getAllByText(MARTA_OR_BOB_RE)
+        .map((n) => String(n.props.children));
       expect(texts.indexOf("Marta (locked)")).toBeLessThan(
-        texts.indexOf("Bob (open)"),
+        texts.indexOf("Bob (open)")
       );
     });
   });

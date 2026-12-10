@@ -1,6 +1,7 @@
 import { addDays, startOfDay } from "date-fns";
 
 import { combineLocal, formatDayFull, toIsoDate } from "@/lib/dates";
+import type { ProposeSelection, Suggestion } from "@/utils/meetup-flow";
 import {
   ALL_SLOTS,
   buildSuggestions,
@@ -10,14 +11,24 @@ import {
   timeFromDate,
   validateProposedScheduledAt,
   validateScheduledAt,
-  type ProposeSelection,
-  type Suggestion,
 } from "@/utils/meetup-flow";
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/u;
 
 // A fixed device-local day used throughout. Assertions compare against the same
 // `combineLocal` / `toIsoDate` helpers the production code uses, so they hold
 // regardless of the machine timezone Jest runs in.
 const DATE = "2026-06-01";
+
+// Resolves a known-good date/time to its instant, failing the test loudly if
+// combineLocal ever rejects a fixture value.
+function localInstant(dateIso: string, time: string): Date {
+  const instant = combineLocal(dateIso, time);
+  if (!instant) {
+    throw new Error(`combineLocal rejected fixture ${dateIso} ${time}`);
+  }
+  return instant;
+}
 
 const sel = (over: Partial<ProposeSelection> = {}): ProposeSelection => ({
   customMode: false,
@@ -32,7 +43,7 @@ describe("ALL_SLOTS", () => {
   it("covers every half hour from 08:00 to 20:00 inclusive", () => {
     expect(ALL_SLOTS).toHaveLength(25);
     expect(ALL_SLOTS[0]).toBe("08:00");
-    expect(ALL_SLOTS[ALL_SLOTS.length - 1]).toBe("20:00");
+    expect(ALL_SLOTS.at(-1)).toBe("20:00");
     expect(ALL_SLOTS).toContain("08:30");
     expect(ALL_SLOTS).toContain("14:00");
   });
@@ -64,8 +75,8 @@ describe("isValidTimeFormat", () => {
 
 describe("timeFromDate", () => {
   it("round-trips a combineLocal instant back to its wall-clock HH:MM", () => {
-    expect(timeFromDate(combineLocal(DATE, "14:00")!)).toBe("14:00");
-    expect(timeFromDate(combineLocal(DATE, "08:30")!)).toBe("08:30");
+    expect(timeFromDate(localInstant(DATE, "14:00"))).toBe("14:00");
+    expect(timeFromDate(localInstant(DATE, "08:30"))).toBe("08:30");
   });
 });
 
@@ -77,7 +88,11 @@ describe("buildSuggestions", () => {
 
     expect(out).toHaveLength(3);
     expect(out.map((s) => s.time)).toEqual(["10:30", "14:00", "15:00"]);
-    expect(out.map((s) => s.hint)).toEqual(["your usual coffee slot", undefined, undefined]);
+    expect(out.map((s) => s.hint)).toEqual([
+      "your usual coffee slot",
+      undefined,
+      undefined,
+    ]);
     expect(out.map((s) => s.date)).toEqual([
       toIsoDate(addDays(base, 1)),
       toIsoDate(addDays(base, 2)),
@@ -94,7 +109,7 @@ describe("buildSuggestions", () => {
     const out = buildSuggestions();
     expect(out).toHaveLength(3);
     for (const s of out) {
-      expect(s.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(s.date).toMatch(ISO_DATE_RE);
       expect(isValidTimeFormat(s.time)).toBe(true);
       expect(s.weekday.length).toBeGreaterThan(0);
     }
@@ -107,7 +122,7 @@ describe("freeSlotsFor", () => {
   });
 
   it("removes a slot blocked by a Date instant", () => {
-    const blocked = combineLocal(DATE, "10:30")!;
+    const blocked = localInstant(DATE, "10:30");
     const free = freeSlotsFor(DATE, [blocked]);
     expect(free).not.toContain("10:30");
     expect(free).toContain("10:00");
@@ -115,7 +130,7 @@ describe("freeSlotsFor", () => {
   });
 
   it("accepts ISO strings as blocked instants too", () => {
-    const blocked = combineLocal(DATE, "14:00")!.toISOString();
+    const blocked = localInstant(DATE, "14:00").toISOString();
     expect(freeSlotsFor(DATE, [blocked])).not.toContain("14:00");
   });
 
@@ -124,7 +139,7 @@ describe("freeSlotsFor", () => {
   });
 
   it("does not block a slot whose collision is on a different day", () => {
-    const otherDay = combineLocal("2026-06-02", "10:30")!;
+    const otherDay = localInstant("2026-06-02", "10:30");
     expect(freeSlotsFor(DATE, [otherDay])).toContain("10:30");
   });
 
@@ -136,20 +151,24 @@ describe("freeSlotsFor", () => {
 describe("pickProposedScheduledAt", () => {
   it("resolves a valid custom date + time", () => {
     const got = pickProposedScheduledAt(
-      sel({ customMode: true, customDateIso: DATE, customTime: "14:00" }),
+      sel({ customMode: true, customDateIso: DATE, customTime: "14:00" })
     );
-    expect(got?.getTime()).toBe(combineLocal(DATE, "14:00")!.getTime());
+    expect(got?.getTime()).toBe(localInstant(DATE, "14:00").getTime());
   });
 
   it("returns null for a custom selection missing the date", () => {
     expect(
-      pickProposedScheduledAt(sel({ customMode: true, customDateIso: "", customTime: "14:00" })),
+      pickProposedScheduledAt(
+        sel({ customMode: true, customDateIso: "", customTime: "14:00" })
+      )
     ).toBeNull();
   });
 
   it("returns null for a custom selection with a malformed time", () => {
     expect(
-      pickProposedScheduledAt(sel({ customMode: true, customDateIso: DATE, customTime: "2pm" })),
+      pickProposedScheduledAt(
+        sel({ customMode: true, customDateIso: DATE, customTime: "2pm" })
+      )
     ).toBeNull();
   });
 
@@ -158,17 +177,25 @@ describe("pickProposedScheduledAt", () => {
       { date: DATE, time: "10:30", weekday: "Monday" },
       { date: DATE, time: "14:00", weekday: "Monday" },
     ];
-    const got = pickProposedScheduledAt(sel({ selectedSuggestionIdx: 1, suggestions }));
-    expect(got?.getTime()).toBe(combineLocal(DATE, "14:00")!.getTime());
+    const got = pickProposedScheduledAt(
+      sel({ selectedSuggestionIdx: 1, suggestions })
+    );
+    expect(got?.getTime()).toBe(localInstant(DATE, "14:00").getTime());
   });
 
   it("returns null when no suggestion is selected", () => {
-    expect(pickProposedScheduledAt(sel({ selectedSuggestionIdx: null }))).toBeNull();
+    expect(
+      pickProposedScheduledAt(sel({ selectedSuggestionIdx: null }))
+    ).toBeNull();
   });
 
   it("returns null when the selected index is out of range", () => {
-    const suggestions: Suggestion[] = [{ date: DATE, time: "10:30", weekday: "Monday" }];
-    expect(pickProposedScheduledAt(sel({ selectedSuggestionIdx: 5, suggestions }))).toBeNull();
+    const suggestions: Suggestion[] = [
+      { date: DATE, time: "10:30", weekday: "Monday" },
+    ];
+    expect(
+      pickProposedScheduledAt(sel({ selectedSuggestionIdx: 5, suggestions }))
+    ).toBeNull();
   });
 });
 
@@ -178,13 +205,17 @@ describe("validateProposedScheduledAt", () => {
 
   it("rejects an incomplete custom selection with the custom-path copy", () => {
     expect(
-      validateProposedScheduledAt(sel({ customMode: true, customDateIso: "", customTime: "" })),
+      validateProposedScheduledAt(
+        sel({ customMode: true, customDateIso: "", customTime: "" })
+      )
     ).toEqual({ ok: false, error: "Please pick a date and time (HH:MM)" });
   });
 
   it("rejects an empty suggested selection with the suggested-path copy", () => {
     expect(
-      validateProposedScheduledAt(sel({ customMode: false, selectedSuggestionIdx: null })),
+      validateProposedScheduledAt(
+        sel({ customMode: false, selectedSuggestionIdx: null })
+      )
     ).toEqual({ ok: false, error: "Please pick a suggested time" });
   });
 
@@ -192,27 +223,32 @@ describe("validateProposedScheduledAt", () => {
     expect(
       validateProposedScheduledAt(
         sel({ customMode: true, customDateIso: DATE, customTime: "14:00" }),
-        NOW_AFTER,
-      ),
-    ).toEqual({ ok: false, error: "The selected date and time must be in the future" });
+        NOW_AFTER
+      )
+    ).toEqual({
+      ok: false,
+      error: "The selected date and time must be in the future",
+    });
   });
 
   it("accepts a resolved future custom instant", () => {
     const result = validateProposedScheduledAt(
       sel({ customMode: true, customDateIso: DATE, customTime: "14:00" }),
-      NOW_BEFORE,
+      NOW_BEFORE
     );
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.scheduledAt.getTime()).toBe(combineLocal(DATE, "14:00")!.getTime());
-    }
+    expect(result).toMatchObject({
+      ok: true,
+      scheduledAt: localInstant(DATE, "14:00"),
+    });
   });
 
   it("accepts a resolved future suggested instant", () => {
-    const suggestions: Suggestion[] = [{ date: DATE, time: "10:30", weekday: "Monday" }];
+    const suggestions: Suggestion[] = [
+      { date: DATE, time: "10:30", weekday: "Monday" },
+    ];
     const result = validateProposedScheduledAt(
       sel({ selectedSuggestionIdx: 0, suggestions }),
-      NOW_BEFORE,
+      NOW_BEFORE
     );
     expect(result.ok).toBe(true);
   });
@@ -242,9 +278,9 @@ describe("validateScheduledAt", () => {
 
   it("accepts a future instant and returns the resolved date", () => {
     const result = validateScheduledAt(DATE, "14:00", NOW_BEFORE);
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.scheduledAt.getTime()).toBe(combineLocal(DATE, "14:00")!.getTime());
-    }
+    expect(result).toMatchObject({
+      ok: true,
+      scheduledAt: localInstant(DATE, "14:00"),
+    });
   });
 });

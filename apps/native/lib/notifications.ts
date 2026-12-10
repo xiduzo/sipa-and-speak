@@ -1,43 +1,68 @@
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 
-type Subscription = { remove: () => void };
+interface Subscription {
+  remove: () => void;
+}
 
-export type NotificationResponse = {
-  notification: { request: { content: { data?: Record<string, unknown> | null; body?: string | null } } };
-};
+export interface NotificationResponse {
+  notification: {
+    request: {
+      content: { data?: Record<string, unknown> | null; body?: string | null };
+    };
+  };
+}
 
-type NotificationReceived = {
-  request: { content: { data?: Record<string, unknown> | null; body?: string | null } };
-};
+interface NotificationReceived {
+  request: {
+    content: { data?: Record<string, unknown> | null; body?: string | null };
+  };
+}
 
-type NotificationHandlerResponse = {
-  shouldShowAlert: boolean;
+interface NotificationHandlerResponse {
   shouldPlaySound: boolean;
   shouldSetBadge: boolean;
-};
+  shouldShowAlert: boolean;
+}
 
-type NotificationsApi = {
-  setNotificationCategoryAsync: (id: string, actions: Array<{ identifier: string; buttonTitle: string }>) => Promise<unknown>;
-  setNotificationHandler: (handler: { handleNotification: (n: NotificationReceived) => Promise<NotificationHandlerResponse> } | null) => void;
-  requestPermissionsAsync: () => Promise<{ status: string }>;
-  getExpoPushTokenAsync: (opts?: { projectId?: string }) => Promise<{ data: string }>;
-  addNotificationReceivedListener: (cb: (n: NotificationReceived) => void) => Subscription;
-  addNotificationResponseReceivedListener: (cb: (r: NotificationResponse) => void) => Subscription;
+interface NotificationsApi {
+  addNotificationReceivedListener: (
+    cb: (n: NotificationReceived) => void
+  ) => Subscription;
+  addNotificationResponseReceivedListener: (
+    cb: (r: NotificationResponse) => void
+  ) => Subscription;
+  getExpoPushTokenAsync: (opts?: {
+    projectId?: string;
+  }) => Promise<{ data: string }>;
   getLastNotificationResponseAsync: () => Promise<NotificationResponse | null>;
-};
+  requestPermissionsAsync: () => Promise<{ status: string }>;
+  setNotificationCategoryAsync: (
+    id: string,
+    actions: Array<{ identifier: string; buttonTitle: string }>
+  ) => Promise<unknown>;
+  setNotificationHandler: (
+    handler: {
+      handleNotification: (
+        n: NotificationReceived
+      ) => Promise<NotificationHandlerResponse>;
+    } | null
+  ) => void;
+}
 
-const isExpoGoAndroid = Platform.OS === "android" && Constants.appOwnership === "expo";
+const isExpoGoAndroid =
+  Platform.OS === "android" && Constants.appOwnership === "expo";
 
-const noopSubscription: Subscription = { remove: () => {} };
+const noopSubscription: Subscription = { remove: () => undefined };
 
 const stub: NotificationsApi = {
   setNotificationCategoryAsync: async () => undefined,
-  setNotificationHandler: () => {},
+  setNotificationHandler: () => undefined,
   requestPermissionsAsync: async () => ({ status: "denied" }),
-  getExpoPushTokenAsync: async () => {
-    throw new Error("Push notifications unavailable in Expo Go on Android");
-  },
+  getExpoPushTokenAsync: () =>
+    Promise.reject(
+      new Error("Push notifications unavailable in Expo Go on Android")
+    ),
   addNotificationReceivedListener: () => noopSubscription,
   addNotificationResponseReceivedListener: () => noopSubscription,
   getLastNotificationResponseAsync: async () => null,

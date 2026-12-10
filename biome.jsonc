@@ -1,0 +1,34 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  // Ultracite baseline. Workspace presets (react-native, tanstack, jest,
+  // vitest) live in nested biome.jsonc files so they only apply where that
+  // runtime exists.
+  "extends": [
+    "ultracite/biome/core",
+    "ultracite/biome/react",
+    "ultracite/biome/drizzle"
+  ],
+  "linter": {
+    "rules": {
+      "performance": {
+        // Inline handlers are idiomatic React. Without the React Compiler the
+        // only fix is useCallback everywhere, which hurts readability more than
+        // it helps a list-light app. Revisit when the compiler is enabled.
+        "noJsxPropsBind": "off"
+      }
+    }
+  },
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    "includes": [
+      "!brag-output",
+      "!.claude",
+      "!docs/architecture/*.html",
+      "!**/routeTree.gen.ts",
+      "!**/migrations",
+      "!**/.expo",
+      "!**/ios",
+      "!**/android"
+    ]
+  }
+}

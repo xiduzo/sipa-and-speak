@@ -1,0 +1,25 @@
+{
+  "$schema": "../../node_modules/@biomejs/biome/configuration_schema.json",
+  "root": false,
+  "extends": [
+    "../../biome.jsonc",
+    "ultracite/biome/react-native",
+    "ultracite/biome/jest"
+  ],
+  "linter": {
+    "rules": {
+      "correctness": {
+        // Components that render their string children inside <Text>:
+        // - SectionLabel / FieldLabel: local wrappers around <Text>
+        // - Label: heroui-native, wraps string children in LabelText
+        // - Button: heroui-native, wraps stringifiable children in ButtonLabel
+        "noReactNativeRawText": {
+          "level": "error",
+          "options": {
+            "skip": ["SectionLabel", "FieldLabel", "Label", "Button"]
+          }
+        }
+      }
+    }
+  }
+}

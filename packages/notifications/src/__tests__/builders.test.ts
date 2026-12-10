@@ -1,14 +1,17 @@
-import { describe, it, expect } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import {
-  buildMatchRequestSentRecipes,
   buildMatchRequestAcceptedRecipes,
+  buildMatchRequestSentRecipes,
   buildMeetupConfirmedRecipes,
   buildMessageSentRecipes,
   buildProposalCancelledRecipes,
 } from "../builders";
 
 describe("buildMatchRequestSentRecipes", () => {
-  function makeEvent(overrides: { offered: string | null; targeted: string | null }) {
+  function makeEvent(overrides: {
+    offered: string | null;
+    targeted: string | null;
+  }) {
     return {
       matchRequestId: "mr-1",
       requesterId: "u1",
@@ -21,30 +24,45 @@ describe("buildMatchRequestSentRecipes", () => {
   }
 
   it("returns one recipe targeting the receiver", () => {
-    const recipes = buildMatchRequestSentRecipes(makeEvent({ offered: "Dutch", targeted: "English" }));
+    const recipes = buildMatchRequestSentRecipes(
+      makeEvent({ offered: "Dutch", targeted: "English" })
+    );
     expect(recipes).toHaveLength(1);
     expect(recipes[0]?.recipientId).toBe("u2");
     expect(recipes[0]?.title).toBe("New match request");
-    expect(recipes[0]?.data).toEqual({ matchRequestId: "mr-1", requesterId: "u1" });
+    expect(recipes[0]?.data).toEqual({
+      matchRequestId: "mr-1",
+      requesterId: "u1",
+    });
   });
 
   it("body includes language summary when both offered and targeted are known", () => {
-    const recipes = buildMatchRequestSentRecipes(makeEvent({ offered: "Portuguese", targeted: "Dutch" }));
-    expect(recipes[0]?.body).toBe("Ana wants to meet you — speaks Portuguese, learning Dutch");
+    const recipes = buildMatchRequestSentRecipes(
+      makeEvent({ offered: "Portuguese", targeted: "Dutch" })
+    );
+    expect(recipes[0]?.body).toBe(
+      "Ana wants to meet you — speaks Portuguese, learning Dutch"
+    );
   });
 
   it("body omits language summary when both languages are missing", () => {
-    const recipes = buildMatchRequestSentRecipes(makeEvent({ offered: null, targeted: null }));
+    const recipes = buildMatchRequestSentRecipes(
+      makeEvent({ offered: null, targeted: null })
+    );
     expect(recipes[0]?.body).toBe("Ana wants to meet you");
   });
 
   it("body omits language summary when only offered is known", () => {
-    const recipes = buildMatchRequestSentRecipes(makeEvent({ offered: "Portuguese", targeted: null }));
+    const recipes = buildMatchRequestSentRecipes(
+      makeEvent({ offered: "Portuguese", targeted: null })
+    );
     expect(recipes[0]?.body).toBe("Ana wants to meet you");
   });
 
   it("body omits language summary when only targeted is known", () => {
-    const recipes = buildMatchRequestSentRecipes(makeEvent({ offered: null, targeted: "Dutch" }));
+    const recipes = buildMatchRequestSentRecipes(
+      makeEvent({ offered: null, targeted: "Dutch" })
+    );
     expect(recipes[0]?.body).toBe("Ana wants to meet you");
   });
 });
@@ -104,7 +122,9 @@ describe("buildProposalCancelledRecipes", () => {
     const recipes = buildProposalCancelledRecipes(["p1", "p2", "p3"]);
     expect(recipes).toHaveLength(3);
     expect(recipes.map((r) => r.recipientId)).toEqual(["p1", "p2", "p3"]);
-    expect(recipes.every((r) => r.title === "Meetup proposal cancelled")).toBe(true);
+    expect(recipes.every((r) => r.title === "Meetup proposal cancelled")).toBe(
+      true
+    );
   });
 
   it("handles empty peer list", () => {

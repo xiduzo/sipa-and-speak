@@ -1,15 +1,10 @@
 import { epochMs as instant } from "@/lib/dates";
+import { assertNever } from "@/utils/assert-never";
 
-export type ConfirmedMeetup = {
-  meetupId: string;
-  scheduledAt: Date | string;
-  status: string;
-  isPast: boolean;
-  venue: { id: string; name: string; description: string | null; photoUrl: string | null };
-  partner: { id: string; name: string; image: string | null };
-  reschedulePending: boolean;
-  rescheduleIsFromMe: boolean;
+export interface ConfirmedMeetup {
   hasReported: boolean;
+  isPast: boolean;
+  meetupId: string;
   myAttendance: boolean | null;
   myRating: number | null;
   optIn: {
@@ -17,28 +12,39 @@ export type ConfirmedMeetup = {
     partner: "accept" | "decline" | null;
     conversationId: string | null;
   };
-};
+  partner: { id: string; name: string; image: string | null };
+  rescheduleIsFromMe: boolean;
+  reschedulePending: boolean;
+  scheduledAt: Date | string;
+  status: string;
+  venue: {
+    id: string;
+    name: string;
+    description: string | null;
+    photoUrl: string | null;
+  };
+}
 
-export type PendingProposal = {
+export interface PendingProposal {
+  createdAt: Date | string;
   id: string;
   isProposer: boolean;
   partner: { id: string; name: string; image: string | null };
-  venue: { id: string; name: string; photoUrl: string | null };
   scheduledAt: Date | string;
-  createdAt: Date | string;
-};
+  venue: { id: string; name: string; photoUrl: string | null };
+}
 
-export type MyMatch = {
+export interface MyMatch {
+  matchedAt: string;
   matchId: string;
   partnerId: string;
   partnerName: string;
   partnerPhotoUrl: string | null;
-  matchedAt: string;
-};
+}
 
-export type DiscoverPartner = {
+export interface DiscoverPartner {
   spokenLanguages: { language: string; proficiency: string | null }[];
-};
+}
 
 export type HomeState =
   | { kind: "post"; meetup: ConfirmedMeetup }
@@ -47,12 +53,12 @@ export type HomeState =
   | { kind: "matchfound"; match: MyMatch }
   | { kind: "nomeetup"; matchCount: number; partners: DiscoverPartner[] };
 
-type Inputs = {
+interface Inputs {
   confirmed: ConfirmedMeetup[];
-  pending: PendingProposal[];
-  matches: MyMatch[];
   discover: DiscoverPartner[];
-};
+  matches: MyMatch[];
+  pending: PendingProposal[];
+}
 
 function needsAction(state: HomeState): boolean {
   switch (state.kind) {
@@ -66,6 +72,8 @@ function needsAction(state: HomeState): boolean {
       return true;
     case "nomeetup":
       return false;
+    default:
+      return assertNever(state);
   }
 }
 
@@ -82,7 +90,9 @@ function buildConfirmedList(confirmed: ConfirmedMeetup[]): HomeState[] {
     .sort((a, b) => {
       const aAction = a.reschedulePending && !a.rescheduleIsFromMe ? 1 : 0;
       const bAction = b.reschedulePending && !b.rescheduleIsFromMe ? 1 : 0;
-      if (aAction !== bAction) return bAction - aAction;
+      if (aAction !== bAction) {
+        return bAction - aAction;
+      }
       return instant(a.scheduledAt) - instant(b.scheduledAt);
     })
     .map((m) => ({ kind: "confirmed", meetup: m }));
@@ -95,11 +105,19 @@ function buildWaitingList(pending: PendingProposal[]): HomeState[] {
 }
 
 function pickMatchfound(matches: MyMatch[]): MyMatch | null {
-  if (matches.length === 0) return null;
-  return [...matches].sort((a, b) => instant(b.matchedAt) - instant(a.matchedAt))[0]!;
+  if (matches.length === 0) {
+    return null;
+  }
+  const [latest] = [...matches].sort(
+    (a, b) => instant(b.matchedAt) - instant(a.matchedAt)
+  );
+  return latest ?? null;
 }
 
-export function resolveHomeState(inputs: Inputs): { heros: HomeState[]; secondaries: HomeState[] } {
+export function resolveHomeState(inputs: Inputs): {
+  heros: HomeState[];
+  secondaries: HomeState[];
+} {
   const posts = buildPostList(inputs.confirmed);
   const upcomings = buildConfirmedList(inputs.confirmed);
   const meetupHeros = [...posts, ...upcomings];
@@ -112,10 +130,14 @@ export function resolveHomeState(inputs: Inputs): { heros: HomeState[]; secondar
 
   if (meetupHeros.length > 0) {
     const secondaries: HomeState[] = [];
-    const waiting = buildWaitingList(inputs.pending)[0];
-    if (waiting) secondaries.push(waiting);
+    const [waiting] = buildWaitingList(inputs.pending);
+    if (waiting) {
+      secondaries.push(waiting);
+    }
     const top = pickMatchfound(inputs.matches);
-    if (top) secondaries.push({ kind: "matchfound", match: top });
+    if (top) {
+      secondaries.push({ kind: "matchfound", match: top });
+    }
     secondaries.push(discoverCard);
     return { heros: meetupHeros, secondaries };
   }
@@ -124,7 +146,9 @@ export function resolveHomeState(inputs: Inputs): { heros: HomeState[]; secondar
   if (waitingList.length > 0) {
     const secondaries: HomeState[] = [];
     const top = pickMatchfound(inputs.matches);
-    if (top) secondaries.push({ kind: "matchfound", match: top });
+    if (top) {
+      secondaries.push({ kind: "matchfound", match: top });
+    }
     secondaries.push(discoverCard);
     return { heros: waitingList, secondaries };
   }

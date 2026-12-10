@@ -7,8 +7,8 @@
  *   - Empty prior history shows empty array
  *   - Removed Student indicated via removed: true
  */
-import { describe, it, expect } from "bun:test";
-
+import { describe, expect, it } from "bun:test";
+import { must } from "../../../lib/must";
 import { buildFlagDetail } from "../moderation-utils";
 
 const baseFlag = {
@@ -26,7 +26,12 @@ describe("#80 — buildFlagDetail", () => {
     const result = buildFlagDetail(baseFlag, []);
 
     expect(result.flagId).toBe("flag-abc");
-    expect(result.flaggedStudent).toEqual({ id: "user-2", name: "Jane Doe", removed: false, suspended: false });
+    expect(result.flaggedStudent).toEqual({
+      id: "user-2",
+      name: "Jane Doe",
+      removed: false,
+      suspended: false,
+    });
     expect(result.reason).toBe("Disruptive behaviour");
     expect(result.detail).toBe("Kept interrupting");
     expect(result.submittedAt).toBe("2026-04-10T09:15:00.000Z");
@@ -43,8 +48,10 @@ describe("#80 — buildFlagDetail", () => {
     const result = buildFlagDetail(baseFlag, [prior]);
 
     expect(result.priorFlags).toHaveLength(1);
-    expect(result.priorFlags[0]!.reason).toBe("Aggressive tone");
-    expect(result.priorFlags[0]!.resolvedAt).toBe("2026-03-01T11:00:00.000Z");
+    expect(must(result.priorFlags[0]).reason).toBe("Aggressive tone");
+    expect(must(result.priorFlags[0]).resolvedAt).toBe(
+      "2026-03-01T11:00:00.000Z"
+    );
   });
 
   it("returns empty priorFlags array when Student has no prior resolved flags", () => {
@@ -54,7 +61,11 @@ describe("#80 — buildFlagDetail", () => {
   });
 
   it("sets removed: true when flagged Student's name is null (user record absent)", () => {
-    const removedStudentFlag = { ...baseFlag, targetName: null, targetStatus: null };
+    const removedStudentFlag = {
+      ...baseFlag,
+      targetName: null,
+      targetStatus: null,
+    };
 
     const result = buildFlagDetail(removedStudentFlag, []);
 

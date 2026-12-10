@@ -199,7 +199,9 @@ const ID_PREFIX: Record<string, string> = {
 
 function buildCards(language: string): StarterCard[] {
   const texts = TRANSLATIONS[language];
-  if (!texts) return [];
+  if (!texts) {
+    return [];
+  }
   const prefix = ID_PREFIX[language] ?? language.slice(0, 2).toLowerCase();
   return texts.map((text, index) => ({
     id: `${prefix}-${String(index + 1).padStart(3, "0")}`,
@@ -214,7 +216,10 @@ function buildCards(language: string): StarterCard[] {
  */
 export const STARTER_CARDS: Readonly<Record<string, readonly StarterCard[]>> =
   Object.fromEntries(
-    Object.keys(TRANSLATIONS).map((language) => [language, buildCards(language)]),
+    Object.keys(TRANSLATIONS).map((language) => [
+      language,
+      buildCards(language),
+    ])
   );
 
 /** Languages that currently have curated content. */
@@ -224,6 +229,8 @@ export const CURATED_LANGUAGES: readonly string[] = Object.keys(STARTER_CARDS);
  * Ordered curated cards for a language, or an empty array when the language has
  * no curated content yet (so the deck can show a "no cards yet" state).
  */
-export function getStartersForLanguage(language: string): readonly StarterCard[] {
+export function getStartersForLanguage(
+  language: string
+): readonly StarterCard[] {
   return STARTER_CARDS[language] ?? [];
 }

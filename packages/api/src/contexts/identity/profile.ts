@@ -1,18 +1,23 @@
-import { and, eq, ne, or, inArray } from "drizzle-orm";
-import { TRPCError } from "@trpc/server";
-import { z } from "zod";
 import { db } from "@sip-and-speak/db";
-import { languageProfile, userLanguage, userInterest, userDeviceToken } from "@sip-and-speak/db/schema/identity";
-import { studentComment } from "@sip-and-speak/db/schema/moderation";
-import { user, session, account } from "@sip-and-speak/db/schema/auth";
-import { meetup } from "@sip-and-speak/db/schema/scheduling";
+import { account, session, user } from "@sip-and-speak/db/schema/auth";
 import { conversation } from "@sip-and-speak/db/schema/conversation";
-import { protectedProcedure, router } from "../../index";
+import {
+  languageProfile,
+  userDeviceToken,
+  userInterest,
+  userLanguage,
+} from "@sip-and-speak/db/schema/identity";
+import { studentComment } from "@sip-and-speak/db/schema/moderation";
+import { meetup } from "@sip-and-speak/db/schema/scheduling";
+import { TRPCError } from "@trpc/server";
+import { and, eq, inArray, ne, or } from "drizzle-orm";
+import { z } from "zod";
 import { domainEvents } from "../../domain-events";
+import { protectedProcedure, router } from "../../index";
+import type { OnboardingSnapshot } from "./onboarding-progression";
 import {
   OnboardingProgression,
   OnboardingRuleError,
-  type OnboardingSnapshot,
 } from "./onboarding-progression";
 import { getProfileForUser } from "./profile-read-model";
 
@@ -20,7 +25,9 @@ import { getProfileForUser } from "./profile-read-model";
  * Load the cross-table snapshot the OnboardingProgression aggregate needs.
  * Reads identity + languages + interest count in parallel.
  */
-async function loadOnboardingSnapshot(userId: string): Promise<OnboardingSnapshot> {
+async function loadOnboardingSnapshot(
+  userId: string
+): Promise<OnboardingSnapshot> {
   const [identityRows, languageRows, interestRows] = await Promise.all([
     db
       .select({ name: user.name, surname: user.surname })
@@ -35,7 +42,10 @@ async function loadOnboardingSnapshot(userId: string): Promise<OnboardingSnapsho
       })
       .from(userLanguage)
       .where(eq(userLanguage.userId, userId)),
-    db.select({ id: userInterest.id }).from(userInterest).where(eq(userInterest.userId, userId)),
+    db
+      .select({ id: userInterest.id })
+      .from(userInterest)
+      .where(eq(userInterest.userId, userId)),
   ]);
   return {
     identity: {
@@ -88,7 +98,11 @@ const spokenLanguageSchema = z.object({
   proficiency: proficiencyEnum,
 });
 
-const learningProficiencyEnum = z.enum(["beginner", "intermediate", "advanced"]);
+const learningProficiencyEnum = z.enum([
+  "beginner",
+  "intermediate",
+  "advanced",
+]);
 
 const learningLanguageSchema = z.object({
   language: z.string(),
@@ -117,29 +131,69 @@ const partialProfileInput = z.object({
   interests: z.array(interestEnum).optional(),
 });
 
+/** Translate a rule violation from the aggregate into the matching TRPCError. */
+function toTrpcError(err: unknown): never {
+  if (err instanceof OnboardingRuleError) {
+    throw new TRPCError({ code: err.code, message: err.message });
+  }
+  throw err;
+}
+
+/** Run an onboarding rule check, translating rule violations to TRPCError. */
+function decide(fn: () => void): void {
+  try {
+    fn();
+  } catch (err) {
+    toTrpcError(err);
+  }
+}
+
+const PROFILE_FIELDS = [
+  "bio",
+  "university",
+  "age",
+  "latitude",
+  "longitude",
+] as const;
+
+/** The language-profile columns present in a partial update, in column order. */
+function pickProfileData(
+  input: Partial<Record<(typeof PROFILE_FIELDS)[number], unknown>>
+): Record<string, unknown> {
+  const profileData: Record<string, unknown> = {};
+  for (const key of PROFILE_FIELDS) {
+    if (input[key] !== undefined) {
+      profileData[key] = input[key];
+    }
+  }
+  return profileData;
+}
+
 function assertNoNativeSpokenLearningConflict(
   spokenLanguages: { language: string; proficiency: string }[],
-  learningLanguages: { language: string }[],
+  learningLanguages: { language: string }[]
 ) {
-  try {
+  decide(() =>
     OnboardingProgression.assertNoNativeSpokenLearningConflict({
       spoken: spokenLanguages,
       learning: learningLanguages,
-    });
-  } catch (err) {
-    if (err instanceof OnboardingRuleError) {
-      throw new TRPCError({ code: err.code, message: err.message });
-    }
-    throw err;
-  }
+    })
+  );
 }
 
 async function syncMatchingEligibility(userId: string): Promise<boolean> {
   // The aggregate only needs language/interest counts here — identity is
   // already enforced elsewhere — so build a minimal snapshot.
   const [languages, interests] = await Promise.all([
-    db.select({ type: userLanguage.type }).from(userLanguage).where(eq(userLanguage.userId, userId)),
-    db.select({ id: userInterest.id }).from(userInterest).where(eq(userInterest.userId, userId)).limit(1),
+    db
+      .select({ type: userLanguage.type })
+      .from(userLanguage)
+      .where(eq(userLanguage.userId, userId)),
+    db
+      .select({ id: userInterest.id })
+      .from(userInterest)
+      .where(eq(userInterest.userId, userId))
+      .limit(1),
   ]);
 
   // Identity is not part of the matching-eligibility rule, so we feed the
@@ -147,7 +201,10 @@ async function syncMatchingEligibility(userId: string): Promise<boolean> {
   // `matchingEligible` flag regardless.
   const snapshot: OnboardingSnapshot = {
     identity: { name: "x", surname: "x" },
-    languages: languages.map((l) => ({ language: "", type: l.type as "spoken" | "learning" })),
+    languages: languages.map((l) => ({
+      language: "",
+      type: l.type as "spoken" | "learning",
+    })),
     interestCount: interests.length,
   };
   const isEligible = OnboardingProgression.evaluate(snapshot).matchingEligible;
@@ -183,13 +240,17 @@ export async function softDeleteAccount(userId: string): Promise<void> {
 
   // 1. Cancel in-progress meetups and collect the affected partners.
   const activeMeetups = await db
-    .select({ id: meetup.id, proposerId: meetup.proposerId, receiverId: meetup.receiverId })
+    .select({
+      id: meetup.id,
+      proposerId: meetup.proposerId,
+      receiverId: meetup.receiverId,
+    })
     .from(meetup)
     .where(
       and(
         or(eq(meetup.proposerId, userId), eq(meetup.receiverId, userId)),
-        inArray(meetup.status, ["pending", "confirmed"]),
-      ),
+        inArray(meetup.status, ["pending", "confirmed"])
+      )
     );
 
   if (activeMeetups.length > 0) {
@@ -199,16 +260,21 @@ export async function softDeleteAccount(userId: string): Promise<void> {
       .where(
         and(
           or(eq(meetup.proposerId, userId), eq(meetup.receiverId, userId)),
-          inArray(meetup.status, ["pending", "confirmed"]),
-        ),
+          inArray(meetup.status, ["pending", "confirmed"])
+        )
       );
 
     const peerIds = [
       ...new Set(
-        activeMeetups.map((m) => (m.proposerId === userId ? m.receiverId : m.proposerId)),
+        activeMeetups.map((m) =>
+          m.proposerId === userId ? m.receiverId : m.proposerId
+        )
       ),
     ];
-    domainEvents.emit("ProposalsCancelledByCascade", { targetId: userId, peerIds });
+    domainEvents.emit("ProposalsCancelledByCascade", {
+      targetId: userId,
+      peerIds,
+    });
   }
 
   // 2. Close any open conversations — history stays, but they become read-only.
@@ -218,8 +284,8 @@ export async function softDeleteAccount(userId: string): Promise<void> {
     .where(
       and(
         or(eq(conversation.user1Id, userId), eq(conversation.user2Id, userId)),
-        eq(conversation.status, "open"),
-      ),
+        eq(conversation.status, "open")
+      )
     );
 
   // 3. Drop out of the matching pool.
@@ -258,7 +324,6 @@ const setIdentityProfileInput = z.object({
   imageUrl: z.string().optional(),
 });
 
-
 export const profileRouter = router({
   setIdentityProfile: protectedProcedure
     .input(setIdentityProfileInput)
@@ -275,13 +340,23 @@ export const profileRouter = router({
 
       await db
         .update(user)
-        .set({ name: input.name, surname: input.surname, image: input.imageUrl ?? null })
+        .set({
+          name: input.name,
+          surname: input.surname,
+          image: input.imageUrl ?? null,
+        })
         .where(eq(user.id, userId));
 
       if (previousSurname === null) {
-        domainEvents.emit("StudentProfileCompleted", { userId, completedAt: new Date() });
+        domainEvents.emit("StudentProfileCompleted", {
+          userId,
+          completedAt: new Date(),
+        });
       } else {
-        domainEvents.emit("StudentProfileUpdated", { userId, updatedAt: new Date() });
+        domainEvents.emit("StudentProfileUpdated", {
+          userId,
+          updatedAt: new Date(),
+        });
       }
 
       return { success: true };
@@ -290,7 +365,7 @@ export const profileRouter = router({
   // Read assembly lives in the Identity read model (mirrors the Meetup read
   // model): the multi-table fetch + shaping for the Student's own profile.
   getMyProfile: protectedProcedure.query(({ ctx }) =>
-    getProfileForUser(ctx.session.user.id),
+    getProfileForUser(ctx.session.user.id)
   ),
 
   upsertProfile: protectedProcedure
@@ -298,7 +373,10 @@ export const profileRouter = router({
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
 
-      assertNoNativeSpokenLearningConflict(input.spokenLanguages, input.learningLanguages);
+      assertNoNativeSpokenLearningConflict(
+        input.spokenLanguages,
+        input.learningLanguages
+      );
 
       await db.transaction(async (tx) => {
         // Upsert language profile
@@ -331,9 +409,7 @@ export const profileRouter = router({
         }
 
         // Replace languages
-        await tx
-          .delete(userLanguage)
-          .where(eq(userLanguage.userId, userId));
+        await tx.delete(userLanguage).where(eq(userLanguage.userId, userId));
 
         const languageRows = [
           ...input.spokenLanguages.map((l) => ({
@@ -355,21 +431,22 @@ export const profileRouter = router({
         }
 
         // Replace interests
-        await tx
-          .delete(userInterest)
-          .where(eq(userInterest.userId, userId));
+        await tx.delete(userInterest).where(eq(userInterest.userId, userId));
 
         if (input.interests.length > 0) {
           await tx.insert(userInterest).values(
             input.interests.map((interest) => ({
               userId,
               interest,
-            })),
+            }))
           );
         }
       });
 
-      domainEvents.emit("LanguageProfileUpdated", { userId, changedAt: new Date() });
+      domainEvents.emit("LanguageProfileUpdated", {
+        userId,
+        changedAt: new Date(),
+      });
 
       return { success: true };
     }),
@@ -380,7 +457,10 @@ export const profileRouter = router({
       const userId = ctx.session.user.id;
 
       if (input.spokenLanguages && input.learningLanguages) {
-        assertNoNativeSpokenLearningConflict(input.spokenLanguages, input.learningLanguages);
+        assertNoNativeSpokenLearningConflict(
+          input.spokenLanguages,
+          input.learningLanguages
+        );
       }
 
       await db.transaction(async (tx) => {
@@ -389,12 +469,7 @@ export const profileRouter = router({
           where: eq(languageProfile.userId, userId),
         });
 
-        const profileData: Record<string, unknown> = {};
-        if (input.bio !== undefined) profileData.bio = input.bio;
-        if (input.university !== undefined) profileData.university = input.university;
-        if (input.age !== undefined) profileData.age = input.age;
-        if (input.latitude !== undefined) profileData.latitude = input.latitude;
-        if (input.longitude !== undefined) profileData.longitude = input.longitude;
+        const profileData = pickProfileData(input);
 
         if (existing) {
           if (Object.keys(profileData).length > 0) {
@@ -412,9 +487,7 @@ export const profileRouter = router({
 
         // Replace languages if provided
         if (input.spokenLanguages || input.learningLanguages) {
-          await tx
-            .delete(userLanguage)
-            .where(eq(userLanguage.userId, userId));
+          await tx.delete(userLanguage).where(eq(userLanguage.userId, userId));
 
           const languageRows = [
             ...(input.spokenLanguages ?? []).map((l) => ({
@@ -438,23 +511,24 @@ export const profileRouter = router({
 
         // Replace interests if provided
         if (input.interests) {
-          await tx
-            .delete(userInterest)
-            .where(eq(userInterest.userId, userId));
+          await tx.delete(userInterest).where(eq(userInterest.userId, userId));
 
           if (input.interests.length > 0) {
             await tx.insert(userInterest).values(
               input.interests.map((interest) => ({
                 userId,
                 interest,
-              })),
+              }))
             );
           }
         }
       });
 
       if (input.spokenLanguages || input.learningLanguages) {
-        domainEvents.emit("LanguageProfileUpdated", { userId, changedAt: new Date() });
+        domainEvents.emit("LanguageProfileUpdated", {
+          userId,
+          changedAt: new Date(),
+        });
       }
 
       return { success: true };
@@ -474,7 +548,7 @@ export const profileRouter = router({
     const state = OnboardingProgression.evaluate(snapshot);
     return {
       complete: profile?.onboardingComplete ?? false,
-      hasProfile: profile !== null,
+      hasProfile: profile !== undefined,
       identityProfileComplete: state.identityComplete,
       // New surface: which phase the Student is in + what's still missing.
       phase: state.phase,
@@ -493,14 +567,7 @@ export const profileRouter = router({
       }),
     ]);
 
-    try {
-      OnboardingProgression.assertCanSubmit(snapshot);
-    } catch (err) {
-      if (err instanceof OnboardingRuleError) {
-        throw new TRPCError({ code: err.code, message: err.message });
-      }
-      throw err;
-    }
+    decide(() => OnboardingProgression.assertCanSubmit(snapshot));
 
     const wasAlreadyEligible = existing?.onboardingComplete ?? false;
 
@@ -510,11 +577,16 @@ export const profileRouter = router({
         .set({ onboardingComplete: true })
         .where(eq(languageProfile.userId, userId));
     } else {
-      await db.insert(languageProfile).values({ userId, onboardingComplete: true });
+      await db
+        .insert(languageProfile)
+        .values({ userId, onboardingComplete: true });
     }
 
     if (!wasAlreadyEligible) {
-      domainEvents.emit("ProfileCompleted", { userId, completedAt: new Date() });
+      domainEvents.emit("ProfileCompleted", {
+        userId,
+        completedAt: new Date(),
+      });
     }
 
     return { success: true };
@@ -528,7 +600,7 @@ export const profileRouter = router({
         proficiency: z
           .enum(["beginner", "intermediate", "advanced", "native"])
           .optional(),
-      }),
+      })
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
@@ -542,8 +614,8 @@ export const profileRouter = router({
             and(
               eq(userLanguage.userId, userId),
               eq(userLanguage.language, input.language),
-              eq(userLanguage.type, "spoken"),
-            ),
+              eq(userLanguage.type, "spoken")
+            )
           );
         if (nativeRow.some((r) => r.proficiency === "native")) {
           throw new TRPCError({
@@ -561,8 +633,8 @@ export const profileRouter = router({
             and(
               eq(userLanguage.userId, userId),
               eq(userLanguage.language, input.language),
-              eq(userLanguage.type, "learning"),
-            ),
+              eq(userLanguage.type, "learning")
+            )
           );
       }
 
@@ -573,8 +645,8 @@ export const profileRouter = router({
           and(
             eq(userLanguage.userId, userId),
             eq(userLanguage.language, input.language),
-            eq(userLanguage.type, input.type),
-          ),
+            eq(userLanguage.type, input.type)
+          )
         );
 
       if (existing.length > 0) {
@@ -585,8 +657,8 @@ export const profileRouter = router({
             and(
               eq(userLanguage.userId, userId),
               eq(userLanguage.language, input.language),
-              eq(userLanguage.type, input.type),
-            ),
+              eq(userLanguage.type, input.type)
+            )
           );
       } else {
         await db.insert(userLanguage).values({
@@ -598,7 +670,10 @@ export const profileRouter = router({
       }
 
       await syncMatchingEligibility(userId);
-      domainEvents.emit("LanguageProfileUpdated", { userId, changedAt: new Date() });
+      domainEvents.emit("LanguageProfileUpdated", {
+        userId,
+        changedAt: new Date(),
+      });
 
       return { success: true };
     }),
@@ -608,7 +683,7 @@ export const profileRouter = router({
       z.object({
         language: z.string(),
         type: z.enum(["spoken", "learning"]),
-      }),
+      })
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
@@ -620,19 +695,22 @@ export const profileRouter = router({
         .select()
         .from(userLanguage)
         .where(
-          and(eq(userLanguage.userId, userId), eq(userLanguage.type, input.type)),
+          and(
+            eq(userLanguage.userId, userId),
+            eq(userLanguage.type, input.type)
+          )
         );
 
-      const removingExisting = ofType.some((r) => r.language === input.language);
+      const removingExisting = ofType.some(
+        (r) => r.language === input.language
+      );
       if (removingExisting) {
-        try {
-          OnboardingProgression.assertCanRemoveLanguage(input.type, ofType.length);
-        } catch (err) {
-          if (err instanceof OnboardingRuleError) {
-            throw new TRPCError({ code: err.code, message: err.message });
-          }
-          throw err;
-        }
+        decide(() =>
+          OnboardingProgression.assertCanRemoveLanguage(
+            input.type,
+            ofType.length
+          )
+        );
       }
 
       await db
@@ -641,12 +719,15 @@ export const profileRouter = router({
           and(
             eq(userLanguage.userId, userId),
             eq(userLanguage.language, input.language),
-            eq(userLanguage.type, input.type),
-          ),
+            eq(userLanguage.type, input.type)
+          )
         );
 
       await syncMatchingEligibility(userId);
-      domainEvents.emit("LanguageProfileUpdated", { userId, changedAt: new Date() });
+      domainEvents.emit("LanguageProfileUpdated", {
+        userId,
+        changedAt: new Date(),
+      });
 
       return { success: true };
     }),
@@ -662,8 +743,8 @@ export const profileRouter = router({
         .where(
           and(
             eq(userInterest.userId, userId),
-            eq(userInterest.interest, input.interest),
-          ),
+            eq(userInterest.interest, input.interest)
+          )
         );
 
       if (existing.length > 0) {
@@ -672,15 +753,20 @@ export const profileRouter = router({
           .where(
             and(
               eq(userInterest.userId, userId),
-              eq(userInterest.interest, input.interest),
-            ),
+              eq(userInterest.interest, input.interest)
+            )
           );
       } else {
-        await db.insert(userInterest).values({ userId, interest: input.interest });
+        await db
+          .insert(userInterest)
+          .values({ userId, interest: input.interest });
       }
 
       await syncMatchingEligibility(userId);
-      domainEvents.emit("InterestProfileUpdated", { userId, changedAt: new Date() });
+      domainEvents.emit("InterestProfileUpdated", {
+        userId,
+        changedAt: new Date(),
+      });
 
       return { success: true };
     }),
@@ -690,7 +776,7 @@ export const profileRouter = router({
       z.object({
         token: z.string(),
         platform: z.enum(["ios", "android", "web"]),
-      }),
+      })
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
@@ -698,7 +784,12 @@ export const profileRouter = router({
       // Remove token from any other user (same physical device, different account)
       await db
         .delete(userDeviceToken)
-        .where(and(eq(userDeviceToken.token, input.token), ne(userDeviceToken.userId, userId)));
+        .where(
+          and(
+            eq(userDeviceToken.token, input.token),
+            ne(userDeviceToken.userId, userId)
+          )
+        );
 
       // Upsert: update if (userId, token) exists, insert otherwise
       await db

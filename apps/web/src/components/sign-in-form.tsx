@@ -3,8 +3,8 @@ import { Input } from "@sip-and-speak/ui/components/input";
 import { Label } from "@sip-and-speak/ui/components/label";
 import { useForm } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
-import { toast } from "sonner";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import z from "zod";
 
 import { authClient } from "@/lib/auth-client";
@@ -28,7 +28,7 @@ const otpSchema = z.object({
     .trim()
     .min(1, "Code is required")
     .length(6, "Code must be 6 digits")
-    .regex(/^\d+$/, "Code must contain only digits"),
+    .regex(/^\d+$/u, "Code must contain only digits"),
 });
 
 function isExpiredOtpError(message: string): boolean {
@@ -62,7 +62,9 @@ export default function SignInForm() {
     cooldownRef.current = setInterval(() => {
       setResendCooldown((prev) => {
         if (prev <= 1) {
-          if (cooldownRef.current) clearInterval(cooldownRef.current);
+          if (cooldownRef.current) {
+            clearInterval(cooldownRef.current);
+          }
           return 0;
         }
         return prev - 1;
@@ -70,7 +72,9 @@ export default function SignInForm() {
     }, 1000);
 
     return () => {
-      if (cooldownRef.current) clearInterval(cooldownRef.current);
+      if (cooldownRef.current) {
+        clearInterval(cooldownRef.current);
+      }
     };
   }, [resendCooldown]);
 
@@ -88,7 +92,7 @@ export default function SignInForm() {
 
       if (result.error) {
         setEmailServerError(
-          result.error.message ?? "Failed to send code. Please try again.",
+          result.error.message ?? "Failed to send code. Please try again."
         );
         return;
       }
@@ -115,7 +119,7 @@ export default function SignInForm() {
         setOtpServerError(
           isExpiredOtpError(message)
             ? "This code has expired. Click 'Resend code' to get a new one."
-            : "Invalid code. Please check and try again.",
+            : "Invalid code. Please check and try again."
         );
         return;
       }
@@ -137,7 +141,9 @@ export default function SignInForm() {
   });
 
   async function handleResend() {
-    if (resendCooldown > 0) return;
+    if (resendCooldown > 0) {
+      return;
+    }
     setOtpServerError(null);
 
     const result = await authClient.emailOtp.sendVerificationOtp({
@@ -161,46 +167,50 @@ export default function SignInForm() {
 
   if (step === "otp") {
     return (
-      <div className="mx-auto w-full mt-10 max-w-md p-6">
-        <h1 className="mb-2 text-center text-3xl font-bold">Check your email</h1>
-        <p className="mb-6 text-center text-muted-foreground text-sm">
+      <div className="mx-auto mt-10 w-full max-w-md p-6">
+        <h1 className="mb-2 text-center text-3xl font-bold">
+          Check your email
+        </h1>
+        <p className="text-muted-foreground mb-6 text-center text-sm">
           A 6-digit code was sent to {email}
         </p>
 
-        {otpServerError && (
-          <p className="mb-4 text-sm text-red-500 text-center">{otpServerError}</p>
-        )}
+        {otpServerError ? (
+          <p className="mb-4 text-center text-sm text-red-500">
+            {otpServerError}
+          </p>
+        ) : null}
 
         <form
+          className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
             e.stopPropagation();
             otpForm.handleSubmit();
           }}
-          className="space-y-4"
         >
           <otpForm.Field name="otp">
             {(field) => (
               <div className="space-y-2">
                 <Label htmlFor={field.name}>Verification code</Label>
                 <Input
-                  id={field.name}
-                  name={field.name}
-                  type="text"
-                  inputMode="numeric"
                   autoComplete="one-time-code"
-                  value={field.state.value}
+                  id={field.name}
+                  inputMode="numeric"
                   maxLength={6}
+                  name={field.name}
                   onBlur={field.handleBlur}
                   onChange={(e) =>
                     field.handleChange(
-                      e.target.value.replace(/\D/g, "").slice(0, 6),
+                      e.target.value.replace(/\D/gu, "").slice(0, 6)
                     )
                   }
                   placeholder="123456"
+                  type="text"
+                  value={field.state.value}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-sm text-red-500">
+                  <p className="text-sm text-red-500" key={error?.message}>
                     {error?.message}
                   </p>
                 ))}
@@ -216,9 +226,9 @@ export default function SignInForm() {
           >
             {({ canSubmit, isSubmitting }) => (
               <Button
-                type="submit"
                 className="w-full"
                 disabled={!canSubmit || isSubmitting}
+                type="submit"
               >
                 {isSubmitting ? "Verifying..." : "Verify code"}
               </Button>
@@ -228,23 +238,23 @@ export default function SignInForm() {
 
         <div className="mt-4 flex flex-col items-center gap-2">
           <Button
-            variant="ghost"
-            onClick={handleResend}
-            disabled={resendCooldown > 0}
             className="w-full"
+            disabled={resendCooldown > 0}
+            onClick={handleResend}
+            variant="ghost"
           >
             {resendCooldown > 0
               ? `Resend code in ${resendCooldown}s`
               : "Resend code"}
           </Button>
           <Button
-            variant="ghost"
+            className="w-full"
             onClick={() => {
               otpForm.reset();
               setOtpServerError(null);
               setStep("email");
             }}
-            className="w-full"
+            variant="ghost"
           >
             Use a different email
           </Button>
@@ -254,43 +264,47 @@ export default function SignInForm() {
   }
 
   return (
-    <div className="mx-auto w-full mt-10 max-w-md p-6">
-      <h1 className="mb-2 text-center text-3xl font-bold">Welcome to Sip&Speak</h1>
-      <p className="mb-6 text-center text-muted-foreground text-sm">
+    <div className="mx-auto mt-10 w-full max-w-md p-6">
+      <h1 className="mb-2 text-center text-3xl font-bold">
+        Welcome to Sip&Speak
+      </h1>
+      <p className="text-muted-foreground mb-6 text-center text-sm">
         Enter your TU/e institutional email address to enrol or sign in
       </p>
 
-      {emailServerError && (
-        <p className="mb-4 text-sm text-red-500 text-center">{emailServerError}</p>
-      )}
+      {emailServerError ? (
+        <p className="mb-4 text-center text-sm text-red-500">
+          {emailServerError}
+        </p>
+      ) : null}
 
       <form
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           e.stopPropagation();
           emailForm.handleSubmit();
         }}
-        className="space-y-4"
       >
         <emailForm.Field name="email">
           {(field) => (
             <div className="space-y-2">
               <Label htmlFor={field.name}>TU/e email address</Label>
               <Input
+                autoComplete="email"
                 id={field.name}
                 name={field.name}
-                type="email"
-                autoComplete="email"
-                value={field.state.value}
                 onBlur={field.handleBlur}
                 onChange={(e) => {
                   setEmailServerError(null);
                   field.handleChange(e.target.value);
                 }}
                 placeholder="s.janssen@student.tue.nl"
+                type="email"
+                value={field.state.value}
               />
               {field.state.meta.errors.map((error) => (
-                <p key={error?.message} className="text-sm text-red-500">
+                <p className="text-sm text-red-500" key={error?.message}>
                   {error?.message}
                 </p>
               ))}
@@ -306,9 +320,9 @@ export default function SignInForm() {
         >
           {({ canSubmit, isSubmitting }) => (
             <Button
-              type="submit"
               className="w-full"
               disabled={!canSubmit || isSubmitting}
+              type="submit"
             >
               {isSubmitting ? "Sending code..." : "Continue"}
             </Button>

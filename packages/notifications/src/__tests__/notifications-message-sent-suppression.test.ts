@@ -12,9 +12,11 @@
  * drizzle, or fetch mocking.
  */
 import { beforeEach, describe, expect, it } from "bun:test";
-import { InMemoryDelivery, setDelivery } from "../delivery";
-import { InMemoryTokenStore, setTokenStore } from "../recipe";
+import { setDelivery } from "../delivery";
 import { handleMessageSent } from "../dispatcher";
+import { InMemoryDelivery } from "../in-memory-delivery";
+import { InMemoryTokenStore } from "../in-memory-token-store";
+import { setTokenStore } from "../recipe";
 
 const RECIPIENT_ID = "recipient-id";
 const SENDER_ID = "sender-id";
@@ -39,7 +41,9 @@ beforeEach(() => {
   setDelivery(delivery);
   setTokenStore(tokens);
   // Recipient always has a registered device — suppression must be the only reason no push is sent.
-  tokens.set(RECIPIENT_ID, [{ id: "tok-1", token: "ExponentPushToken[recipient]" }]);
+  tokens.set(RECIPIENT_ID, [
+    { id: "tok-1", token: "ExponentPushToken[recipient]" },
+  ]);
 });
 
 describe("#153 — Suppress push when recipient is actively viewing", () => {

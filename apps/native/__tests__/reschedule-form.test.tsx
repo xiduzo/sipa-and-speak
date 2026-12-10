@@ -26,8 +26,13 @@
  *    action button label becomes "Answer". The test asserts the current behaviour.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import React from "react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
+import ConfirmedMeetupsScreen from "../app/(tabs)/confirmed-meetups";
 
 // ── Router mock ────────────────────────────────────────────────────────────────
 
@@ -56,7 +61,12 @@ const baseMeetup = {
   isPast: false,
   hasReported: false,
   myAttendance: false,
-  venue: { id: "venue-1", name: "Atlas Building", description: null, photoUrl: null },
+  venue: {
+    id: "venue-1",
+    name: "Atlas Building",
+    description: null,
+    photoUrl: null,
+  },
   partner: { id: "partner-1", name: "Alice", image: null },
   reschedulePending: false,
   rescheduleIsFromMe: false,
@@ -75,7 +85,12 @@ let mockMeetupsData: (typeof baseMeetup)[] = [baseMeetup];
 
 const sampleVenues = [
   { id: "venue-1", name: "Atlas Building", description: null, photoUrl: null },
-  { id: "venue-2", name: "Metaforum Cantine", description: null, photoUrl: null },
+  {
+    id: "venue-2",
+    name: "Metaforum Cantine",
+    description: null,
+    photoUrl: null,
+  },
 ];
 
 // Helpers so each procedure exposes a working queryOptions/mutationOptions shape
@@ -89,7 +104,10 @@ const query = (key: string, data: unknown) => ({
 });
 
 const mutation = (fn: jest.Mock) => ({
-  mutationOptions: (opts?: { onSuccess?: () => void; onError?: (e: Error) => void }) => ({
+  mutationOptions: (opts?: {
+    onSuccess?: () => void;
+    onError?: (e: Error) => void;
+  }) => ({
     mutationFn: fn,
     onSuccess: opts?.onSuccess,
     onError: opts?.onError,
@@ -100,7 +118,12 @@ jest.mock("@/utils/trpc", () => ({
   trpc: {
     meetup: {
       // queries
-      getConfirmed: { queryOptions: () => ({ queryKey: ["getConfirmed"], queryFn: async () => mockMeetupsData }) },
+      getConfirmed: {
+        queryOptions: () => ({
+          queryKey: ["getConfirmed"],
+          queryFn: async () => mockMeetupsData,
+        }),
+      },
       list: query("meetupList", []),
       getPendingIncoming: query("getPendingIncoming", null),
       pendingCount: query("pendingCount", 0),
@@ -127,14 +150,14 @@ jest.mock("@/utils/trpc", () => ({
 
 // ── Component import ──────────────────────────────────────────────────────────
 
-import ConfirmedMeetupsScreen from "../app/(tabs)/confirmed-meetups";
-
 function renderScreen() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   return render(
     <QueryClientProvider client={client}>
       <ConfirmedMeetupsScreen />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
 }
 
@@ -148,7 +171,9 @@ describe("Task #86 — Reschedule action on confirmed meetup view", () => {
 
   it("shows Reschedule button for a future meetup", async () => {
     renderScreen();
-    await waitFor(() => expect(screen.getByTestId("reschedule-meetup-btn")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByTestId("reschedule-meetup-btn")).toBeTruthy()
+    );
   });
 
   it("does NOT show Reschedule button for a past meetup", async () => {
@@ -163,32 +188,50 @@ describe("Task #86 — Reschedule action on confirmed meetup view", () => {
 
   it("opens the reschedule form when Reschedule button is pressed", async () => {
     renderScreen();
-    await waitFor(() => expect(screen.getByTestId("reschedule-meetup-btn")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByTestId("reschedule-meetup-btn")).toBeTruthy()
+    );
     fireEvent.press(screen.getByTestId("reschedule-meetup-btn"));
     // The form lives in MeetupFlowModal; presence of the submit button means it opened.
-    await waitFor(() => expect(screen.getByTestId("reschedule-submit-btn")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByTestId("reschedule-submit-btn")).toBeTruthy()
+    );
   });
 
   it("pre-fills the date and time with the current meetup's values", async () => {
     renderScreen();
-    await waitFor(() => expect(screen.getByTestId("reschedule-meetup-btn")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByTestId("reschedule-meetup-btn")).toBeTruthy()
+    );
     fireEvent.press(screen.getByTestId("reschedule-meetup-btn"));
-    await waitFor(() => expect(screen.getByTestId("reschedule-date-input")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByTestId("reschedule-date-input")).toBeTruthy()
+    );
     // values are formatted via date-fns in device local; just assert non-empty
-    expect(String(screen.getByTestId("reschedule-date-input").props.children).length).toBeGreaterThan(0);
-    expect(String(screen.getByTestId("reschedule-time-input").props.children).length).toBeGreaterThan(0);
+    expect(
+      String(screen.getByTestId("reschedule-date-input").props.children).length
+    ).toBeGreaterThan(0);
+    expect(
+      String(screen.getByTestId("reschedule-time-input").props.children).length
+    ).toBeGreaterThan(0);
   });
 
   it("closes the form when Cancel is pressed", async () => {
     renderScreen();
-    await waitFor(() => expect(screen.getByTestId("reschedule-meetup-btn")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByTestId("reschedule-meetup-btn")).toBeTruthy()
+    );
     fireEvent.press(screen.getByTestId("reschedule-meetup-btn"));
-    await waitFor(() => expect(screen.getByTestId("reschedule-submit-btn")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByTestId("reschedule-submit-btn")).toBeTruthy()
+    );
     // Dismiss the form. The modal header exposes a unique "✕" close pressable that
     // calls onDismiss (the inline "Cancel" text collides with the card's own
     // `cancel-meetup-btn`, so "✕" is the unambiguous dismiss control).
     fireEvent.press(screen.getByText("✕"));
-    await waitFor(() => expect(screen.queryByTestId("reschedule-submit-btn")).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByTestId("reschedule-submit-btn")).toBeNull()
+    );
     expect(screen.getByTestId("reschedule-meetup-btn")).toBeTruthy();
   });
 
@@ -196,24 +239,34 @@ describe("Task #86 — Reschedule action on confirmed meetup view", () => {
     // The no-venue guard lives in RescheduleContent.handleSubmit: it pre-fills the
     // current venueId on open, so the submit button is present and actionable.
     renderScreen();
-    await waitFor(() => expect(screen.getByTestId("reschedule-meetup-btn")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByTestId("reschedule-meetup-btn")).toBeTruthy()
+    );
     fireEvent.press(screen.getByTestId("reschedule-meetup-btn"));
-    await waitFor(() => expect(screen.getByTestId("reschedule-submit-btn")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByTestId("reschedule-submit-btn")).toBeTruthy()
+    );
     // Pre-filled venue means the submit path is reachable (no immediate venue error).
     expect(screen.queryByTestId("reschedule-error")).toBeNull();
   });
 
   it("shows 'Reschedule pending…' label and disables the button when a reschedule is pending from me", async () => {
-    mockMeetupsData = [{ ...baseMeetup, reschedulePending: true, rescheduleIsFromMe: true }];
+    mockMeetupsData = [
+      { ...baseMeetup, reschedulePending: true, rescheduleIsFromMe: true },
+    ];
     renderScreen();
-    await waitFor(() => expect(screen.getByText("Reschedule pending…")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByText("Reschedule pending…")).toBeTruthy()
+    );
     // The button is disabled (rescheduleIsFromMe && reschedulePending), so the form
     // cannot be opened.
     expect(screen.queryByTestId("reschedule-submit-btn")).toBeNull();
   });
 
   it("shows the partner-proposed-reschedule state (New time pill + Answer action) when the other student proposed", async () => {
-    mockMeetupsData = [{ ...baseMeetup, reschedulePending: true, rescheduleIsFromMe: false }];
+    mockMeetupsData = [
+      { ...baseMeetup, reschedulePending: true, rescheduleIsFromMe: false },
+    ];
     renderScreen();
     // Current component surfaces a "New time" status pill (rendered upper-cased) and an
     // "Answer" action button (it replaced the old "Partner proposed reschedule" copy).

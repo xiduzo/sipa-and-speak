@@ -57,7 +57,7 @@ describe("avatarTone", () => {
 
   it("spreads different seeds across tones", () => {
     const tones = new Set(
-      ["Anna", "Bob", "Carla", "Dmitri", "Emma", "Femke", "Gio"].map(avatarTone),
+      ["Anna", "Bob", "Carla", "Dmitri", "Emma", "Femke", "Gio"].map(avatarTone)
     );
     expect(tones.size).toBeGreaterThan(1);
   });
@@ -102,7 +102,12 @@ describe("profileSections", () => {
         detail: null,
       },
       // Unknown slugs pass through rather than disappearing.
-      { value: "unknown_slug", label: "unknown_slug", flag: null, detail: null },
+      {
+        value: "unknown_slug",
+        label: "unknown_slug",
+        flag: null,
+        detail: null,
+      },
     ]);
   });
 

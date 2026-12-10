@@ -2,9 +2,14 @@
  * Tests for task #313 — confirmation dialog after sending a match request
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
 import { Alert } from "react-native";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import React from "react";
+import { MatchCard } from "../components/match-card";
 
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -32,8 +37,6 @@ jest.mock("@/utils/trpc", () => ({
   },
 }));
 
-import { MatchCard } from "../components/match-card";
-
 const candidate = {
   userId: "user-1",
   name: "Anna",
@@ -60,7 +63,7 @@ function renderCard() {
         onAccept={onAccept}
         onDecline={onDecline}
       />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
 }
 
@@ -77,7 +80,10 @@ afterEach(() => {
 
 describe("#313 — confirmation dialog after sending a match request", () => {
   it("shows a confirmation alert when the match request succeeds", async () => {
-    mockSendMatchRequest.mockResolvedValue({ matchRequestId: "req-1", status: "pending" });
+    mockSendMatchRequest.mockResolvedValue({
+      matchRequestId: "req-1",
+      status: "pending",
+    });
     const alertSpy = jest.spyOn(Alert, "alert");
 
     renderCard();
@@ -107,10 +113,15 @@ describe("#313 — confirmation dialog after sending a match request", () => {
   });
 
   it("calls onAccept after dismissing the confirmation dialog", async () => {
-    mockSendMatchRequest.mockResolvedValue({ matchRequestId: "req-1", status: "pending" });
-    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation((_title, _msg, buttons) => {
-      buttons?.[0]?.onPress?.();
+    mockSendMatchRequest.mockResolvedValue({
+      matchRequestId: "req-1",
+      status: "pending",
     });
+    const alertSpy = jest
+      .spyOn(Alert, "alert")
+      .mockImplementation((_title, _msg, buttons) => {
+        buttons?.[0]?.onPress?.();
+      });
 
     renderCard();
 

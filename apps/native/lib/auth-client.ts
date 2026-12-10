@@ -1,7 +1,7 @@
 import { expoClient } from "@better-auth/expo/client";
 import { env } from "@sip-and-speak/env/native";
-import { createAuthClient } from "better-auth/react";
 import { emailOTPClient } from "better-auth/client/plugins";
+import { createAuthClient } from "better-auth/react";
 import Constants from "expo-constants";
 import * as SecureStore from "expo-secure-store";
 

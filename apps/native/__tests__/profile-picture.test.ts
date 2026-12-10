@@ -7,18 +7,18 @@
  * Scenario 4: Student cancels the image picker
  */
 
+import {
+  buildDataUri,
+  pickAndEncodeProfilePicture,
+  validateImageMimeType,
+  validateImageSize,
+} from "@/utils/profile-picture";
+
 const mockLaunchImageLibraryAsync = jest.fn();
 
 jest.mock("expo-image-picker", () => ({
   launchImageLibraryAsync: () => mockLaunchImageLibraryAsync(),
 }));
-
-import {
-  validateImageMimeType,
-  validateImageSize,
-  buildDataUri,
-  pickAndEncodeProfilePicture,
-} from "@/utils/profile-picture";
 
 const SMALL_BASE64 = "A".repeat(100); // ~75 bytes
 const LARGE_BASE64 = "A".repeat(2_800_000); // ~2.1 MB, exceeds 2 MB limit

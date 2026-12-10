@@ -7,6 +7,7 @@
  *   - Malformed payload (missing conversationId) is silently ignored
  */
 import { act, renderHook } from "@testing-library/react-native";
+import { useNotificationTapHandler } from "../hooks/use-notification-tap-handler";
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
@@ -40,10 +41,6 @@ function makeNotificationResponse(data: Record<string, unknown>) {
   };
 }
 
-// ── Import after mocks ─────────────────────────────────────────────────────────
-// eslint-disable-next-line import/first
-import { useNotificationTapHandler } from "../hooks/use-notification-tap-handler";
-
 beforeEach(() => {
   tapListener = null;
   mockPush.mockClear();
@@ -57,10 +54,14 @@ describe("#155 — Notification tap deep-links to conversation view", () => {
   it("navigates to /chat/:conversationId when message_received notification is tapped (background/foreground)", async () => {
     renderHook(() => useNotificationTapHandler());
 
-    await act(async () => {
+    await act(() => {
       tapListener?.(
-        makeNotificationResponse({ type: "message_received", conversationId: "conv-123" }),
+        makeNotificationResponse({
+          type: "message_received",
+          conversationId: "conv-123",
+        })
       );
+      return Promise.resolve();
     });
 
     expect(mockPush).toHaveBeenCalledWith("/chat/conv-123");
@@ -68,7 +69,10 @@ describe("#155 — Notification tap deep-links to conversation view", () => {
 
   it("navigates to /chat/:conversationId on cold-start tap", async () => {
     mockGetLastNotificationResponseAsync.mockResolvedValue(
-      makeNotificationResponse({ type: "message_received", conversationId: "conv-cold" }),
+      makeNotificationResponse({
+        type: "message_received",
+        conversationId: "conv-cold",
+      })
     );
 
     renderHook(() => useNotificationTapHandler());
@@ -83,8 +87,9 @@ describe("#155 — Notification tap deep-links to conversation view", () => {
   it("does not navigate when conversationId is missing from message_received payload", async () => {
     renderHook(() => useNotificationTapHandler());
 
-    await act(async () => {
+    await act(() => {
       tapListener?.(makeNotificationResponse({ type: "message_received" }));
+      return Promise.resolve();
     });
 
     expect(mockPush).not.toHaveBeenCalled();

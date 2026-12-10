@@ -15,7 +15,7 @@ describe("interestLabel", () => {
 
   it("passes unknown slugs through", () => {
     expect(interestLabel("underwater_basket_weaving")).toBe(
-      "underwater_basket_weaving",
+      "underwater_basket_weaving"
     );
   });
 });

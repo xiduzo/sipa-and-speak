@@ -1,37 +1,33 @@
 import { Pressable, Text, View } from "react-native";
 
 import { Avatar } from "@/components/avatar";
-import { CARD, GOLD } from "./tokens";
 import type { MyMatch } from "./home-state";
+import { GOLD } from "./tokens";
 
-type Props = {
+interface Props {
   match: MyMatch;
   onPropose: () => void;
   onViewProfile: () => void;
-};
+}
 
 export function HeroMatchFound({ match, onPropose, onViewProfile }: Props) {
   return (
     <View>
       <Text
-        className="font-manrope-semi tracking-widest text-brand-muted-foreground"
+        className="font-manrope-semi text-brand-muted-foreground tracking-widest"
         style={{ fontSize: 12 }}
       >
         NEW MATCH
       </Text>
 
-      <View
-        testID="hero-matchfound"
-        className="rounded-3xl mt-3 p-5"
-        style={{ backgroundColor: "#FFFFFF" }}
-      >
+      <View className="mt-3 rounded-3xl bg-white p-5" testID="hero-matchfound">
         <View className="flex-row items-center gap-4">
           <Avatar
-            name={match.partnerName}
-            image={match.partnerPhotoUrl}
-            size={64}
             fontSize={26}
+            image={match.partnerPhotoUrl}
+            name={match.partnerName}
             single
+            size={64}
             tone="#E2C5BD"
           />
           <View className="flex-1">
@@ -45,20 +41,20 @@ export function HeroMatchFound({ match, onPropose, onViewProfile }: Props) {
         </View>
 
         <Pressable
-          testID="propose-meetup-cta"
+          className="mt-5 items-center justify-center rounded-full"
           onPress={onPropose}
-          className="items-center justify-center rounded-full mt-5"
           style={{ height: 52, backgroundColor: GOLD }}
+          testID="propose-meetup-cta"
         >
           <Text className="font-manrope-bold" style={{ fontSize: 16 }}>
-            Propose a meetup  →
+            Propose a meetup →
           </Text>
         </Pressable>
 
         <Pressable
-          testID="view-profile-link"
+          className="mt-3 items-center"
           onPress={onViewProfile}
-          className="items-center mt-3"
+          testID="view-profile-link"
         >
           <Text
             className="text-brand-muted-foreground font-manrope"
@@ -71,6 +67,3 @@ export function HeroMatchFound({ match, onPropose, onViewProfile }: Props) {
     </View>
   );
 }
-
-// Re-export used colors so consumers don't need separate import.
-export { CARD as MATCHFOUND_CARD };

@@ -11,16 +11,22 @@
  *   - Empty prior history shows empty state message
  *   - Removed Student shows notice and disables warn/suspend buttons
  */
-import { render, screen, fireEvent } from "@testing-library/react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import type React from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Mock TanStack Router — Route.useParams used inside the component
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => () => null,
   redirect: vi.fn(),
-  Link: ({ children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { children?: React.ReactNode; to?: string; params?: unknown }) => (
-    <a {...props}>{children}</a>
-  ),
+  Link: ({
+    children,
+    ...props
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
+    children?: React.ReactNode;
+    to?: string;
+    params?: unknown;
+  }) => <a {...props}>{children}</a>,
 }));
 
 // Mock auth client
@@ -33,16 +39,27 @@ vi.mock("@/utils/trpc", () => ({
   trpc: {
     moderation: {
       getFlagDetail: {
-        queryOptions: vi.fn((input) => ({ queryKey: ["getFlagDetail", input] })),
+        queryOptions: vi.fn((input) => ({
+          queryKey: ["getFlagDetail", input],
+        })),
       },
       suspendStudent: {
-        mutationOptions: vi.fn((opts) => ({ mutationKey: ["suspendStudent"], ...opts })),
+        mutationOptions: vi.fn((opts) => ({
+          mutationKey: ["suspendStudent"],
+          ...opts,
+        })),
       },
       liftSuspension: {
-        mutationOptions: vi.fn((opts) => ({ mutationKey: ["liftSuspension"], ...opts })),
+        mutationOptions: vi.fn((opts) => ({
+          mutationKey: ["liftSuspension"],
+          ...opts,
+        })),
       },
       removeStudent: {
-        mutationOptions: vi.fn((opts) => ({ mutationKey: ["removeStudent"], ...opts })),
+        mutationOptions: vi.fn((opts) => ({
+          mutationKey: ["removeStudent"],
+          ...opts,
+        })),
       },
     },
   },
@@ -56,7 +73,19 @@ vi.mock("@tanstack/react-query", () => ({
 
 // Component under test — must be imported AFTER mocks
 // We import the inner component by testing its rendering inline
-import React from "react";
+
+function disabledReasonFor(student: {
+  removed: boolean;
+  suspended: boolean;
+}): string | undefined {
+  if (student.removed) {
+    return "Student has already been removed";
+  }
+  if (student.suspended) {
+    return "Student is already suspended";
+  }
+  return undefined;
+}
 
 // Re-implement the view component here with the same logic so we can
 // inject data directly without needing Route.useParams
@@ -66,11 +95,20 @@ function FlagDetailView({
 }: {
   flag?: {
     flagId: string;
-    flaggedStudent: { id: string; name: string | null; removed: boolean; suspended: boolean };
+    flaggedStudent: {
+      id: string;
+      name: string | null;
+      removed: boolean;
+      suspended: boolean;
+    };
     reason: string;
     detail: string | null;
     submittedAt: string;
-    priorFlags: Array<{ reason: string; outcome: string | null; resolvedAt: string }>;
+    priorFlags: Array<{
+      reason: string;
+      outcome: string | null;
+      resolvedAt: string;
+    }>;
   };
   isLoading: boolean;
 }) {
@@ -98,7 +136,10 @@ function FlagDetailView({
         ) : (
           <ul>
             {flag.priorFlags.map((p, i) => (
-              <li key={i} data-testid={`prior-flag-${i}`}>
+              <li
+                data-testid={`prior-flag-${i}`}
+                key={`${p.resolvedAt}-${p.reason}`}
+              >
                 <span data-testid={`prior-reason-${i}`}>{p.reason}</span>
                 {p.outcome ? (
                   <span data-testid={`prior-outcome-${i}`}>{p.outcome}</span>
@@ -110,12 +151,17 @@ function FlagDetailView({
       </section>
 
       <button
-        disabled={flag.flaggedStudent.suspended || flag.flaggedStudent.removed}
         data-testid="btn-warn"
+        disabled={flag.flaggedStudent.suspended || flag.flaggedStudent.removed}
+        type="button"
       >
         Warn
       </button>
-      <button disabled={flag.flaggedStudent.removed} data-testid="btn-suspend">
+      <button
+        data-testid="btn-suspend"
+        disabled={flag.flaggedStudent.removed}
+        type="button"
+      >
         Suspend
       </button>
     </div>
@@ -132,7 +178,12 @@ function WarnActionView({
 }: {
   flag: {
     flagId: string;
-    flaggedStudent: { id: string; name: string | null; removed: boolean; suspended: boolean };
+    flaggedStudent: {
+      id: string;
+      name: string | null;
+      removed: boolean;
+      suspended: boolean;
+    };
   };
   warnPending?: boolean;
   warnSuccess?: boolean;
@@ -140,26 +191,26 @@ function WarnActionView({
   onWarn: () => void;
 }) {
   if (warnSuccess) {
-    return <p data-testid="warn-success">Warning issued. The flag has been resolved.</p>;
+    return (
+      <p data-testid="warn-success">
+        Warning issued. The flag has been resolved.
+      </p>
+    );
   }
 
-  const studentDisabled = flag.flaggedStudent.suspended || flag.flaggedStudent.removed;
-  const disabledReason = flag.flaggedStudent.removed
-    ? "Student has already been removed"
-    : flag.flaggedStudent.suspended
-      ? "Student is already suspended"
-      : undefined;
+  const studentDisabled =
+    flag.flaggedStudent.suspended || flag.flaggedStudent.removed;
+  const disabledReason = disabledReasonFor(flag.flaggedStudent);
 
   return (
     <div>
-      {warnError ? (
-        <p data-testid="warn-error">{warnError}</p>
-      ) : null}
+      {warnError ? <p data-testid="warn-error">{warnError}</p> : null}
       <span title={disabledReason}>
         <button
           data-testid="btn-warn"
           disabled={studentDisabled || warnPending}
           onClick={onWarn}
+          type="button"
         >
           {warnPending ? "Warning…" : "Warn"}
         </button>
@@ -170,7 +221,12 @@ function WarnActionView({
 
 const baseFlag = {
   flagId: "flag-abc",
-  flaggedStudent: { id: "user-2", name: "Jane Doe", removed: false, suspended: false },
+  flaggedStudent: {
+    id: "user-2",
+    name: "Jane Doe",
+    removed: false,
+    suspended: false,
+  },
   reason: "Disruptive behaviour",
   detail: "Kept interrupting",
   submittedAt: "2026-04-10T09:15:00.000Z",
@@ -186,10 +242,12 @@ describe("#80 — Flag detail view", () => {
     render(<FlagDetailView flag={baseFlag} isLoading={false} />);
 
     expect(screen.getByTestId("student-name")).toHaveTextContent("Jane Doe");
-    expect(screen.getByTestId("reason")).toHaveTextContent("Disruptive behaviour");
+    expect(screen.getByTestId("reason")).toHaveTextContent(
+      "Disruptive behaviour"
+    );
     expect(screen.getByTestId("detail")).toHaveTextContent("Kept interrupting");
     expect(screen.getByTestId("submitted-at")).toHaveTextContent(
-      "2026-04-10T09:15:00.000Z",
+      "2026-04-10T09:15:00.000Z"
     );
   });
 
@@ -209,7 +267,7 @@ describe("#80 — Flag detail view", () => {
 
     expect(screen.getByTestId("prior-flag-0")).toBeInTheDocument();
     expect(screen.getByTestId("prior-reason-0")).toHaveTextContent(
-      "Aggressive tone",
+      "Aggressive tone"
     );
   });
 
@@ -217,20 +275,25 @@ describe("#80 — Flag detail view", () => {
     render(<FlagDetailView flag={baseFlag} isLoading={false} />);
 
     expect(screen.getByTestId("no-prior-flags")).toHaveTextContent(
-      "No prior flags.",
+      "No prior flags."
     );
   });
 
   it("shows removed-Student notice and disables warn/suspend when removed is true", () => {
     const removedStudentFlag = {
       ...baseFlag,
-      flaggedStudent: { id: "user-2", name: null, removed: true, suspended: false },
+      flaggedStudent: {
+        id: "user-2",
+        name: null,
+        removed: true,
+        suspended: false,
+      },
     };
 
     render(<FlagDetailView flag={removedStudentFlag} isLoading={false} />);
 
     expect(screen.getByTestId("removed-notice")).toHaveTextContent(
-      "Student removed",
+      "Student removed"
     );
     expect(screen.getByTestId("btn-warn")).toBeDisabled();
     expect(screen.getByTestId("btn-suspend")).toBeDisabled();
@@ -246,7 +309,12 @@ describe("#80 — Flag detail view", () => {
 describe("#88 — Warn action on flag detail view", () => {
   const warnFlag = {
     flagId: "flag-abc",
-    flaggedStudent: { id: "user-2", name: "Jane Doe", removed: false, suspended: false },
+    flaggedStudent: {
+      id: "user-2",
+      name: "Jane Doe",
+      removed: false,
+      suspended: false,
+    },
   };
 
   it("Warn button is visible and enabled for an active Student", () => {
@@ -267,7 +335,9 @@ describe("#88 — Warn action on flag detail view", () => {
     render(<WarnActionView flag={suspendedFlag} onWarn={vi.fn()} />);
 
     expect(screen.getByTestId("btn-warn")).toBeDisabled();
-    expect(screen.getByTitle("Student is already suspended")).toBeInTheDocument();
+    expect(
+      screen.getByTitle("Student is already suspended")
+    ).toBeInTheDocument();
   });
 
   it("Warn button is disabled with tooltip for a removed Student", () => {
@@ -279,11 +349,15 @@ describe("#88 — Warn action on flag detail view", () => {
     render(<WarnActionView flag={removedFlag} onWarn={vi.fn()} />);
 
     expect(screen.getByTestId("btn-warn")).toBeDisabled();
-    expect(screen.getByTitle("Student has already been removed")).toBeInTheDocument();
+    expect(
+      screen.getByTitle("Student has already been removed")
+    ).toBeInTheDocument();
   });
 
   it("shows loading state while warn is pending", () => {
-    render(<WarnActionView flag={warnFlag} warnPending={true} onWarn={vi.fn()} />);
+    render(
+      <WarnActionView flag={warnFlag} onWarn={vi.fn()} warnPending={true} />
+    );
 
     const btn = screen.getByTestId("btn-warn");
     expect(btn).toBeDisabled();
@@ -291,10 +365,12 @@ describe("#88 — Warn action on flag detail view", () => {
   });
 
   it("shows resolved confirmation on warn success", () => {
-    render(<WarnActionView flag={warnFlag} warnSuccess={true} onWarn={vi.fn()} />);
+    render(
+      <WarnActionView flag={warnFlag} onWarn={vi.fn()} warnSuccess={true} />
+    );
 
     expect(screen.getByTestId("warn-success")).toHaveTextContent(
-      "Warning issued. The flag has been resolved.",
+      "Warning issued. The flag has been resolved."
     );
     expect(screen.queryByTestId("btn-warn")).not.toBeInTheDocument();
   });
@@ -310,7 +386,12 @@ function SuspendActionView({
 }: {
   flag: {
     flagId: string;
-    flaggedStudent: { id: string; name: string | null; removed: boolean; suspended: boolean };
+    flaggedStudent: {
+      id: string;
+      name: string | null;
+      removed: boolean;
+      suspended: boolean;
+    };
   };
   suspendPending?: boolean;
   suspendSuccess?: boolean;
@@ -318,26 +399,26 @@ function SuspendActionView({
   onSuspend: () => void;
 }) {
   if (suspendSuccess) {
-    return <p data-testid="suspend-success">Student suspended. The flag has been resolved.</p>;
+    return (
+      <p data-testid="suspend-success">
+        Student suspended. The flag has been resolved.
+      </p>
+    );
   }
 
-  const studentDisabled = flag.flaggedStudent.suspended || flag.flaggedStudent.removed;
-  const disabledReason = flag.flaggedStudent.removed
-    ? "Student has already been removed"
-    : flag.flaggedStudent.suspended
-      ? "Student is already suspended"
-      : undefined;
+  const studentDisabled =
+    flag.flaggedStudent.suspended || flag.flaggedStudent.removed;
+  const disabledReason = disabledReasonFor(flag.flaggedStudent);
 
   return (
     <div>
-      {suspendError ? (
-        <p data-testid="suspend-error">{suspendError}</p>
-      ) : null}
+      {suspendError ? <p data-testid="suspend-error">{suspendError}</p> : null}
       <span title={disabledReason}>
         <button
           data-testid="btn-suspend"
           disabled={studentDisabled || suspendPending}
           onClick={onSuspend}
+          type="button"
         >
           {suspendPending ? "Suspending…" : "Suspend"}
         </button>
@@ -349,7 +430,12 @@ function SuspendActionView({
 describe("#98 — Suspend action on flag detail view", () => {
   const suspendFlag = {
     flagId: "flag-abc",
-    flaggedStudent: { id: "user-2", name: "Jane Doe", removed: false, suspended: false },
+    flaggedStudent: {
+      id: "user-2",
+      name: "Jane Doe",
+      removed: false,
+      suspended: false,
+    },
   };
 
   it("Suspend button is visible and enabled for an active Student", () => {
@@ -370,7 +456,9 @@ describe("#98 — Suspend action on flag detail view", () => {
     render(<SuspendActionView flag={suspendedFlag} onSuspend={vi.fn()} />);
 
     expect(screen.getByTestId("btn-suspend")).toBeDisabled();
-    expect(screen.getByTitle("Student is already suspended")).toBeInTheDocument();
+    expect(
+      screen.getByTitle("Student is already suspended")
+    ).toBeInTheDocument();
   });
 
   it("Suspend button is disabled with tooltip for a removed Student", () => {
@@ -382,11 +470,19 @@ describe("#98 — Suspend action on flag detail view", () => {
     render(<SuspendActionView flag={removedFlag} onSuspend={vi.fn()} />);
 
     expect(screen.getByTestId("btn-suspend")).toBeDisabled();
-    expect(screen.getByTitle("Student has already been removed")).toBeInTheDocument();
+    expect(
+      screen.getByTitle("Student has already been removed")
+    ).toBeInTheDocument();
   });
 
   it("shows loading state while suspend is pending", () => {
-    render(<SuspendActionView flag={suspendFlag} suspendPending={true} onSuspend={vi.fn()} />);
+    render(
+      <SuspendActionView
+        flag={suspendFlag}
+        onSuspend={vi.fn()}
+        suspendPending={true}
+      />
+    );
 
     const btn = screen.getByTestId("btn-suspend");
     expect(btn).toBeDisabled();
@@ -394,18 +490,32 @@ describe("#98 — Suspend action on flag detail view", () => {
   });
 
   it("shows resolved confirmation on suspend success", () => {
-    render(<SuspendActionView flag={suspendFlag} suspendSuccess={true} onSuspend={vi.fn()} />);
+    render(
+      <SuspendActionView
+        flag={suspendFlag}
+        onSuspend={vi.fn()}
+        suspendSuccess={true}
+      />
+    );
 
     expect(screen.getByTestId("suspend-success")).toHaveTextContent(
-      "Student suspended. The flag has been resolved.",
+      "Student suspended. The flag has been resolved."
     );
     expect(screen.queryByTestId("btn-suspend")).not.toBeInTheDocument();
   });
 
   it("shows error message when suspend action is no longer available", () => {
-    render(<SuspendActionView flag={suspendFlag} suspendError="Action no longer available. The flag may have already been resolved." onSuspend={vi.fn()} />);
+    render(
+      <SuspendActionView
+        flag={suspendFlag}
+        onSuspend={vi.fn()}
+        suspendError="Action no longer available. The flag may have already been resolved."
+      />
+    );
 
-    expect(screen.getByTestId("suspend-error")).toHaveTextContent("Action no longer available");
+    expect(screen.getByTestId("suspend-error")).toHaveTextContent(
+      "Action no longer available"
+    );
   });
 });
 
@@ -421,13 +531,22 @@ function LiftSuspensionView({
   liftSuccess?: boolean;
   onLift: () => void;
 }) {
-  if (!flag.flaggedStudent.suspended) return null;
+  if (!flag.flaggedStudent.suspended) {
+    return null;
+  }
   return (
     <div>
       {liftSuccess ? (
-        <p data-testid="lift-suspension-success">Suspension lifted. Student is now active again.</p>
+        <p data-testid="lift-suspension-success">
+          Suspension lifted. Student is now active again.
+        </p>
       ) : (
-        <button data-testid="btn-lift-suspension" disabled={liftPending || liftSuccess} onClick={onLift}>
+        <button
+          data-testid="btn-lift-suspension"
+          disabled={liftPending || liftSuccess}
+          onClick={onLift}
+          type="button"
+        >
           {liftPending ? "Lifting…" : "Lift Suspension"}
         </button>
       )}
@@ -448,34 +567,64 @@ describe("#105 — Lift suspension action", () => {
   });
 
   it("Lift Suspension button not shown for active Student", () => {
-    const activeFlag = { ...suspendedFlag, flaggedStudent: { ...suspendedFlag.flaggedStudent, suspended: false } };
+    const activeFlag = {
+      ...suspendedFlag,
+      flaggedStudent: { ...suspendedFlag.flaggedStudent, suspended: false },
+    };
     render(<LiftSuspensionView flag={activeFlag} onLift={vi.fn()} />);
     expect(screen.queryByTestId("btn-lift-suspension")).not.toBeInTheDocument();
   });
 
   it("shows loading state while lift is pending", () => {
-    render(<LiftSuspensionView flag={suspendedFlag} liftPending={true} onLift={vi.fn()} />);
+    render(
+      <LiftSuspensionView
+        flag={suspendedFlag}
+        liftPending={true}
+        onLift={vi.fn()}
+      />
+    );
     expect(screen.getByTestId("btn-lift-suspension")).toBeDisabled();
-    expect(screen.getByTestId("btn-lift-suspension")).toHaveTextContent("Lifting…");
+    expect(screen.getByTestId("btn-lift-suspension")).toHaveTextContent(
+      "Lifting…"
+    );
   });
 
   it("shows success confirmation after lift", () => {
-    render(<LiftSuspensionView flag={suspendedFlag} liftSuccess={true} onLift={vi.fn()} />);
-    expect(screen.getByTestId("lift-suspension-success")).toHaveTextContent("Suspension lifted");
+    render(
+      <LiftSuspensionView
+        flag={suspendedFlag}
+        liftSuccess={true}
+        onLift={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId("lift-suspension-success")).toHaveTextContent(
+      "Suspension lifted"
+    );
   });
 });
 
 describe("#88 — Edge cases", () => {
   const warnFlag = {
     flagId: "flag-abc",
-    flaggedStudent: { id: "user-2", name: "Jane Doe", removed: false, suspended: false },
+    flaggedStudent: {
+      id: "user-2",
+      name: "Jane Doe",
+      removed: false,
+      suspended: false,
+    },
   };
 
   it("shows error message when warn action is no longer available (stale click)", () => {
-    render(<WarnActionView flag={warnFlag} warnError="Action no longer available. The flag may have already been resolved." onWarn={vi.fn()} />);
+    render(
+      <WarnActionView
+        flag={warnFlag}
+        onWarn={vi.fn()}
+        warnError="Action no longer available. The flag may have already been resolved."
+      />
+    );
 
     expect(screen.getByTestId("warn-error")).toHaveTextContent(
-      "Action no longer available",
+      "Action no longer available"
     );
   });
 });
@@ -490,7 +639,15 @@ function RemoveActionView({
   onConfirm,
   onDismiss,
 }: {
-  flag: { flagId: string; flaggedStudent: { id: string; name: string | null; removed: boolean; suspended: boolean } };
+  flag: {
+    flagId: string;
+    flaggedStudent: {
+      id: string;
+      name: string | null;
+      removed: boolean;
+      suspended: boolean;
+    };
+  };
   removePending?: boolean;
   removeSuccess?: boolean;
   showConfirm?: boolean;
@@ -507,22 +664,34 @@ function RemoveActionView({
   }
   return (
     <div>
-      {!flag.flaggedStudent.removed ? (
+      {flag.flaggedStudent.removed ? null : (
         <button
           data-testid="btn-remove"
           disabled={removePending}
           onClick={onRemoveClick}
+          type="button"
         >
           {removePending ? "Removing…" : "Remove permanently"}
         </button>
-      ) : null}
+      )}
       {showConfirm ? (
         <div data-testid="confirm-dialog" role="dialog">
-          <p>This action is irreversible. The Student will be permanently removed.</p>
-          <button data-testid="btn-confirm-remove" onClick={onConfirm}>
+          <p>
+            This action is irreversible. The Student will be permanently
+            removed.
+          </p>
+          <button
+            data-testid="btn-confirm-remove"
+            onClick={onConfirm}
+            type="button"
+          >
             Confirm removal
           </button>
-          <button data-testid="btn-dismiss-remove" onClick={onDismiss}>
+          <button
+            data-testid="btn-dismiss-remove"
+            onClick={onDismiss}
+            type="button"
+          >
             Cancel
           </button>
         </div>
@@ -534,21 +703,31 @@ function RemoveActionView({
 describe("#107 — Permanent remove action with confirmation step", () => {
   const activeFlag = {
     flagId: "flag-abc",
-    flaggedStudent: { id: "user-2", name: "Jane Doe", removed: false, suspended: false },
+    flaggedStudent: {
+      id: "user-2",
+      name: "Jane Doe",
+      removed: false,
+      suspended: false,
+    },
   };
   const removedFlag = {
     flagId: "flag-abc",
-    flaggedStudent: { id: "user-2", name: null, removed: true, suspended: false },
+    flaggedStudent: {
+      id: "user-2",
+      name: null,
+      removed: true,
+      suspended: false,
+    },
   };
 
   it("Remove button is visible and enabled for an active Student", () => {
     render(
       <RemoveActionView
         flag={activeFlag}
-        onRemoveClick={vi.fn()}
         onConfirm={vi.fn()}
         onDismiss={vi.fn()}
-      />,
+        onRemoveClick={vi.fn()}
+      />
     );
     const btn = screen.getByTestId("btn-remove");
     expect(btn).toBeInTheDocument();
@@ -560,10 +739,10 @@ describe("#107 — Permanent remove action with confirmation step", () => {
     render(
       <RemoveActionView
         flag={removedFlag}
-        onRemoveClick={vi.fn()}
         onConfirm={vi.fn()}
         onDismiss={vi.fn()}
-      />,
+        onRemoveClick={vi.fn()}
+      />
     );
     expect(screen.queryByTestId("btn-remove")).not.toBeInTheDocument();
   });
@@ -572,11 +751,11 @@ describe("#107 — Permanent remove action with confirmation step", () => {
     render(
       <RemoveActionView
         flag={activeFlag}
-        showConfirm={true}
-        onRemoveClick={vi.fn()}
         onConfirm={vi.fn()}
         onDismiss={vi.fn()}
-      />,
+        onRemoveClick={vi.fn()}
+        showConfirm={true}
+      />
     );
     const dialog = screen.getByTestId("confirm-dialog");
     expect(dialog).toBeInTheDocument();
@@ -590,12 +769,12 @@ describe("#107 — Permanent remove action with confirmation step", () => {
     render(
       <RemoveActionView
         flag={activeFlag}
-        removePending={true}
-        showConfirm={false}
-        onRemoveClick={vi.fn()}
         onConfirm={onConfirm}
         onDismiss={vi.fn()}
-      />,
+        onRemoveClick={vi.fn()}
+        removePending={true}
+        showConfirm={false}
+      />
     );
     const btn = screen.getByTestId("btn-remove");
     expect(btn).toBeDisabled();
@@ -608,11 +787,11 @@ describe("#107 — Permanent remove action with confirmation step", () => {
     render(
       <RemoveActionView
         flag={activeFlag}
-        showConfirm={true}
-        onRemoveClick={vi.fn()}
         onConfirm={onConfirm}
         onDismiss={onDismiss}
-      />,
+        onRemoveClick={vi.fn()}
+        showConfirm={true}
+      />
     );
     fireEvent.click(screen.getByTestId("btn-dismiss-remove"));
     expect(onDismiss).toHaveBeenCalledOnce();
@@ -623,14 +802,14 @@ describe("#107 — Permanent remove action with confirmation step", () => {
     render(
       <RemoveActionView
         flag={activeFlag}
-        removeSuccess={true}
-        onRemoveClick={vi.fn()}
         onConfirm={vi.fn()}
         onDismiss={vi.fn()}
-      />,
+        onRemoveClick={vi.fn()}
+        removeSuccess={true}
+      />
     );
     expect(screen.getByTestId("remove-success")).toHaveTextContent(
-      "Student permanently removed. The flag has been resolved.",
+      "Student permanently removed. The flag has been resolved."
     );
     expect(screen.queryByTestId("btn-remove")).not.toBeInTheDocument();
   });

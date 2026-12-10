@@ -12,13 +12,31 @@
  *   - A visible "last updated" date
  */
 import { render, screen, within } from "@testing-library/react";
-import { describe, it, expect, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { PrivacyPage } from "@/routes/privacy";
+
+const PRIVACY_STATEMENT_RE = /privacy statement/iu;
+const WHO_IS_RESPONSIBLE_RE = /who is responsible/iu;
+const THE_CONTROLLER_OF_YOUR_PERSONAL_RE =
+  /the controller of your personal data is/iu;
+const V_J_O_C_RE = /V\.J\.O\.C\./u;
+const NATURAL_PERSON_BASED_IN_THE_RE =
+  /natural\s+person based in the Netherlands/iu;
+const HELLO_SIPANDSPEAK_NL_RE = /hello@sipandspeak\.nl/iu;
+const PERFORMANCE_OF_A_CONTRACT_RE = /performance of a contract/iu;
+const ARTICLE_6_1_B_RE = /Article 6\(1\)\(b\)/iu;
+const WE_KEEP_YOUR_DATA_FOR_RE =
+  /we keep your data for as long as your account exists/iu;
+const DELETE_YOUR_ACCOUNT_RE = /delete your account/iu;
+const RIGHT_TO_ACCESS_CORRECT_DELETE_RE =
+  /right to access, correct, delete, restrict,\s+or object/iu;
+const DATA_PORTABILITY_RE = /data\s+portability/iu;
+const AUTORITEIT_PERSOONSGEGEVENS_RE = /autoriteit persoonsgegevens/iu;
+const LAST_UPDATED_25_JUNE_2026_RE = /last updated 25 June 2026/iu;
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => () => null,
 }));
-
-import { PrivacyPage } from "@/routes/privacy";
 
 describe("#459 — privacy statement core content", () => {
   it("uses a single top-level heading for the statement", () => {
@@ -26,29 +44,25 @@ describe("#459 — privacy statement core content", () => {
 
     const headings = screen.getAllByRole("heading", { level: 1 });
     expect(headings).toHaveLength(1);
-    expect(headings[0]).toHaveTextContent(/privacy statement/i);
+    expect(headings[0]).toHaveTextContent(PRIVACY_STATEMENT_RE);
   });
 
   it("names a natural-person controller in the Netherlands and never leaves it blank", () => {
     render(<PrivacyPage />);
 
-    expect(screen.getByText(/who is responsible/i)).toBeInTheDocument();
-    const controller = screen.getByText(
-      /the controller of your personal data is/i,
-    );
+    expect(screen.getByText(WHO_IS_RESPONSIBLE_RE)).toBeInTheDocument();
+    const controller = screen.getByText(THE_CONTROLLER_OF_YOUR_PERSONAL_RE);
     // The controller field is an invariant: it must carry an identifier and
     // state the natural person is based in the Netherlands.
-    expect(controller).toHaveTextContent(/V\.J\.O\.C\./);
-    expect(controller).toHaveTextContent(
-      /natural\s+person based in the Netherlands/i,
-    );
+    expect(controller).toHaveTextContent(V_J_O_C_RE);
+    expect(controller).toHaveTextContent(NATURAL_PERSON_BASED_IN_THE_RE);
   });
 
   it("offers a working contact for data questions and rights requests", () => {
     render(<PrivacyPage />);
 
     const links = screen.getAllByRole("link", {
-      name: /hello@sipandspeak\.nl/i,
+      name: HELLO_SIPANDSPEAK_NL_RE,
     });
     expect(links.length).toBeGreaterThanOrEqual(1);
     for (const link of links) {
@@ -69,19 +83,17 @@ describe("#459 — privacy statement core content", () => {
   it("states the legal basis is performance of a contract (GDPR Art. 6(1)(b))", () => {
     render(<PrivacyPage />);
 
-    expect(screen.getByText(/performance of a contract/i)).toBeInTheDocument();
-    expect(screen.getByText(/Article 6\(1\)\(b\)/i)).toBeInTheDocument();
+    expect(screen.getByText(PERFORMANCE_OF_A_CONTRACT_RE)).toBeInTheDocument();
+    expect(screen.getByText(ARTICLE_6_1_B_RE)).toBeInTheDocument();
   });
 
   it("explains retention and links to delete the account", () => {
     render(<PrivacyPage />);
 
-    expect(
-      screen.getByText(/we keep your data for as long as your account exists/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(WE_KEEP_YOUR_DATA_FOR_RE)).toBeInTheDocument();
 
     const deleteLink = within(screen.getByRole("main")).getByRole("link", {
-      name: /delete your account/i,
+      name: DELETE_YOUR_ACCOUNT_RE,
     });
     expect(deleteLink).toHaveAttribute("href", "/delete-account");
   });
@@ -90,24 +102,22 @@ describe("#459 — privacy statement core content", () => {
     render(<PrivacyPage />);
 
     expect(
-      screen.getByText(
-        /right to access, correct, delete, restrict,\s+or object/i,
-      ),
+      screen.getByText(RIGHT_TO_ACCESS_CORRECT_DELETE_RE)
     ).toBeInTheDocument();
-    expect(screen.getByText(/data\s+portability/i)).toBeInTheDocument();
+    expect(screen.getByText(DATA_PORTABILITY_RE)).toBeInTheDocument();
 
     const apLink = screen.getByRole("link", {
-      name: /autoriteit persoonsgegevens/i,
+      name: AUTORITEIT_PERSOONSGEGEVENS_RE,
     });
     expect(apLink).toHaveAttribute(
       "href",
-      "https://autoriteitpersoonsgegevens.nl",
+      "https://autoriteitpersoonsgegevens.nl"
     );
   });
 
   it("shows a visible 'last updated' date", () => {
     render(<PrivacyPage />);
 
-    expect(screen.getByText(/last updated 25 June 2026/i)).toBeInTheDocument();
+    expect(screen.getByText(LAST_UPDATED_25_JUNE_2026_RE)).toBeInTheDocument();
   });
 });

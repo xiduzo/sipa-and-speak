@@ -3,6 +3,7 @@ import { Input } from "@sip-and-speak/ui/components/input";
 import { Label } from "@sip-and-speak/ui/components/label";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -21,12 +22,12 @@ export const Route = createFileRoute("/admin/locations")({
   },
 });
 
-type Venue = {
-  id: string;
-  name: string;
+interface Venue {
   description: string | null;
+  id: string;
   isActive: boolean;
-};
+  name: string;
+}
 
 type FormMode = { type: "add" } | { type: "edit"; venue: Venue } | null;
 
@@ -48,7 +49,7 @@ function LocationForm({
 
   const [name, setName] = useState(initialVenue?.name ?? "");
   const [description, setDescription] = useState(
-    initialVenue?.description ?? "",
+    initialVenue?.description ?? ""
   );
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
@@ -69,7 +70,7 @@ function LocationForm({
           toast.error(err.message);
         }
       },
-    }),
+    })
   );
 
   const updateMutation = useMutation(
@@ -86,7 +87,7 @@ function LocationForm({
           toast.error(err.message);
         }
       },
-    }),
+    })
   );
 
   const isPending = createMutation.isPending || updateMutation.isPending;
@@ -121,7 +122,9 @@ function LocationForm({
         lng < -180 ||
         lng > 180
       ) {
-        setCoordError("Enter a valid latitude (-90..90) and longitude (-180..180)");
+        setCoordError(
+          "Enter a valid latitude (-90..90) and longitude (-180..180)"
+        );
         return;
       }
       createMutation.mutate({
@@ -134,107 +137,107 @@ function LocationForm({
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <div className="bg-card border border-border rounded-2xl p-6 w-full max-w-md shadow-xl">
-        <h2 className="text-foreground text-xl font-semibold mb-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+      <div className="bg-card border-border w-full max-w-md rounded-2xl border p-6 shadow-xl">
+        <h2 className="text-foreground mb-4 text-xl font-semibold">
           {mode?.type === "edit" ? "Edit location" : "Add location"}
         </h2>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
           <div className="flex flex-col gap-1">
             <Label htmlFor="loc-name">Name</Label>
             <Input
-              id="loc-name"
               data-testid="location-name-input"
-              value={name}
+              disabled={isPending}
+              id="loc-name"
               onChange={(e) => {
                 setName(e.target.value);
                 setNameError(null);
               }}
               placeholder="e.g. Metaforum Cantine"
-              disabled={isPending}
+              value={name}
             />
-            {nameError && (
+            {nameError ? (
               <p
-                data-testid="location-name-error"
                 className="text-destructive text-sm"
+                data-testid="location-name-error"
               >
                 {nameError}
               </p>
-            )}
+            ) : null}
           </div>
 
           <div className="flex flex-col gap-1">
             <Label htmlFor="loc-desc">Description (optional)</Label>
             <Input
-              id="loc-desc"
               data-testid="location-description-input"
-              value={description}
+              disabled={isPending}
+              id="loc-desc"
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Short description of the location"
-              disabled={isPending}
+              value={description}
             />
           </div>
 
           {mode?.type !== "edit" && (
             <div className="flex flex-col gap-1">
               <div className="flex gap-2">
-                <div className="flex flex-col gap-1 flex-1">
+                <div className="flex flex-1 flex-col gap-1">
                   <Label htmlFor="loc-lat">Latitude</Label>
                   <Input
-                    id="loc-lat"
                     data-testid="location-latitude-input"
-                    type="number"
-                    step="any"
-                    value={latitude}
+                    disabled={isPending}
+                    id="loc-lat"
                     onChange={(e) => {
                       setLatitude(e.target.value);
                       setCoordError(null);
                     }}
                     placeholder="51.4483"
-                    disabled={isPending}
+                    step="any"
+                    type="number"
+                    value={latitude}
                   />
                 </div>
-                <div className="flex flex-col gap-1 flex-1">
+                <div className="flex flex-1 flex-col gap-1">
                   <Label htmlFor="loc-lng">Longitude</Label>
                   <Input
-                    id="loc-lng"
                     data-testid="location-longitude-input"
-                    type="number"
-                    step="any"
-                    value={longitude}
+                    disabled={isPending}
+                    id="loc-lng"
                     onChange={(e) => {
                       setLongitude(e.target.value);
                       setCoordError(null);
                     }}
                     placeholder="5.4903"
-                    disabled={isPending}
+                    step="any"
+                    type="number"
+                    value={longitude}
                   />
                 </div>
               </div>
-              {coordError && (
+              {coordError ? (
                 <p
-                  data-testid="location-coord-error"
                   className="text-destructive text-sm"
+                  data-testid="location-coord-error"
                 >
                   {coordError}
                 </p>
-              )}
+              ) : null}
             </div>
           )}
 
-          <div className="flex gap-2 justify-end mt-2">
+          <div className="mt-2 flex justify-end gap-2">
             <Button
+              disabled={isPending}
+              onClick={onClose}
               type="button"
               variant="outline"
-              onClick={onClose}
-              disabled={isPending}
             >
               Cancel
             </Button>
             <Button
-              type="submit"
               data-testid="location-submit-btn"
               disabled={isPending}
+              type="submit"
             >
               {mode?.type === "edit" ? "Save changes" : "Add location"}
             </Button>
@@ -254,7 +257,7 @@ function DeactivateDialog({
 }) {
   const invalidate = useVenueListInvalidation();
   const warningsQuery = useQuery(
-    trpc.adminVenue.deactivateWarnings.queryOptions({ id: venue.id }),
+    trpc.adminVenue.deactivateWarnings.queryOptions({ id: venue.id })
   );
 
   const deactivateMutation = useMutation(
@@ -268,58 +271,58 @@ function DeactivateDialog({
         toast.error(err.message);
         onClose();
       },
-    }),
+    })
   );
 
   const warnings = warningsQuery.data;
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <div className="bg-card border border-border rounded-2xl p-6 w-full max-w-md shadow-xl">
-        <h2 className="text-foreground text-xl font-semibold mb-2">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+      <div className="bg-card border-border w-full max-w-md rounded-2xl border p-6 shadow-xl">
+        <h2 className="text-foreground mb-2 text-xl font-semibold">
           Deactivate location?
         </h2>
         <p className="text-muted-foreground mb-4">
           "{venue.name}" will be hidden from the meetup proposal picker.
         </p>
 
-        {warningsQuery.isPending ? (
+        {warningsQuery.status === "pending" ? (
           <div className="flex items-center justify-center py-4">
-            <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
+            <div className="border-primary h-6 w-6 animate-spin rounded-full border-b-2" />
           </div>
         ) : (
           <>
-            {warnings?.hasPendingProposals && (
+            {warnings?.hasPendingProposals ? (
               <div
+                className="mb-3 rounded-xl border border-amber-500/20 bg-amber-500/10 p-3 text-sm text-amber-600"
                 data-testid="pending-proposals-warning"
-                className="bg-amber-500/10 border border-amber-500/20 text-amber-600 text-sm rounded-xl p-3 mb-3"
               >
                 This location has unconfirmed meetup proposals. They will not be
                 automatically cancelled, but students won't be able to select
                 this location for new proposals.
               </div>
-            )}
-            {warnings?.isLastActive && (
+            ) : null}
+            {warnings?.isLastActive ? (
               <div
+                className="bg-destructive/10 border-destructive/20 text-destructive mb-3 rounded-xl border p-3 text-sm"
                 data-testid="last-active-warning"
-                className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-xl p-3 mb-3"
               >
                 This is the last active location. After deactivation, students
                 will be unable to create new meetup proposals.
               </div>
-            )}
+            ) : null}
           </>
         )}
 
-        <div className="flex gap-2 justify-end mt-4">
-          <Button variant="outline" onClick={onClose}>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button onClick={onClose} variant="outline">
             Cancel
           </Button>
           <Button
-            variant="destructive"
             data-testid="confirm-deactivate-btn"
             disabled={deactivateMutation.isPending}
             onClick={() => deactivateMutation.mutate({ id: venue.id })}
+            variant="destructive"
           >
             Deactivate
           </Button>
@@ -346,68 +349,68 @@ function LocationRow({
         invalidate();
       },
       onError: (err) => toast.error(err.message),
-    }),
+    })
   );
 
   return (
     <>
       <div
+        className="bg-card border-border flex items-start justify-between gap-4 rounded-2xl border p-4"
         data-testid="location-row"
-        className="flex items-start justify-between gap-4 bg-card border border-border rounded-2xl p-4"
       >
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
+        <div className="min-w-0 flex-1">
+          <div className="mb-1 flex items-center gap-2">
             <span
+              className="text-foreground truncate font-semibold"
               data-testid="location-name"
-              className="text-foreground font-semibold truncate"
             >
               {venue.name}
             </span>
             <span
-              data-testid="location-status"
-              className={`text-xs px-2 py-0.5 rounded-full ${
+              className={`rounded-full px-2 py-0.5 text-xs ${
                 venue.isActive
                   ? "bg-green-500/10 text-green-600"
                   : "bg-muted text-muted-foreground"
               }`}
+              data-testid="location-status"
             >
               {venue.isActive ? "Active" : "Inactive"}
             </span>
           </div>
-          {venue.description && (
+          {venue.description ? (
             <p
-              data-testid="location-description"
               className="text-muted-foreground text-sm"
+              data-testid="location-description"
             >
               {venue.description}
             </p>
-          )}
+          ) : null}
         </div>
-        <div className="flex gap-2 shrink-0">
+        <div className="flex shrink-0 gap-2">
           <Button
-            variant="outline"
-            size="sm"
             data-testid="location-edit-btn"
             onClick={() => onEdit(venue)}
+            size="sm"
+            variant="outline"
           >
             Edit
           </Button>
           {venue.isActive ? (
             <Button
-              variant="outline"
-              size="sm"
               data-testid="location-deactivate-btn"
               onClick={() => setShowDeactivateDialog(true)}
+              size="sm"
+              variant="outline"
             >
               Deactivate
             </Button>
           ) : (
             <Button
-              variant="outline"
-              size="sm"
               data-testid="location-reactivate-btn"
               disabled={reactivateMutation.isPending}
               onClick={() => reactivateMutation.mutate({ id: venue.id })}
+              size="sm"
+              variant="outline"
             >
               Reactivate
             </Button>
@@ -415,12 +418,12 @@ function LocationRow({
         </div>
       </div>
 
-      {showDeactivateDialog && (
+      {showDeactivateDialog ? (
         <DeactivateDialog
-          venue={venue}
           onClose={() => setShowDeactivateDialog(false)}
+          venue={venue}
         />
-      )}
+      ) : null}
     </>
   );
 }
@@ -433,9 +436,6 @@ function RouteComponent() {
   return (
     <div className="mx-auto max-w-3xl p-6 sm:p-8">
       <PageHeader
-        eyebrow="back of house"
-        title="Location catalog"
-        description="Create, edit, and deactivate the venues where meetups happen."
         action={
           <Button
             data-testid="add-location-btn"
@@ -444,34 +444,58 @@ function RouteComponent() {
             Add location
           </Button>
         }
+        description="Create, edit, and deactivate the venues where meetups happen."
+        eyebrow="back of house"
+        title="Location catalog"
       />
 
-      {venuesQuery.isPending ? (
-        <div className="flex items-center justify-center py-16">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-        </div>
-      ) : venues.length === 0 ? (
-        <p
-          data-testid="empty-locations"
-          className="text-muted-foreground text-center py-16"
-        >
-          No locations yet. Add the first one.
-        </p>
-      ) : (
-        <div data-testid="locations-list" className="flex flex-col gap-3">
+      <LocationsListState
+        isEmpty={venues.length === 0}
+        isPending={venuesQuery.isPending}
+      >
+        <div className="flex flex-col gap-3" data-testid="locations-list">
           {venues.map((v) => (
             <LocationRow
               key={v.id}
-              venue={v}
               onEdit={(venue) => setFormMode({ type: "edit", venue })}
+              venue={v}
             />
           ))}
         </div>
-      )}
+      </LocationsListState>
 
-      {formMode && (
+      {formMode ? (
         <LocationForm mode={formMode} onClose={() => setFormMode(null)} />
-      )}
+      ) : null}
     </div>
   );
+}
+
+function LocationsListState({
+  isPending,
+  isEmpty,
+  children,
+}: {
+  isPending: boolean;
+  isEmpty: boolean;
+  children: ReactNode;
+}) {
+  if (isPending) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <div className="border-primary h-8 w-8 animate-spin rounded-full border-b-2" />
+      </div>
+    );
+  }
+  if (isEmpty) {
+    return (
+      <p
+        className="text-muted-foreground py-16 text-center"
+        data-testid="empty-locations"
+      >
+        No locations yet. Add the first one.
+      </p>
+    );
+  }
+  return children;
 }

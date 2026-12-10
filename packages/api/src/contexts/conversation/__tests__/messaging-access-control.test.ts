@@ -7,24 +7,32 @@
  *   - Participant in an open conversation is allowed
  *   - Non-existent conversation returns CONVERSATION_NOT_FOUND
  */
-import { describe, it, expect } from "bun:test";
+import { describe, expect, it } from "bun:test";
 
 import { checkConversationAccess } from "../messaging-utils";
 
 const openConv = { user1Id: "alice", user2Id: "bob", status: "open" as const };
-const suspendedConv = { user1Id: "alice", user2Id: "bob", status: "suspended" as const };
+const suspendedConv = {
+  user1Id: "alice",
+  user2Id: "bob",
+  status: "suspended" as const,
+};
 
 describe("#146 — checkConversationAccess", () => {
   it("rejects a non-participant with NOT_A_PARTICIPANT", () => {
     const result = checkConversationAccess(openConv, "charlie");
     expect(result.allowed).toBe(false);
-    if (!result.allowed) expect(result.error).toBe("NOT_A_PARTICIPANT");
+    if (!result.allowed) {
+      expect(result.error).toBe("NOT_A_PARTICIPANT");
+    }
   });
 
   it("rejects a participant in a suspended conversation with CONVERSATION_NOT_OPEN", () => {
     const result = checkConversationAccess(suspendedConv, "alice");
     expect(result.allowed).toBe(false);
-    if (!result.allowed) expect(result.error).toBe("CONVERSATION_NOT_OPEN");
+    if (!result.allowed) {
+      expect(result.error).toBe("CONVERSATION_NOT_OPEN");
+    }
   });
 
   it("allows user1 to send in an open conversation", () => {
@@ -40,6 +48,8 @@ describe("#146 — checkConversationAccess", () => {
   it("returns CONVERSATION_NOT_FOUND when conversation does not exist", () => {
     const result = checkConversationAccess(undefined, "alice");
     expect(result.allowed).toBe(false);
-    if (!result.allowed) expect(result.error).toBe("CONVERSATION_NOT_FOUND");
+    if (!result.allowed) {
+      expect(result.error).toBe("CONVERSATION_NOT_FOUND");
+    }
   });
 });

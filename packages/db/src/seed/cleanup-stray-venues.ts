@@ -36,16 +36,22 @@ async function cleanupStrayVenues() {
   const deletable: string[] = [];
   let inUse = 0;
 
-  for (const v of strays) {
-    const referencing = await db
-      .select({ id: meetup.id })
-      .from(meetup)
-      .where(eq(meetup.venueId, v.id))
-      .limit(1);
+  // Read-only reference checks — run concurrently, then report in order.
+  const usage = await Promise.all(
+    strays.map(async (v) => {
+      const referencing = await db
+        .select({ id: meetup.id })
+        .from(meetup)
+        .where(eq(meetup.venueId, v.id))
+        .limit(1);
+      return { v, used: referencing.length > 0 };
+    })
+  );
 
-    if (referencing.length > 0) {
+  for (const { v, used } of usage) {
+    if (used) {
       console.log(`⏭️  "${v.name}" is still used by a meetup — left in place.`);
-      inUse++;
+      inUse += 1;
     } else {
       deletable.push(v.id);
     }
@@ -56,11 +62,13 @@ async function cleanupStrayVenues() {
   }
 
   for (const v of strays) {
-    if (deletable.includes(v.id)) console.log(`🗑️  Deleted "${v.name}".`);
+    if (deletable.includes(v.id)) {
+      console.log(`🗑️  Deleted "${v.name}".`);
+    }
   }
 
   console.log(
-    `Done — ${deletable.length} deleted, ${inUse} left in place (still referenced).`,
+    `Done — ${deletable.length} deleted, ${inUse} left in place (still referenced).`
   );
 }
 

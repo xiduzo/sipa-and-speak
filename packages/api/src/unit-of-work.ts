@@ -1,5 +1,6 @@
-import type { EventEmitter } from "events";
-import { db, type Db } from "@sip-and-speak/db";
+import type { EventEmitter } from "node:events";
+import type { Db } from "@sip-and-speak/db";
+import { db } from "@sip-and-speak/db";
 import { domainEvents } from "./domain-events";
 
 /**
@@ -33,7 +34,7 @@ export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
  * later slot in, without touching any caller.
  */
 export async function commitAndEmit<T>(
-  work: (tx: Tx) => Promise<{ result: T; events: BufferedEvent[] }>,
+  work: (tx: Tx) => Promise<{ result: T; events: BufferedEvent[] }>
 ): Promise<T> {
   const { result, events } = await db.transaction(async (tx) => work(tx));
 

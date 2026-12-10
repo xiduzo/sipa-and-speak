@@ -17,8 +17,16 @@
  * Edge: profile query errors → fallback, not a false empty state.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
-import React from "react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
+import type React from "react";
+import ConversationStartersScreen from "../app/(tabs)/conversation-starters";
+
+const ADD_A_LANGUAGE_RE = /add a language/iu;
 
 const mockPush = jest.fn();
 
@@ -63,9 +71,6 @@ jest.mock("@/utils/trpc", () => ({
   },
 }));
 
-// eslint-disable-next-line import/first
-import ConversationStartersScreen from "../app/(tabs)/conversation-starters";
-
 const ENTRY_POINT_TEST_ID = "conversation-starters-entry-point";
 const EMPTY_TEST_ID = "conversation-starters-empty";
 const LOADING_TEST_ID = "conversation-starters-loading";
@@ -77,12 +82,12 @@ function renderScreen() {
   return render(
     <QueryClientProvider client={client}>
       <ConversationStartersScreen />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
 }
 
 const profileWith = (
-  languages: { language: string; type: "spoken" | "learning" }[],
+  languages: { language: string; type: "spoken" | "learning" }[]
 ) => ({
   identity: { name: "Anna", surname: "de Vries", image: null, email: "a@b.nl" },
   profile: null,
@@ -107,7 +112,7 @@ describe("#381 — Gate Conversation Starters on profile languages", () => {
       });
 
       // Empty state explains that languages must be added.
-      expect(screen.getByText(/add a language/i)).toBeTruthy();
+      expect(screen.getByText(ADD_A_LANGUAGE_RE)).toBeTruthy();
       // Entry point is NOT rendered while there are no languages.
       expect(screen.queryByTestId(ENTRY_POINT_TEST_ID)).toBeNull();
 
@@ -120,7 +125,7 @@ describe("#381 — Gate Conversation Starters on profile languages", () => {
   describe("Scenario: Buddy with at least one language reaches the cards entry point", () => {
     it("renders the entry point for a spoken language", async () => {
       mockGetMyProfile.mockResolvedValue(
-        profileWith([{ language: "es", type: "spoken" }]),
+        profileWith([{ language: "es", type: "spoken" }])
       );
 
       renderScreen();
@@ -133,7 +138,7 @@ describe("#381 — Gate Conversation Starters on profile languages", () => {
 
     it("renders the entry point for a learning-only language", async () => {
       mockGetMyProfile.mockResolvedValue(
-        profileWith([{ language: "fr", type: "learning" }]),
+        profileWith([{ language: "fr", type: "learning" }])
       );
 
       renderScreen();
@@ -146,9 +151,9 @@ describe("#381 — Gate Conversation Starters on profile languages", () => {
   });
 
   describe("Scenario: Profile is still loading", () => {
-    it("shows the loading state, not the empty state", async () => {
+    it("shows the loading state, not the empty state", () => {
       // A promise that never resolves keeps the query pending.
-      mockGetMyProfile.mockReturnValue(new Promise(() => {}));
+      mockGetMyProfile.mockReturnValue(new Promise(() => undefined));
 
       renderScreen();
 

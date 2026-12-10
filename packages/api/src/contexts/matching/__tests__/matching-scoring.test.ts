@@ -6,35 +6,42 @@
  *   - computeLanguageScore: bidirectional complementarity
  *   - scoreCandidates: end-to-end scoring and filtering
  */
-import { describe, it, expect } from "bun:test";
-
-import {
-  computeLanguageScore,
-  scoreCandidates,
-  type CandidateProfile,
-} from "../matching-utils";
+import { describe, expect, it } from "bun:test";
+import { must } from "../../../lib/must";
+import type { CandidateProfile } from "../matching-utils";
+import { computeLanguageScore, scoreCandidates } from "../matching-utils";
 
 // ── computeLanguageScore ──────────────────────────────────────────────────────
 
 describe("computeLanguageScore", () => {
   it("returns 1.0 when both directions match (mutual teach/learn)", () => {
-    expect(computeLanguageScore(["Dutch"], ["English"], ["English"], ["Dutch"])).toBe(1.0);
+    expect(
+      computeLanguageScore(["Dutch"], ["English"], ["English"], ["Dutch"])
+    ).toBe(1.0);
   });
 
   it("returns 1.0 when both want to practice a shared learning language", () => {
-    expect(computeLanguageScore(["Dutch"], ["English"], ["French"], ["English"])).toBe(1.0);
+    expect(
+      computeLanguageScore(["Dutch"], ["English"], ["French"], ["English"])
+    ).toBe(1.0);
   });
 
   it("returns 0 when only partner speaks what user learns (one-directional)", () => {
-    expect(computeLanguageScore(["Dutch"], ["English"], ["English"], ["French"])).toBe(0);
+    expect(
+      computeLanguageScore(["Dutch"], ["English"], ["English"], ["French"])
+    ).toBe(0);
   });
 
   it("returns 0 when only partner learns what user speaks (one-directional)", () => {
-    expect(computeLanguageScore(["Dutch"], ["French"], ["English"], ["Dutch"])).toBe(0);
+    expect(
+      computeLanguageScore(["Dutch"], ["French"], ["English"], ["Dutch"])
+    ).toBe(0);
   });
 
   it("returns 0 when there is no complementarity", () => {
-    expect(computeLanguageScore(["Dutch"], ["French"], ["English"], ["Spanish"])).toBe(0);
+    expect(
+      computeLanguageScore(["Dutch"], ["French"], ["English"], ["Spanish"])
+    ).toBe(0);
   });
 
   it("returns 0 when all arrays are empty", () => {
@@ -47,15 +54,17 @@ describe("computeLanguageScore", () => {
         ["Dutch", "German"],
         ["English", "French"],
         ["French", "Spanish"],
-        ["Dutch"],
-      ),
+        ["Dutch"]
+      )
     ).toBe(1.0);
   });
 });
 
 // ── scoreCandidates ───────────────────────────────────────────────────────────
 
-function makeCandidate(overrides: Partial<CandidateProfile> = {}): CandidateProfile {
+function makeCandidate(
+  overrides: Partial<CandidateProfile> = {}
+): CandidateProfile {
   return {
     userId: "candidate-1",
     name: "Test User",
@@ -83,7 +92,7 @@ describe("scoreCandidates", () => {
   it("returns candidate with score 1 on language match", () => {
     const result = scoreCandidates(ME, [makeCandidate()]);
     expect(result).toHaveLength(1);
-    expect(result[0]!.score).toBe(1);
+    expect(must(result[0]).score).toBe(1);
   });
 
   it("excludes candidates who don't speak the filter language", () => {
@@ -96,9 +105,11 @@ describe("scoreCandidates", () => {
       spokenLanguages: [{ language: "English", proficiency: "C1" }],
     });
 
-    const result = scoreCandidates(ME, [dutch, english], { language: "English" });
+    const result = scoreCandidates(ME, [dutch, english], {
+      language: "English",
+    });
     expect(result).toHaveLength(1);
-    expect(result[0]!.userId).toBe("english-speaker");
+    expect(must(result[0]).userId).toBe("english-speaker");
   });
 
   it("excludes candidate with no language complementarity", () => {
@@ -121,7 +132,7 @@ describe("scoreCandidates", () => {
 
     const result = scoreCandidates(ME, [sharedLearner]);
     expect(result).toHaveLength(1);
-    expect(result[0]!.userId).toBe("shared-learner");
+    expect(must(result[0]).userId).toBe("shared-learner");
   });
 
   it("excludes candidate with only one-directional language benefit", () => {

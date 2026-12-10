@@ -10,9 +10,13 @@
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
-import React from "react";
+import type React from "react";
 import { Alert } from "react-native";
-
+import {
+  useProposeFlow,
+  useRescheduleFlow,
+  useRespondFlow,
+} from "@/hooks/use-meetup-flow";
 import { toIsoDate } from "@/lib/dates";
 import { timeFromDate } from "@/utils/meetup-flow";
 
@@ -39,7 +43,10 @@ const sampleVenues = [
 // so every mock value MUST be read *lazily* — inside the returned arrows, which run
 // at query/mutate time once the consts exist. Capturing a const eagerly (e.g.
 // `mutationFn: mockAccept`) would freeze it at its still-`undefined` hoist-time value.
-type MutOpts = { onSuccess?: () => void; onError?: (e: Error) => void };
+interface MutOpts {
+  onError?: (e: Error) => void;
+  onSuccess?: () => void;
+}
 const mut = (fn: () => jest.Mock) => ({
   mutationOptions: (opts?: MutOpts) => ({
     mutationFn: (vars: unknown) => fn()(vars),
@@ -48,7 +55,10 @@ const mut = (fn: () => jest.Mock) => ({
   }),
 });
 const q = (key: string, get: () => unknown) => ({
-  queryOptions: (..._args: unknown[]) => ({ queryKey: [key], queryFn: async () => get() }),
+  queryOptions: (..._args: unknown[]) => ({
+    queryKey: [key],
+    queryFn: async () => get(),
+  }),
 });
 
 jest.mock("@/utils/trpc", () => ({
@@ -76,17 +86,23 @@ jest.mock("@/utils/trpc", () => ({
   queryClient: { invalidateQueries: (...a: unknown[]) => mockInvalidate(...a) },
 }));
 
-// ── Import after mocks ──────────────────────────────────────────────────────
-// eslint-disable-next-line import/first
-import { useProposeFlow, useRespondFlow, useRescheduleFlow } from "@/hooks/use-meetup-flow";
-
 const mockAlert = jest.fn();
 
+let wrapperClient: QueryClient;
+
+function QueryWrapper({ children }: { children: React.ReactNode }) {
+  return (
+    <QueryClientProvider client={wrapperClient}>{children}</QueryClientProvider>
+  );
+}
+
+// Fresh QueryClient per render. Each test renders a single hook, so the
+// module-level client is never shared between live renders.
 function createWrapper() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return function Wrapper({ children }: { children: React.ReactNode }) {
-    return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  };
+  wrapperClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return QueryWrapper;
 }
 
 const defaultProposal = {
@@ -98,7 +114,10 @@ const defaultProposal = {
   venue: { id: "venue-1", name: "Atlas" },
 };
 
-type AlertButton = { text?: string; onPress?: () => void };
+interface AlertButton {
+  onPress?: () => void;
+  text?: string;
+}
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -109,10 +128,16 @@ beforeEach(() => {
 // ── propose flow ────────────────────────────────────────────────────────────
 
 describe("useProposeFlow", () => {
-  const baseArgs = { partnerId: "partner-1", partnerName: "Alice", onDismiss: () => {} };
+  const baseArgs = {
+    partnerId: "partner-1",
+    partnerName: "Alice",
+    onDismiss: () => undefined,
+  };
 
   it("blocks submit and surfaces an error when no venue is picked", () => {
-    const { result } = renderHook(() => useProposeFlow(baseArgs), { wrapper: createWrapper() });
+    const { result } = renderHook(() => useProposeFlow(baseArgs), {
+      wrapper: createWrapper(),
+    });
     act(() => result.current.submit());
     expect(result.current.error).toBe("Please pick a venue");
     expect(mockPropose).not.toHaveBeenCalled();
@@ -122,11 +147,12 @@ describe("useProposeFlow", () => {
     const onDismiss = jest.fn();
     const { result } = renderHook(
       () => useProposeFlow({ ...baseArgs, onDismiss }),
-      { wrapper: createWrapper() },
+      { wrapper: createWrapper() }
     );
     act(() => result.current.selectVenue("venue-1"));
-    await act(async () => {
+    await act(() => {
       result.current.submit();
+      return Promise.resolve();
     });
 
     await waitFor(() => expect(mockPropose).toHaveBeenCalledTimes(1));
@@ -145,7 +171,9 @@ describe("useProposeFlow", () => {
   });
 
   it("errors in custom mode when no date/time is entered", () => {
-    const { result } = renderHook(() => useProposeFlow(baseArgs), { wrapper: createWrapper() });
+    const { result } = renderHook(() => useProposeFlow(baseArgs), {
+      wrapper: createWrapper(),
+    });
     act(() => result.current.toggleCustomMode());
     act(() => result.current.selectVenue("venue-1"));
     act(() => result.current.submit());
@@ -158,7 +186,9 @@ describe("useProposeFlow", () => {
 
 describe("useRespondFlow", () => {
   async function renderRespond(onDismiss = jest.fn()) {
-    const utils = renderHook(() => useRespondFlow({ onDismiss }), { wrapper: createWrapper() });
+    const utils = renderHook(() => useRespondFlow({ onDismiss }), {
+      wrapper: createWrapper(),
+    });
     await waitFor(() => expect(utils.result.current.hasProposal).toBe(true));
     return utils;
   }
@@ -184,10 +214,13 @@ describe("useRespondFlow", () => {
     mockProposal = { ...defaultProposal };
     const onDismiss = jest.fn();
     const { result } = await renderRespond(onDismiss);
-    await act(async () => {
+    await act(() => {
       result.current.accept();
+      return Promise.resolve();
     });
-    await waitFor(() => expect(mockAccept).toHaveBeenCalledWith({ meetupId: "meetup-1" }));
+    await waitFor(() =>
+      expect(mockAccept).toHaveBeenCalledWith({ meetupId: "meetup-1" })
+    );
     await waitFor(() => expect(result.current.confirmed).not.toBeNull());
     expect(result.current.confirmed?.venueName).toBe("Atlas");
     expect(onDismiss).not.toHaveBeenCalled();
@@ -201,15 +234,22 @@ describe("useRespondFlow", () => {
     act(() => result.current.decline());
     const buttons = mockAlert.mock.calls[0][2] as AlertButton[];
     const declineBtn = buttons.find((b) => b.text === "Decline");
-    await act(async () => {
+    await act(() => {
       declineBtn?.onPress?.();
+      return Promise.resolve();
     });
 
-    await waitFor(() => expect(mockDecline).toHaveBeenCalledWith({ meetupId: "meetup-1" }));
-    await waitFor(() => expect(mockAlert.mock.calls.length).toBeGreaterThanOrEqual(2));
+    await waitFor(() =>
+      expect(mockDecline).toHaveBeenCalledWith({ meetupId: "meetup-1" })
+    );
+    await waitFor(() =>
+      expect(mockAlert.mock.calls.length).toBeGreaterThanOrEqual(2)
+    );
     expect(mockAlert.mock.calls[1][0]).toBe("No match found");
     // Here onDismiss is wired to the alert's OK button (not called directly).
-    const okBtn = (mockAlert.mock.calls[1][2] as AlertButton[]).find((b) => b.text === "OK");
+    const okBtn = (mockAlert.mock.calls[1][2] as AlertButton[]).find(
+      (b) => b.text === "OK"
+    );
     act(() => okBtn?.onPress?.());
     expect(onDismiss).toHaveBeenCalled();
   });
@@ -222,13 +262,16 @@ describe("useRespondFlow", () => {
     act(() => result.current.decline());
     const buttons = mockAlert.mock.calls[0][2] as AlertButton[];
     const declineBtn = buttons.find((b) => b.text === "Decline");
-    await act(async () => {
+    await act(() => {
       declineBtn?.onPress?.();
+      return Promise.resolve();
     });
 
     await waitFor(() => expect(mockDecline).toHaveBeenCalled());
     await waitFor(() =>
-      expect(mockAlert.mock.calls.some((c) => c[0] === "Proposal declined")).toBe(true),
+      expect(
+        mockAlert.mock.calls.some((c) => c[0] === "Proposal declined")
+      ).toBe(true)
     );
     expect(onDismiss).toHaveBeenCalled();
   });
@@ -247,19 +290,25 @@ describe("useRescheduleFlow", () => {
           currentScheduledAt: futureScheduledAt,
           onDismiss,
         }),
-      { wrapper: createWrapper() },
+      { wrapper: createWrapper() }
     );
 
-    await act(async () => {
+    await act(() => {
       result.current.submit();
+      return Promise.resolve();
     });
 
     await waitFor(() => expect(mockReschedule).toHaveBeenCalledTimes(1));
-    const arg = mockReschedule.mock.calls[0][0] as { meetupId: string; venueId: string };
+    const arg = mockReschedule.mock.calls[0][0] as {
+      meetupId: string;
+      venueId: string;
+    };
     expect(arg.meetupId).toBe("m1");
     expect(arg.venueId).toBe("venue-1");
     await waitFor(() =>
-      expect(mockAlert.mock.calls.some((c) => c[0] === "Reschedule proposed")).toBe(true),
+      expect(
+        mockAlert.mock.calls.some((c) => c[0] === "Reschedule proposed")
+      ).toBe(true)
     );
     expect(mockInvalidate).toHaveBeenCalled();
   });
@@ -271,9 +320,9 @@ describe("useRescheduleFlow", () => {
           meetupId: "m1",
           currentVenueId: "",
           currentScheduledAt: futureScheduledAt,
-          onDismiss: () => {},
+          onDismiss: () => undefined,
         }),
-      { wrapper: createWrapper() },
+      { wrapper: createWrapper() }
     );
     act(() => result.current.submit());
     expect(result.current.error).toBe("Please select a location");

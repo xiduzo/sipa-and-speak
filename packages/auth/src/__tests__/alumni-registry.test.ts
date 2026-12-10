@@ -13,13 +13,13 @@ describe("normalizeAlumniEmail", () => {
 
   it("trims surrounding whitespace", () => {
     expect(normalizeAlumniEmail("  a.smith@gmail.com  ")).toBe(
-      "a.smith@gmail.com",
+      "a.smith@gmail.com"
     );
   });
 
   it("lowercases and trims together", () => {
     expect(normalizeAlumniEmail("  M.Van.Den.Berg@GMAIL.com ")).toBe(
-      "m.van.den.berg@gmail.com",
+      "m.van.den.berg@gmail.com"
     );
   });
 

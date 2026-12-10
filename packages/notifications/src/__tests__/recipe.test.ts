@@ -8,20 +8,17 @@
  *     in-memory store's pruned token ids — no DB, drizzle, or fetch mocking.
  */
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
-import {
-  InMemoryDelivery,
-  setDelivery,
-  type DeliveryTicket,
-  type NotificationDelivery,
-} from "../delivery";
+import { must } from "@sip-and-speak/api/lib/must";
+import type { DeliveryTicket, NotificationDelivery } from "../delivery";
+import { setDelivery } from "../delivery";
+import { InMemoryDelivery } from "../in-memory-delivery";
+import { InMemoryTokenStore } from "../in-memory-token-store";
+import type { Recipe, TokenRow } from "../recipe";
 import {
   dispatch,
+  setTokenStore,
   staleTokenIds,
   toDeliveryMessages,
-  InMemoryTokenStore,
-  setTokenStore,
-  type Recipe,
-  type TokenRow,
 } from "../recipe";
 
 // ── toDeliveryMessages (pure) ───────────────────────────────────────────────────
@@ -93,7 +90,10 @@ describe("toDeliveryMessages", () => {
   });
 
   it("returns empty arrays for no recipes", () => {
-    expect(toDeliveryMessages([], new Map())).toEqual({ messages: [], tokenIds: [] });
+    expect(toDeliveryMessages([], new Map())).toEqual({
+      messages: [],
+      tokenIds: [],
+    });
   });
 });
 
@@ -105,7 +105,9 @@ describe("staleTokenIds", () => {
       { status: "ok", id: "ticket-1" },
       { status: "error", details: { error: "DeviceNotRegistered" } },
     ];
-    expect(staleTokenIds(tickets, ["tok-keep", "tok-stale"])).toEqual(["tok-stale"]);
+    expect(staleTokenIds(tickets, ["tok-keep", "tok-stale"])).toEqual([
+      "tok-stale",
+    ]);
   });
 
   it("ignores error tickets that are not DeviceNotRegistered", () => {
@@ -166,18 +168,20 @@ describe("dispatch", () => {
     ]);
 
     expect(delivery.sent).toHaveLength(1);
-    const batch = delivery.sent[0]!;
+    const batch = must(delivery.sent[0]);
     expect(batch.map((m) => m.to)).toEqual([
       "ExponentPushToken[a]",
       "ExponentPushToken[b]",
     ]);
-    expect(batch[0]!.title).toBe("Hello");
+    expect(must(batch[0]).title).toBe("Hello");
     expect(store.removed).toHaveLength(0);
   });
 
   it("prunes tokens the delivery reports as DeviceNotRegistered", async () => {
     store.set("u1", [{ id: "stale-tok", token: "ExponentPushToken[gone]" }]);
-    delivery.setNextTickets([{ status: "error", details: { error: "DeviceNotRegistered" } }]);
+    delivery.setNextTickets([
+      { status: "error", details: { error: "DeviceNotRegistered" } },
+    ]);
 
     await dispatch([{ recipientId: "u1", title: "T", body: "B" }]);
 
@@ -194,14 +198,18 @@ describe("dispatch", () => {
   });
 
   it("swallows delivery errors so callers never see a rejection", async () => {
-    const errorSpy = spyOn(console, "error").mockImplementation(() => undefined);
+    const errorSpy = spyOn(console, "error").mockImplementation(
+      () => undefined
+    );
     const failing: NotificationDelivery = {
       send: () => Promise.reject(new Error("network down")),
     };
     setDelivery(failing);
     store.set("u1", [{ id: "tok-1", token: "ExponentPushToken[a]" }]);
 
-    await expect(dispatch([{ recipientId: "u1", title: "T", body: "B" }])).resolves.toBeUndefined();
+    await expect(
+      dispatch([{ recipientId: "u1", title: "T", body: "B" }])
+    ).resolves.toBeUndefined();
     expect(store.removed).toHaveLength(0);
     expect(errorSpy).toHaveBeenCalled();
 

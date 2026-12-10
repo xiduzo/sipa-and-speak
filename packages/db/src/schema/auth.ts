@@ -1,8 +1,4 @@
-import { relations } from "drizzle-orm";
-import { pgTable, text, timestamp, boolean, index } from "drizzle-orm/pg-core";
-import { languageProfile, userLanguage, userInterest } from "./identity";
-import { meetup } from "./scheduling";
-import { conversation, message, messageReadStatus } from "./conversation";
+import { boolean, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -17,7 +13,9 @@ export const user = pgTable("user", {
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
   // #100 — Trust & Moderation: student participation status
-  studentStatus: text("student_status", { enum: ["active", "suspended", "removed"] })
+  studentStatus: text("student_status", {
+    enum: ["active", "suspended", "removed"],
+  })
     .notNull()
     .default("active"),
   // #447/#446 — Soft-delete marker. When set, the account is considered deleted:
@@ -42,7 +40,7 @@ export const session = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
   },
-  (table) => [index("session_userId_idx").on(table.userId)],
+  (table) => [index("session_userId_idx").on(table.userId)]
 );
 
 export const account = pgTable(
@@ -66,7 +64,7 @@ export const account = pgTable(
       .$onUpdate(() => /* @__PURE__ */ new Date())
       .notNull(),
   },
-  (table) => [index("account_userId_idx").on(table.userId)],
+  (table) => [index("account_userId_idx").on(table.userId)]
 );
 
 export const verification = pgTable(
@@ -82,36 +80,5 @@ export const verification = pgTable(
       .$onUpdate(() => /* @__PURE__ */ new Date())
       .notNull(),
   },
-  (table) => [index("verification_identifier_idx").on(table.identifier)],
+  (table) => [index("verification_identifier_idx").on(table.identifier)]
 );
-
-export const userRelations = relations(user, ({ one, many }) => ({
-  sessions: many(session),
-  accounts: many(account),
-  languageProfile: one(languageProfile, {
-    fields: [user.id],
-    references: [languageProfile.userId],
-  }),
-  languages: many(userLanguage),
-  interests: many(userInterest),
-  proposedMeetups: many(meetup, { relationName: "meetupProposer" }),
-  receivedMeetups: many(meetup, { relationName: "meetupReceiver" }),
-  conversationsAsUser1: many(conversation, { relationName: "conversationUser1" }),
-  conversationsAsUser2: many(conversation, { relationName: "conversationUser2" }),
-  sentMessages: many(message),
-  messageReadStatuses: many(messageReadStatus),
-}));
-
-export const sessionRelations = relations(session, ({ one }) => ({
-  user: one(user, {
-    fields: [session.userId],
-    references: [user.id],
-  }),
-}));
-
-export const accountRelations = relations(account, ({ one }) => ({
-  user: one(user, {
-    fields: [account.userId],
-    references: [user.id],
-  }),
-}));

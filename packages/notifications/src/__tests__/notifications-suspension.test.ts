@@ -14,14 +14,20 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { domainEvents } from "@sip-and-speak/api/domain-events";
-import { InMemoryDelivery, setDelivery } from "../delivery";
-import { InMemoryTokenStore, setTokenStore } from "../recipe";
-import { registerNotificationHandlers } from "../dispatcher";
+import { must } from "@sip-and-speak/api/lib/must";
+import { setDelivery } from "../delivery";
+import {
+  registerNotificationHandlers,
+  settleNotifications,
+} from "../dispatcher";
+import { InMemoryDelivery } from "../in-memory-delivery";
+import { InMemoryTokenStore } from "../in-memory-token-store";
+import { setTokenStore } from "../recipe";
 
 const delivery = new InMemoryDelivery();
 const tokens = new InMemoryTokenStore();
 
-const flush = () => new Promise((r) => setTimeout(r, 10));
+const flush = settleNotifications;
 
 function setup() {
   delivery.reset();
@@ -37,27 +43,48 @@ describe("handleStudentSuspended — proposal cancellation (#102)", () => {
   afterEach(() => domainEvents.removeAllListeners());
 
   it("notifies affected peer when proposal is cancelled", async () => {
-    tokens.set("student-2", [{ id: "peer-tok", token: "ExponentPushToken[peer]" }]);
-    domainEvents.emit("ProposalsCancelledByCascade", { targetId: "student-1", peerIds: ["student-2"] });
+    tokens.set("student-2", [
+      { id: "peer-tok", token: "ExponentPushToken[peer]" },
+    ]);
+    domainEvents.emit("ProposalsCancelledByCascade", {
+      targetId: "student-1",
+      peerIds: ["student-2"],
+    });
     await flush();
-    const batch = delivery.sent.find((b) => b[0]?.title === "Meetup proposal cancelled");
+    const batch = delivery.sent.find(
+      (b) => b[0]?.title === "Meetup proposal cancelled"
+    );
     expect(batch).toBeDefined();
-    expect(batch![0]!.body).toBe("Your meetup proposal has been cancelled.");
+    expect(must(must(batch)[0]).body).toBe(
+      "Your meetup proposal has been cancelled."
+    );
   });
 
   it("notification does not reveal moderation reason", async () => {
-    tokens.set("student-2", [{ id: "peer-tok", token: "ExponentPushToken[peer]" }]);
-    domainEvents.emit("ProposalsCancelledByCascade", { targetId: "student-1", peerIds: ["student-2"] });
+    tokens.set("student-2", [
+      { id: "peer-tok", token: "ExponentPushToken[peer]" },
+    ]);
+    domainEvents.emit("ProposalsCancelledByCascade", {
+      targetId: "student-1",
+      peerIds: ["student-2"],
+    });
     await flush();
-    const batch = delivery.sent.find((b) => b[0]?.title === "Meetup proposal cancelled");
-    expect(batch![0]!.body).not.toContain("suspend");
-    expect(batch![0]!.body).not.toContain("moderation");
+    const batch = delivery.sent.find(
+      (b) => b[0]?.title === "Meetup proposal cancelled"
+    );
+    expect(must(must(batch)[0]).body).not.toContain("suspend");
+    expect(must(must(batch)[0]).body).not.toContain("moderation");
   });
 
   it("does not push proposal-cancelled when peerIds is empty", async () => {
-    domainEvents.emit("ProposalsCancelledByCascade", { targetId: "student-1", peerIds: [] });
+    domainEvents.emit("ProposalsCancelledByCascade", {
+      targetId: "student-1",
+      peerIds: [],
+    });
     await flush();
-    const batch = delivery.sent.find((b) => b[0]?.title === "Meetup proposal cancelled");
+    const batch = delivery.sent.find(
+      (b) => b[0]?.title === "Meetup proposal cancelled"
+    );
     expect(batch).toBeUndefined();
   });
 });
@@ -67,16 +94,30 @@ describe("handleSuspensionLifted — notify Student (#106)", () => {
   afterEach(() => domainEvents.removeAllListeners());
 
   it("notifies Student when suspension is lifted", async () => {
-    tokens.set("student-1", [{ id: "s-tok", token: "ExponentPushToken[student]" }]);
-    domainEvents.emit("SuspensionLifted", { targetId: "student-1", moderatorId: "mod-1", liftedAt: new Date() });
+    tokens.set("student-1", [
+      { id: "s-tok", token: "ExponentPushToken[student]" },
+    ]);
+    domainEvents.emit("SuspensionLifted", {
+      targetId: "student-1",
+      moderatorId: "mod-1",
+      liftedAt: new Date(),
+    });
     await flush();
-    const batch = delivery.sent.find((b) => b[0]?.title === "Suspension lifted");
+    const batch = delivery.sent.find(
+      (b) => b[0]?.title === "Suspension lifted"
+    );
     expect(batch).toBeDefined();
   });
 
   it("sends no notification when Student has no device token", async () => {
-    domainEvents.emit("SuspensionLifted", { targetId: "student-2", moderatorId: "mod-1", liftedAt: new Date() });
+    domainEvents.emit("SuspensionLifted", {
+      targetId: "student-2",
+      moderatorId: "mod-1",
+      liftedAt: new Date(),
+    });
     await flush();
-    expect(delivery.sent.filter((b) => b[0]?.title === "Suspension lifted").length).toBe(0);
+    expect(
+      delivery.sent.filter((b) => b[0]?.title === "Suspension lifted").length
+    ).toBe(0);
   });
 });

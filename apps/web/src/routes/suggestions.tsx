@@ -32,40 +32,53 @@ function CandidateCard({
 }) {
   return (
     <Link
-      to="/partner/$id"
-      params={{ id: userId }}
+      className="bg-card border-border block cursor-pointer rounded-2xl border p-4 no-underline transition-opacity hover:opacity-80"
       data-testid="candidate-card"
-      className="block bg-card border border-border rounded-2xl p-4 cursor-pointer hover:opacity-80 transition-opacity no-underline"
+      params={{ id: userId }}
+      to="/partner/$id"
     >
-      <div className="flex items-center gap-3 mb-3">
+      <div className="mb-3 flex items-center gap-3">
         {image ? (
           <img
-            data-testid="candidate-photo"
-            src={image}
             alt={name}
-            className="w-14 h-14 rounded-full object-cover"
+            className="h-14 w-14 rounded-full object-cover"
+            data-testid="candidate-photo"
+            height={56}
+            src={image}
+            width={56}
           />
         ) : (
           <div
+            className="bg-muted flex h-14 w-14 items-center justify-center rounded-full"
             data-testid="candidate-photo-placeholder"
-            className="w-14 h-14 rounded-full bg-muted flex items-center justify-center"
           >
             <span className="text-muted-foreground text-xl font-semibold">
               {name.charAt(0).toUpperCase()}
             </span>
           </div>
         )}
-        <span data-testid="candidate-name" className="text-foreground text-lg font-semibold flex-1">
+        <span
+          className="text-foreground flex-1 text-lg font-semibold"
+          data-testid="candidate-name"
+        >
           {name}
         </span>
       </div>
 
       {spokenLanguages.length > 0 && (
         <div className="mb-2">
-          <p className="text-muted-foreground text-xs uppercase font-medium mb-1">Speaks</p>
-          <div className="flex flex-wrap gap-1" data-testid="candidate-offered-languages">
+          <p className="text-muted-foreground mb-1 text-xs font-medium uppercase">
+            Speaks
+          </p>
+          <div
+            className="flex flex-wrap gap-1"
+            data-testid="candidate-offered-languages"
+          >
             {spokenLanguages.map((l) => (
-              <span key={l.language} className="bg-primary/10 text-primary text-xs px-2 py-0.5 rounded-full">
+              <span
+                className="bg-primary/10 text-primary rounded-full px-2 py-0.5 text-xs"
+                key={l.language}
+              >
                 {l.language}
               </span>
             ))}
@@ -75,10 +88,18 @@ function CandidateCard({
 
       {learningLanguages.length > 0 && (
         <div className="mb-2">
-          <p className="text-muted-foreground text-xs uppercase font-medium mb-1">Learning</p>
-          <div className="flex flex-wrap gap-1" data-testid="candidate-targeted-languages">
+          <p className="text-muted-foreground mb-1 text-xs font-medium uppercase">
+            Learning
+          </p>
+          <div
+            className="flex flex-wrap gap-1"
+            data-testid="candidate-targeted-languages"
+          >
             {learningLanguages.map((lang) => (
-              <span key={lang} className="bg-secondary/10 text-secondary-foreground text-xs px-2 py-0.5 rounded-full">
+              <span
+                className="bg-secondary/10 text-secondary-foreground rounded-full px-2 py-0.5 text-xs"
+                key={lang}
+              >
                 {lang}
               </span>
             ))}
@@ -88,10 +109,18 @@ function CandidateCard({
 
       {interests.length > 0 && (
         <div>
-          <p className="text-muted-foreground text-xs uppercase font-medium mb-1">Topics</p>
-          <div className="flex flex-wrap gap-1" data-testid="candidate-conversation-topics">
+          <p className="text-muted-foreground mb-1 text-xs font-medium uppercase">
+            Topics
+          </p>
+          <div
+            className="flex flex-wrap gap-1"
+            data-testid="candidate-conversation-topics"
+          >
             {interests.map((topic) => (
-              <span key={topic} className="bg-muted text-muted-foreground text-xs px-2 py-0.5 rounded-full">
+              <span
+                className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs"
+                key={topic}
+              >
                 {topic}
               </span>
             ))}
@@ -110,30 +139,42 @@ const APP_SHARE_MESSAGE =
 async function handleWebShare() {
   try {
     if (navigator.share) {
-      await navigator.share({ title: "Sip&Speak", text: APP_SHARE_MESSAGE, url: APP_SHARE_URL });
+      await navigator.share({
+        title: "Sip&Speak",
+        text: APP_SHARE_MESSAGE,
+        url: APP_SHARE_URL,
+      });
     } else {
       await navigator.clipboard.writeText(APP_SHARE_URL);
       // Toast not available here without additional setup — inline alert as fallback
+      // biome-ignore lint/suspicious/noAlert: deliberate blocking confirmation for the clipboard fallback; swapping to a toast is a UX change outside this lint-only pass
       alert("App link copied to clipboard!");
     }
   } catch (err) {
     // User dismissing the share sheet rejects with AbortError — not an error.
-    if (err instanceof Error && err.name === "AbortError") return;
+    if (err instanceof Error && err.name === "AbortError") {
+      return;
+    }
     console.error("Share failed", err);
   }
 }
 
 function EmptySuggestionState() {
   return (
-    <div data-testid="empty-suggestion-state" className="flex flex-col items-center justify-center py-16 gap-4 text-center">
+    <div
+      className="flex flex-col items-center justify-center gap-4 py-16 text-center"
+      data-testid="empty-suggestion-state"
+    >
       <p className="text-foreground text-xl font-semibold">No matches yet</p>
       <p className="text-muted-foreground max-w-sm">
-        We couldn't find a match for your language yet — would you like to share this app with a friend?
+        We couldn't find a match for your language yet — would you like to share
+        this app with a friend?
       </p>
       <button
+        className="bg-primary text-primary-foreground rounded-lg px-4 py-2 font-medium transition-opacity hover:opacity-90"
         data-testid="share-action"
         onClick={handleWebShare}
-        className="bg-primary text-primary-foreground px-4 py-2 rounded-lg font-medium hover:opacity-90 transition-opacity"
+        type="button"
       >
         Share the app
       </button>
@@ -146,36 +187,36 @@ function RouteComponent() {
 
   const partners = discoverQuery.data?.partners ?? [];
 
-  if (discoverQuery.isPending) {
+  if (discoverQuery.status === "pending") {
     return (
-      <div className="flex items-center justify-center h-full">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+      <div className="flex h-full items-center justify-center">
+        <div className="border-primary h-8 w-8 animate-spin rounded-full border-b-2" />
       </div>
     );
   }
 
-  if (!discoverQuery.isPending && partners.length === 0) {
+  if (partners.length === 0) {
     return (
-      <div className="p-6 max-w-2xl mx-auto">
-        <h1 className="text-foreground text-2xl font-bold mb-6">Suggestions</h1>
+      <div className="mx-auto max-w-2xl p-6">
+        <h1 className="text-foreground mb-6 text-2xl font-bold">Suggestions</h1>
         <EmptySuggestionState />
       </div>
     );
   }
 
   return (
-    <div className="p-6 max-w-2xl mx-auto">
-      <h1 className="text-foreground text-2xl font-bold mb-6">Suggestions</h1>
+    <div className="mx-auto max-w-2xl p-6">
+      <h1 className="text-foreground mb-6 text-2xl font-bold">Suggestions</h1>
       <div className="flex flex-col gap-3">
         {partners.map((partner) => (
           <CandidateCard
-            key={partner.userId}
-            userId={partner.userId}
-            name={partner.name}
             image={partner.image}
-            spokenLanguages={partner.spokenLanguages}
-            learningLanguages={partner.learningLanguages}
             interests={partner.interests}
+            key={partner.userId}
+            learningLanguages={partner.learningLanguages}
+            name={partner.name}
+            spokenLanguages={partner.spokenLanguages}
+            userId={partner.userId}
           />
         ))}
       </div>

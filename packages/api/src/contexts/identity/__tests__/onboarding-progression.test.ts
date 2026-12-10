@@ -1,12 +1,18 @@
-import { describe, it, expect } from "bun:test";
-
+import { describe, expect, it } from "bun:test";
+import type { OnboardingSnapshot } from "../onboarding-progression";
 import {
   OnboardingProgression,
   OnboardingRuleError,
-  type OnboardingSnapshot,
 } from "../onboarding-progression";
 
-function snapshot(overrides: Partial<OnboardingSnapshot> = {}): OnboardingSnapshot {
+const INCOMPLETE_RE = /incomplete/u;
+const AT_LEAST_ONE_LANGUAGE_IN_RE = /at least one language in this category/u;
+const NATIVE_SPOKEN_LANGUAGE_S_AS_RE =
+  /native-spoken language\(s\) as learning: en/u;
+
+function snapshot(
+  overrides: Partial<OnboardingSnapshot> = {}
+): OnboardingSnapshot {
   return {
     identity: { name: "Ada", surname: "Lovelace" },
     languages: [
@@ -21,7 +27,7 @@ function snapshot(overrides: Partial<OnboardingSnapshot> = {}): OnboardingSnapsh
 describe("OnboardingProgression.evaluate", () => {
   it("Registering when name/surname missing", () => {
     const s = OnboardingProgression.evaluate(
-      snapshot({ identity: { name: null, surname: null } }),
+      snapshot({ identity: { name: null, surname: null } })
     );
     expect(s.phase).toBe("Registering");
     expect(s.identityComplete).toBe(false);
@@ -42,7 +48,7 @@ describe("OnboardingProgression.evaluate", () => {
     const s = OnboardingProgression.evaluate(
       snapshot({
         languages: [{ language: "en", proficiency: "native", type: "spoken" }],
-      }),
+      })
     );
     expect(s.phase).toBe("IdentitySet");
     expect(s.missingFields).toEqual(["learning"]);
@@ -57,7 +63,7 @@ describe("OnboardingProgression.evaluate", () => {
 
   it("treats whitespace-only name as missing", () => {
     const s = OnboardingProgression.evaluate(
-      snapshot({ identity: { name: "   ", surname: "Lovelace" } }),
+      snapshot({ identity: { name: "   ", surname: "Lovelace" } })
     );
     expect(s.phase).toBe("Registering");
     expect(s.missingFields).toContain("name");
@@ -66,46 +72,52 @@ describe("OnboardingProgression.evaluate", () => {
 
 describe("OnboardingProgression.assertCanSubmit", () => {
   it("passes when all three categories are present", () => {
-    expect(() => OnboardingProgression.assertCanSubmit(snapshot())).not.toThrow();
+    expect(() =>
+      OnboardingProgression.assertCanSubmit(snapshot())
+    ).not.toThrow();
   });
 
   it("throws when no spoken language", () => {
     expect(() =>
       OnboardingProgression.assertCanSubmit(
-        snapshot({ languages: [{ language: "nl", proficiency: "beginner", type: "learning" }] }),
-      ),
+        snapshot({
+          languages: [
+            { language: "nl", proficiency: "beginner", type: "learning" },
+          ],
+        })
+      )
     ).toThrow(OnboardingRuleError);
   });
 
   it("throws when no interest", () => {
     expect(() =>
-      OnboardingProgression.assertCanSubmit(snapshot({ interestCount: 0 })),
-    ).toThrow(/incomplete/);
+      OnboardingProgression.assertCanSubmit(snapshot({ interestCount: 0 }))
+    ).toThrow(INCOMPLETE_RE);
   });
 });
 
 describe("OnboardingProgression.assertCanRemoveLanguage", () => {
   it("throws when removing the last language in a category", () => {
     expect(() =>
-      OnboardingProgression.assertCanRemoveLanguage("spoken", 1),
+      OnboardingProgression.assertCanRemoveLanguage("spoken", 1)
     ).toThrow(OnboardingRuleError);
     expect(() =>
-      OnboardingProgression.assertCanRemoveLanguage("learning", 1),
-    ).toThrow(/at least one language in this category/);
+      OnboardingProgression.assertCanRemoveLanguage("learning", 1)
+    ).toThrow(AT_LEAST_ONE_LANGUAGE_IN_RE);
   });
 
   it("throws defensively when the category is already empty", () => {
     expect(() =>
-      OnboardingProgression.assertCanRemoveLanguage("spoken", 0),
+      OnboardingProgression.assertCanRemoveLanguage("spoken", 0)
     ).toThrow(OnboardingRuleError);
   });
 
   it("passes when more than one language remains", () => {
     expect(() =>
-      OnboardingProgression.assertCanRemoveLanguage("spoken", 2),
+      OnboardingProgression.assertCanRemoveLanguage("spoken", 2)
     ).not.toThrow();
     expect(() =>
-      OnboardingProgression.assertCanRemoveLanguage("learning", 5),
+      OnboardingProgression.assertCanRemoveLanguage("learning", 5)
     ).not.toThrow();
   });
 });
@@ -116,7 +128,7 @@ describe("OnboardingProgression.assertNoNativeSpokenLearningConflict", () => {
       OnboardingProgression.assertNoNativeSpokenLearningConflict({
         spoken: [{ language: "en", proficiency: "native" }],
         learning: [{ language: "nl" }],
-      }),
+      })
     ).not.toThrow();
   });
 
@@ -125,8 +137,8 @@ describe("OnboardingProgression.assertNoNativeSpokenLearningConflict", () => {
       OnboardingProgression.assertNoNativeSpokenLearningConflict({
         spoken: [{ language: "en", proficiency: "native" }],
         learning: [{ language: "en" }],
-      }),
-    ).toThrow(/native-spoken language\(s\) as learning: en/);
+      })
+    ).toThrow(NATIVE_SPOKEN_LANGUAGE_S_AS_RE);
   });
 
   it("ignores non-native spoken proficiency", () => {
@@ -134,7 +146,7 @@ describe("OnboardingProgression.assertNoNativeSpokenLearningConflict", () => {
       OnboardingProgression.assertNoNativeSpokenLearningConflict({
         spoken: [{ language: "en", proficiency: "advanced" }],
         learning: [{ language: "en" }],
-      }),
+      })
     ).not.toThrow();
   });
 });

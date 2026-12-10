@@ -7,7 +7,12 @@
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react-native";
-import React from "react";
+import LockedChatScreen from "../app/chat/locked/[meetupId]";
+
+const CAFE_FOO_RE = /Café Foo/iu;
+const CAFE_FOO_UPPER_RE = /CAFÉ FOO/iu;
+const CHECK_IN_AT_CAFE_RE = /check in at the café/iu;
+const MEET_AND_KEEP_IN_TOUCH_RE = /meet and choose to keep in touch/iu;
 
 jest.mock("expo-router", () => ({
   useLocalSearchParams: () => ({ meetupId: "m-1" }),
@@ -47,8 +52,6 @@ jest.mock("@/utils/trpc", () => ({
   queryClient: { invalidateQueries: jest.fn() },
 }));
 
-import LockedChatScreen from "../app/chat/locked/[meetupId]";
-
 function renderScreen() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -56,7 +59,7 @@ function renderScreen() {
   return render(
     <QueryClientProvider client={client}>
       <LockedChatScreen />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
 }
 
@@ -83,8 +86,8 @@ describe("#361 — locked chat detail does not leak meetup info", () => {
 
     await screen.findByTestId("locked-card");
     expect(screen.queryByTestId("meetup-strip")).toBeNull();
-    expect(screen.queryByText(/Café Foo/i)).toBeNull();
-    expect(screen.queryByText(/CAFÉ FOO/i)).toBeNull();
+    expect(screen.queryByText(CAFE_FOO_RE)).toBeNull();
+    expect(screen.queryByText(CAFE_FOO_UPPER_RE)).toBeNull();
   });
 
   it("header subtitle stays neutral — no unlocks-today / time / weekday leak", async () => {
@@ -124,12 +127,8 @@ describe("#361 — locked chat detail does not leak meetup info", () => {
     renderScreen();
 
     await waitFor(() => {
-      expect(
-        screen.queryByText(/check in at the café/i),
-      ).toBeNull();
-      expect(
-        screen.getByText(/meet and choose to keep in touch/i),
-      ).toBeTruthy();
+      expect(screen.queryByText(CHECK_IN_AT_CAFE_RE)).toBeNull();
+      expect(screen.getByText(MEET_AND_KEEP_IN_TOUCH_RE)).toBeTruthy();
     });
   });
 });

@@ -6,6 +6,8 @@
  *   Scenario 2: No notification attempt when no device token registered
  */
 
+import * as Notifications from "expo-notifications";
+
 const mockRequestPermissionsAsync = jest.fn();
 const mockGetExpoPushTokenAsync = jest.fn();
 const mockRegisterDeviceToken = jest.fn();
@@ -15,23 +17,30 @@ jest.mock("expo-notifications", () => ({
   getExpoPushTokenAsync: () => mockGetExpoPushTokenAsync(),
 }));
 
-import * as Notifications from "expo-notifications";
-
 /** Mirrors the registration logic from useDeviceTokenRegistration in _layout.tsx */
 async function registerPushToken(
   platform: "ios" | "android" | "web",
-  registerFn: (args: { token: string; platform: "ios" | "android" | "web" }) => Promise<unknown>,
+  registerFn: (args: {
+    token: string;
+    platform: "ios" | "android" | "web";
+  }) => Promise<unknown>
 ): Promise<void> {
   const { status } = await Notifications.requestPermissionsAsync();
-  if (status !== "granted") return;
+  if (status !== "granted") {
+    return;
+  }
   const tokenData = await Notifications.getExpoPushTokenAsync();
   await registerFn({ token: tokenData.data, platform });
 }
 
 describe("#130 — Device token registration", () => {
   beforeEach(() => {
-    mockRequestPermissionsAsync.mockReset().mockResolvedValue({ status: "granted" });
-    mockGetExpoPushTokenAsync.mockReset().mockResolvedValue({ data: "ExponentPushToken[abc123]" });
+    mockRequestPermissionsAsync
+      .mockReset()
+      .mockResolvedValue({ status: "granted" });
+    mockGetExpoPushTokenAsync
+      .mockReset()
+      .mockResolvedValue({ data: "ExponentPushToken[abc123]" });
     mockRegisterDeviceToken.mockReset().mockResolvedValue({ success: true });
   });
 

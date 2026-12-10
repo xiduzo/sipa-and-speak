@@ -24,7 +24,10 @@ describe("#125 — buildExcludedUserIds", () => {
       { requesterId: ME, receiverId: "candidate-c" },
       { requesterId: "candidate-d", receiverId: ME },
     ];
-    expect(buildExcludedUserIds(ME, requests)).toEqual(["candidate-c", "candidate-d"]);
+    expect(buildExcludedUserIds(ME, requests)).toEqual([
+      "candidate-c",
+      "candidate-d",
+    ]);
   });
 
   it("returns empty array when there are no active requests", () => {
@@ -37,4 +40,3 @@ describe("#125 — buildExcludedUserIds", () => {
     expect(buildExcludedUserIds(ME, [])).toEqual([]);
   });
 });
-

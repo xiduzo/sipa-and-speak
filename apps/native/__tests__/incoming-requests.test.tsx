@@ -15,8 +15,18 @@
  *          expo-notifications).
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import React from "react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
+import type React from "react";
+import MatchesScreen from "../app/(tabs)/matches";
+
+const SPEAKS_ENGLISH_RE = /Speaks English/u;
+const LEARNING_DUTCH_RE = /Learning Dutch/u;
+const NO_MATCHES_YET_RE = /No matches yet/iu;
 
 const mockPush = jest.fn();
 jest.mock("expo-router", () => ({
@@ -26,7 +36,9 @@ jest.mock("expo-router", () => ({
 jest.mock("@/components/container", () => {
   const { View } = require("react-native");
   return {
-    Container: ({ children }: { children: React.ReactNode }) => <View>{children}</View>,
+    Container: ({ children }: { children: React.ReactNode }) => (
+      <View>{children}</View>
+    ),
   };
 });
 
@@ -65,13 +77,22 @@ jest.mock("@/utils/trpc", () => ({
         }),
       },
       acceptMatchRequest: {
-        mutationOptions: (o?: Record<string, unknown>) => ({ mutationFn: mockAccept, ...(o ?? {}) }),
+        mutationOptions: (o?: Record<string, unknown>) => ({
+          mutationFn: mockAccept,
+          ...(o ?? {}),
+        }),
       },
       declineMatchRequest: {
-        mutationOptions: (o?: Record<string, unknown>) => ({ mutationFn: mockDecline, ...(o ?? {}) }),
+        mutationOptions: (o?: Record<string, unknown>) => ({
+          mutationFn: mockDecline,
+          ...(o ?? {}),
+        }),
       },
       withdrawMatchRequest: {
-        mutationOptions: (o?: Record<string, unknown>) => ({ mutationFn: mockWithdraw, ...(o ?? {}) }),
+        mutationOptions: (o?: Record<string, unknown>) => ({
+          mutationFn: mockWithdraw,
+          ...(o ?? {}),
+        }),
       },
     },
   },
@@ -83,15 +104,12 @@ function makeClient() {
   });
 }
 
-// Import after mocks
-import MatchesScreen from "../app/(tabs)/matches";
-
 function renderScreen() {
   const client = makeClient();
   return render(
     <QueryClientProvider client={client}>
       <MatchesScreen />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
 }
 
@@ -107,7 +125,9 @@ function baseIncoming() {
   };
 }
 
-const incoming = (overrides: Partial<ReturnType<typeof baseIncoming>> = {}) => ({
+const incoming = (
+  overrides: Partial<ReturnType<typeof baseIncoming>> = {}
+) => ({
   ...baseIncoming(),
   ...overrides,
 });
@@ -137,8 +157,8 @@ describe("#126 — Incoming match requests list", () => {
     expect(screen.getByText("INVITATIONS RECEIVED")).toBeTruthy();
     expect(screen.getByText("Bob")).toBeTruthy();
     // Language summary: "Speaks English · Learning Dutch"
-    expect(screen.getByText(/Speaks English/)).toBeTruthy();
-    expect(screen.getByText(/Learning Dutch/)).toBeTruthy();
+    expect(screen.getByText(SPEAKS_ENGLISH_RE)).toBeTruthy();
+    expect(screen.getByText(LEARNING_DUTCH_RE)).toBeTruthy();
   });
 
   it("hides the incoming-requests section when there are no pending requests", async () => {
@@ -148,7 +168,7 @@ describe("#126 — Incoming match requests list", () => {
 
     // The empty state proves the screen rendered with no requests.
     await waitFor(() => {
-      expect(screen.getByText(/No matches yet/i)).toBeTruthy();
+      expect(screen.getByText(NO_MATCHES_YET_RE)).toBeTruthy();
     });
     expect(screen.queryByTestId("incoming-request-card")).toBeNull();
     expect(screen.queryByText("INVITATIONS RECEIVED")).toBeNull();
@@ -157,7 +177,11 @@ describe("#126 — Incoming match requests list", () => {
   it("shows multiple incoming requests when there are several", async () => {
     mockGetIncoming.mockResolvedValue([
       incoming(),
-      incoming({ matchRequestId: "req-2", requesterId: "requester-2", requesterName: "Carol" }),
+      incoming({
+        matchRequestId: "req-2",
+        requesterId: "requester-2",
+        requesterName: "Carol",
+      }),
     ]);
 
     renderScreen();
@@ -188,7 +212,7 @@ describe("#127 — Open requester's profile from an incoming request", () => {
     fireEvent.press(screen.getByText(req.requesterName));
 
     expect(mockPush).toHaveBeenCalledWith(
-      `/partner/${req.requesterId}?matchRequestId=${req.matchRequestId}`,
+      `/partner/${req.requesterId}?matchRequestId=${req.matchRequestId}`
     );
   });
 });

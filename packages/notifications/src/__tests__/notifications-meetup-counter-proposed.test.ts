@@ -11,16 +11,22 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { domainEvents } from "@sip-and-speak/api/domain-events";
-import { InMemoryDelivery, setDelivery } from "../delivery";
-import { InMemoryTokenStore, setTokenStore } from "../recipe";
-import { registerNotificationHandlers } from "../dispatcher";
+import { must } from "@sip-and-speak/api/lib/must";
+import { setDelivery } from "../delivery";
+import {
+  registerNotificationHandlers,
+  settleNotifications,
+} from "../dispatcher";
+import { InMemoryDelivery } from "../in-memory-delivery";
+import { InMemoryTokenStore } from "../in-memory-token-store";
+import { setTokenStore } from "../recipe";
 
 const ORIGINAL_PROPOSER_ID = "orig-proposer-123"; // becomes newReceiverId after counter
 
 const delivery = new InMemoryDelivery();
 const tokens = new InMemoryTokenStore();
 
-const flush = () => new Promise((r) => setTimeout(r, 10));
+const flush = settleNotifications;
 
 describe("handleMeetupCounterProposed", () => {
   beforeEach(() => {
@@ -32,12 +38,15 @@ describe("handleMeetupCounterProposed", () => {
     registerNotificationHandlers();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await settleNotifications();
     domainEvents.removeAllListeners();
   });
 
   it("notifies the original proposer (new receiver) of the counter-proposal", async () => {
-    tokens.set(ORIGINAL_PROPOSER_ID, [{ id: "token-1", token: "ExponentPushToken[orig-proposer]" }]);
+    tokens.set(ORIGINAL_PROPOSER_ID, [
+      { id: "token-1", token: "ExponentPushToken[orig-proposer]" },
+    ]);
 
     domainEvents.emit("MeetupCounterProposed", {
       meetupId: "meetup-1",
@@ -53,7 +62,7 @@ describe("handleMeetupCounterProposed", () => {
     await flush();
 
     expect(delivery.sent.length).toBe(1);
-    const msg = delivery.sent[0]![0]!;
+    const msg = must(must(delivery.sent[0])[0]);
     expect(msg.to).toBe("ExponentPushToken[orig-proposer]");
     expect(msg.title).toContain("round 2");
     expect(msg.body).toContain("Vertigo");

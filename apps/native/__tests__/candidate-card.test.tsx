@@ -2,15 +2,23 @@
  * Tests for task #122 — Send Request action on suggestion card
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import React from "react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
+import type React from "react";
+import { CandidateCard } from "../components/candidate-card";
 
 const mockPush = jest.fn();
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: mockPush }),
 }));
 
-const mockSendMatchRequest = jest.fn().mockResolvedValue({ matchRequestId: "req-1", status: "pending" });
+const mockSendMatchRequest = jest
+  .fn()
+  .mockResolvedValue({ matchRequestId: "req-1", status: "pending" });
 
 jest.mock("@/utils/trpc", () => ({
   trpc: {
@@ -21,8 +29,6 @@ jest.mock("@/utils/trpc", () => ({
     },
   },
 }));
-
-import { CandidateCard } from "../components/candidate-card";
 
 const defaultProps = {
   userId: "user-abc",
@@ -37,7 +43,9 @@ function renderWithQuery(ui: React.ReactElement) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return render(
+    <QueryClientProvider client={client}>{ui}</QueryClientProvider>
+  );
 }
 
 beforeEach(() => {

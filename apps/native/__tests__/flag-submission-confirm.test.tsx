@@ -9,19 +9,33 @@
  *   - Backend error → confirmation screen NOT shown
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import React from "react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
+import type React from "react";
+import { FlagUserModal } from "../components/flag-user-modal";
+
+const MODERATOR_WILL_REVIEW_RE = /Moderator will review/iu;
 
 // ── tRPC / query mock ─────────────────────────────────────────────────────────
 
 const mockFlagStudent = jest.fn();
-let flagStudentCallbacks: { onSuccess?: () => void; onError?: (e: Error) => void } = {};
+let flagStudentCallbacks: {
+  onSuccess?: () => void;
+  onError?: (e: Error) => void;
+} = {};
 
 jest.mock("@/utils/trpc", () => ({
   trpc: {
     moderation: {
       flagStudent: {
-        mutationOptions: (opts: { onSuccess?: () => void; onError?: (e: Error) => void }) => {
+        mutationOptions: (opts?: {
+          onSuccess?: () => void;
+          onError?: (e: Error) => void;
+        }) => {
           flagStudentCallbacks = opts ?? {};
           return {
             mutationFn: mockFlagStudent,
@@ -39,20 +53,25 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-import { FlagUserModal } from "../components/flag-user-modal";
-
 const mockDismiss = jest.fn();
 
 function renderWithQuery(ui: React.ReactElement) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return render(
+    <QueryClientProvider client={client}>{ui}</QueryClientProvider>
+  );
 }
 
 function renderModal() {
   return renderWithQuery(
-    <FlagUserModal visible targetId="user-2" targetName="Alice" onDismiss={mockDismiss} />,
+    <FlagUserModal
+      onDismiss={mockDismiss}
+      targetId="user-2"
+      targetName="Alice"
+      visible
+    />
   );
 }
 
@@ -92,7 +111,7 @@ describe("#74 — Flag submission confirmation", () => {
     flagStudentCallbacks.onSuccess?.();
 
     await waitFor(() => {
-      expect(screen.getByText(/Moderator will review/i)).toBeTruthy();
+      expect(screen.getByText(MODERATOR_WILL_REVIEW_RE)).toBeTruthy();
     });
   });
 

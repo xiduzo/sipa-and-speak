@@ -6,7 +6,7 @@ import type { Context } from "./context";
 const moderatorEmails = new Set(
   env.MODERATOR_EMAILS.split(",")
     .map((email) => email.trim().toLowerCase())
-    .filter(Boolean),
+    .filter(Boolean)
 );
 
 // Whether an email is in the MODERATOR_EMAILS allowlist. Shared by
@@ -14,13 +14,15 @@ const moderatorEmails = new Set(
 // (apps/server) so moderators can always reach a session regardless of
 // their email domain.
 export function isModeratorEmail(email: string | null | undefined): boolean {
-  if (!email) return false;
+  if (!email) {
+    return false;
+  }
   return moderatorEmails.has(email.trim().toLowerCase());
 }
 
 export const t = initTRPC.context<Context>().create();
 
-export const router = t.router;
+export const { router } = t;
 
 export const publicProcedure = t.procedure;
 

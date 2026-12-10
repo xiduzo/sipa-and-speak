@@ -9,8 +9,8 @@ import { describe, expect, it } from "bun:test";
 
 import {
   CURATED_LANGUAGES,
-  STARTER_CARDS,
   getStartersForLanguage,
+  STARTER_CARDS,
 } from "../starter-content";
 
 describe("#404 — curated conversation-starter content", () => {
@@ -67,7 +67,13 @@ describe("#404 — curated conversation-starter content", () => {
 
   it("curates English, Dutch, Spanish, German and French", () => {
     expect(CURATED_LANGUAGES).toEqual(
-      expect.arrayContaining(["English", "Dutch", "Spanish", "German", "French"]),
+      expect.arrayContaining([
+        "English",
+        "Dutch",
+        "Spanish",
+        "German",
+        "French",
+      ])
     );
   });
 

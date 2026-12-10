@@ -1,26 +1,31 @@
+import { db } from "@sip-and-speak/db";
+import {
+  conversation,
+  message,
+  messageReadStatus,
+  messagingOptIn,
+} from "@sip-and-speak/db/schema/conversation";
+import { meetup } from "@sip-and-speak/db/schema/scheduling";
+import { TRPCError } from "@trpc/server";
 import { and, desc, eq, inArray, lt, or } from "drizzle-orm";
 import { z } from "zod";
-import { TRPCError } from "@trpc/server";
-import { db } from "@sip-and-speak/db";
-import { conversation, message, messageReadStatus, messagingOptIn } from "@sip-and-speak/db/schema/conversation";
-import { meetup } from "@sip-and-speak/db/schema/scheduling";
+import { protectedProcedure, router } from "../../index";
+import {
+  listConversationsForUser,
+  listEntriesForUser,
+  unreadCountForUser,
+} from "./chat-read-model";
 import {
   checkReadAccess,
   computeIsUnread,
   computeMarkReadAt,
   isMutuallyOptedIn,
 } from "./messaging-utils";
-import {
-  listConversationsForUser,
-  listEntriesForUser,
-  unreadCountForUser,
-} from "./chat-read-model";
-import { protectedProcedure, router } from "../../index";
 
 export const chatRouter = router({
-  listConversations: protectedProcedure.query(async ({ ctx }) => {
-    return listConversationsForUser(ctx.session.user.id);
-  }),
+  listConversations: protectedProcedure.query(async ({ ctx }) =>
+    listConversationsForUser(ctx.session.user.id)
+  ),
 
   getMessages: protectedProcedure
     .input(
@@ -28,7 +33,7 @@ export const chatRouter = router({
         conversationId: z.string(),
         cursor: z.string().optional(),
         limit: z.number().int().min(1).max(100).default(50),
-      }),
+      })
     )
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
@@ -42,9 +47,9 @@ export const chatRouter = router({
             eq(conversation.id, input.conversationId),
             or(
               eq(conversation.user1Id, userId),
-              eq(conversation.user2Id, userId),
-            ),
-          ),
+              eq(conversation.user2Id, userId)
+            )
+          )
         )
         .limit(1);
 
@@ -76,8 +81,8 @@ export const chatRouter = router({
         .where(
           and(
             eq(messageReadStatus.conversationId, input.conversationId),
-            eq(messageReadStatus.userId, userId),
-          ),
+            eq(messageReadStatus.userId, userId)
+          )
         )
         .limit(1);
       const lastReadAt = readStatusRows[0]?.lastReadAt ?? null;
@@ -88,7 +93,7 @@ export const chatRouter = router({
           ...msg,
           isUnread: computeIsUnread(msg, userId, lastReadAt),
         })),
-        nextCursor: hasMore ? chronological[chronological.length - 1]?.id : undefined,
+        nextCursor: hasMore ? chronological.at(-1)?.id : undefined,
       };
     }),
 
@@ -97,7 +102,7 @@ export const chatRouter = router({
       z.object({
         partnerId: z.string(),
         greeting: z.string().min(1).max(500).optional(),
-      }),
+      })
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
@@ -114,18 +119,32 @@ export const chatRouter = router({
         .from(meetup)
         .where(
           or(
-            and(eq(meetup.proposerId, userId), eq(meetup.receiverId, input.partnerId)),
-            and(eq(meetup.proposerId, input.partnerId), eq(meetup.receiverId, userId)),
-          ),
+            and(
+              eq(meetup.proposerId, userId),
+              eq(meetup.receiverId, input.partnerId)
+            ),
+            and(
+              eq(meetup.proposerId, input.partnerId),
+              eq(meetup.receiverId, userId)
+            )
+          )
         );
 
       let mutuallyOptedIn = false;
       if (sharedMeetups.length > 0) {
         // One query for all shared meetups, then the unlock predicate per meetup in JS.
         const optInRows = await db
-          .select({ meetupId: messagingOptIn.meetupId, response: messagingOptIn.response })
+          .select({
+            meetupId: messagingOptIn.meetupId,
+            response: messagingOptIn.response,
+          })
           .from(messagingOptIn)
-          .where(inArray(messagingOptIn.meetupId, sharedMeetups.map((m) => m.id)));
+          .where(
+            inArray(
+              messagingOptIn.meetupId,
+              sharedMeetups.map((m) => m.id)
+            )
+          );
         const responsesByMeetup = new Map<string, ("accept" | "decline")[]>();
         for (const row of optInRows) {
           const list = responsesByMeetup.get(row.meetupId) ?? [];
@@ -133,7 +152,7 @@ export const chatRouter = router({
           responsesByMeetup.set(row.meetupId, list);
         }
         mutuallyOptedIn = sharedMeetups.some((m) =>
-          isMutuallyOptedIn(responsesByMeetup.get(m.id) ?? []),
+          isMutuallyOptedIn(responsesByMeetup.get(m.id) ?? [])
         );
       }
 
@@ -152,17 +171,17 @@ export const chatRouter = router({
           or(
             and(
               eq(conversation.user1Id, userId),
-              eq(conversation.user2Id, input.partnerId),
+              eq(conversation.user2Id, input.partnerId)
             ),
             and(
               eq(conversation.user1Id, input.partnerId),
-              eq(conversation.user2Id, userId),
-            ),
-          ),
+              eq(conversation.user2Id, userId)
+            )
+          )
         )
         .limit(1);
 
-      const existingConversation = existing[0];
+      const [existingConversation] = existing;
       if (existingConversation) {
         // If greeting provided, send it as a message in the existing conversation
         if (input.greeting) {
@@ -200,13 +219,13 @@ export const chatRouter = router({
       return newConversation;
     }),
 
-  unreadCount: protectedProcedure.query(async ({ ctx }) => {
-    return unreadCountForUser(ctx.session.user.id);
-  }),
+  unreadCount: protectedProcedure.query(async ({ ctx }) =>
+    unreadCountForUser(ctx.session.user.id)
+  ),
 
-  listEntries: protectedProcedure.query(async ({ ctx }) => {
-    return listEntriesForUser(ctx.session.user.id);
-  }),
+  listEntries: protectedProcedure.query(async ({ ctx }) =>
+    listEntriesForUser(ctx.session.user.id)
+  ),
 
   markRead: protectedProcedure
     .input(z.object({ conversationId: z.string() }))
@@ -222,9 +241,9 @@ export const chatRouter = router({
             eq(conversation.id, input.conversationId),
             or(
               eq(conversation.user1Id, userId),
-              eq(conversation.user2Id, userId),
-            ),
-          ),
+              eq(conversation.user2Id, userId)
+            )
+          )
         )
         .limit(1);
 
@@ -239,14 +258,17 @@ export const chatRouter = router({
         .where(
           and(
             eq(messageReadStatus.conversationId, input.conversationId),
-            eq(messageReadStatus.userId, userId),
-          ),
+            eq(messageReadStatus.userId, userId)
+          )
         )
         .limit(1);
 
       const now = new Date();
-      const existingStatus = existing[0];
-      const newLastReadAt = computeMarkReadAt(existingStatus?.lastReadAt ?? null, now);
+      const [existingStatus] = existing;
+      const newLastReadAt = computeMarkReadAt(
+        existingStatus?.lastReadAt ?? null,
+        now
+      );
 
       if (existingStatus) {
         await db

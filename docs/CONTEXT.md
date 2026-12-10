@@ -45,7 +45,7 @@ a snapshot of (identity row, language rows, interest count). Phases:
 ### Conversation Practice context
 
 New bounded context (Epic #375) owning conversation-starter card content and
-the browsing experience. A **buddy** picks a *card language* — narrowed to the
+the browsing experience. A **buddy** picks a _card language_ — narrowed to the
 languages already on their profile (spoken or learning) — and flips through a
 flat set of basic conversation-starter cards in that language, tapping a card
 to reveal its English translation. Intended for use during a **meet-up**.
@@ -243,7 +243,7 @@ date/slot math. Mirrors `onboarding-flow.ts`.
 ### Profile presentation module
 
 Client-side, `apps/native/utils/profile-presentation.ts` + the single
-`apps/native/components/avatar.tsx`. Owns how a person is *shown*:
+`apps/native/components/avatar.tsx`. Owns how a person is _shown_:
 
 - `avatarTone(seed)` / `initials(name)` / `firstInitial(name)` — the
   deterministic pastel tone + initials derivation that was copy-pasted across

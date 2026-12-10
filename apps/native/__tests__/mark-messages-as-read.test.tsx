@@ -6,27 +6,39 @@
  *   - Re-visiting the conversation calls markRead again
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react-native";
-import React from "react";
+import { render, waitFor } from "@testing-library/react-native";
+import type React from "react";
+import ChatScreen from "../app/chat/[conversationId]";
 
 // ── FlatList mock ─────────────────────────────────────────────────────────────
 
 jest.mock("react-native", () => {
   const RN = jest.requireActual("react-native");
-  RN.FlatList = ({ data, renderItem, testID, ListEmptyComponent }: {
-    data: unknown[];
-    renderItem: ({ item, index }: { item: unknown; index: number }) => React.ReactNode;
+  RN.FlatList = ({
+    data,
+    renderItem,
+    testID,
+    ListEmptyComponent,
+  }: {
+    data?: unknown[] | null;
+    renderItem: ({
+      item,
+      index,
+    }: {
+      item: unknown;
+      index: number;
+    }) => React.ReactNode;
     testID?: string;
     ListEmptyComponent?: React.ReactNode;
   }) => {
-    const React = require("react");
+    const { createElement } = require("react");
     if (!data || data.length === 0) {
-      return React.createElement(RN.View, { testID }, ListEmptyComponent);
+      return createElement(RN.View, { testID }, ListEmptyComponent);
     }
-    return React.createElement(
+    return createElement(
       RN.View,
       { testID },
-      data.map((item, index) => renderItem({ item, index })),
+      data.map((item, index) => renderItem({ item, index }))
     );
   };
   return RN;
@@ -44,7 +56,9 @@ jest.mock("expo-router", () => {
     useFocusEffect: (cb: () => void) => {
       capturedFocusEffect = cb;
       // Only fire once on mount (simulates initial screen focus)
-      useEffect(() => { cb(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+      useEffect(() => {
+        cb();
+      }, []); // eslint-disable-line react-hooks/exhaustive-deps
     },
   };
 });
@@ -84,7 +98,10 @@ jest.mock("@/utils/trpc", () => ({
     },
     messaging: {
       sendMessage: {
-        mutationOptions: (opts: { onSuccess?: () => void; onError?: (e: Error) => void }) => ({
+        mutationOptions: (opts: {
+          onSuccess?: () => void;
+          onError?: (e: Error) => void;
+        }) => ({
           mutationFn: jest.fn(),
           onSuccess: opts.onSuccess,
           onError: opts.onError,
@@ -101,11 +118,13 @@ jest.mock("@/utils/trpc", () => ({
 
 // ── Component import ──────────────────────────────────────────────────────────
 
-import ChatScreen from "../app/chat/[conversationId]";
-
 function Wrapper({ children }: { children: React.ReactNode }) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  );
 }
 
 beforeEach(() => {
@@ -120,7 +139,7 @@ describe("#149 — Mark messages as read on view", () => {
     await waitFor(() => {
       expect(mockMarkRead).toHaveBeenCalledWith(
         { conversationId: "conv-1" },
-        expect.anything(),
+        expect.anything()
       );
     });
   });
@@ -132,7 +151,9 @@ describe("#149 — Mark messages as read on view", () => {
     await waitFor(() => expect(mockMarkRead).toHaveBeenCalledTimes(1));
 
     // Simulate re-focus
-    if (capturedFocusEffect) capturedFocusEffect();
+    if (capturedFocusEffect) {
+      capturedFocusEffect();
+    }
 
     await waitFor(() => expect(mockMarkRead).toHaveBeenCalledTimes(2));
   });

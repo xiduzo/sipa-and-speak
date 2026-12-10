@@ -33,22 +33,41 @@ describe("#87 — isRescheduleNoOp", () => {
   const current = { venueId: "venue-1", scheduledAt: at };
 
   it("returns true when both fields are identical", () => {
-    expect(isRescheduleNoOp(current, { venueId: "venue-1", scheduledAt: new Date(at) })).toBe(true);
+    expect(
+      isRescheduleNoOp(current, {
+        venueId: "venue-1",
+        scheduledAt: new Date(at),
+      })
+    ).toBe(true);
   });
 
   it("returns false when only the venue changes", () => {
-    expect(isRescheduleNoOp(current, { venueId: "venue-2", scheduledAt: new Date(at) })).toBe(false);
+    expect(
+      isRescheduleNoOp(current, {
+        venueId: "venue-2",
+        scheduledAt: new Date(at),
+      })
+    ).toBe(false);
   });
 
   it("returns false when only the date changes", () => {
-    expect(isRescheduleNoOp(current, { venueId: "venue-1", scheduledAt: otherAt })).toBe(false);
+    expect(
+      isRescheduleNoOp(current, { venueId: "venue-1", scheduledAt: otherAt })
+    ).toBe(false);
   });
 
   it("returns false when only the time changes", () => {
-    expect(isRescheduleNoOp(current, { venueId: "venue-1", scheduledAt: otherTime })).toBe(false);
+    expect(
+      isRescheduleNoOp(current, { venueId: "venue-1", scheduledAt: otherTime })
+    ).toBe(false);
   });
 
   it("returns false when both fields change", () => {
-    expect(isRescheduleNoOp(current, { venueId: "venue-x", scheduledAt: new Date("2027-01-01T09:00:00Z") })).toBe(false);
+    expect(
+      isRescheduleNoOp(current, {
+        venueId: "venue-x",
+        scheduledAt: new Date("2027-01-01T09:00:00Z"),
+      })
+    ).toBe(false);
   });
 });

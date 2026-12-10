@@ -18,12 +18,14 @@
  * Fire-and-forget: errors are logged in the dispatcher, never thrown to
  * callers.
  */
-import { and, eq, inArray, or } from "drizzle-orm";
+
 import { db } from "@sip-and-speak/db";
-import { meetup } from "@sip-and-speak/db/schema/scheduling";
-import { conversation } from "@sip-and-speak/db/schema/conversation";
 import { user } from "@sip-and-speak/db/schema/auth";
-import { domainEvents, type StudentRemovedEvent } from "../../domain-events";
+import { conversation } from "@sip-and-speak/db/schema/conversation";
+import { meetup } from "@sip-and-speak/db/schema/scheduling";
+import { and, eq, inArray, or } from "drizzle-orm";
+import type { StudentRemovedEvent } from "../../domain-events";
+import { domainEvents } from "../../domain-events";
 import { addEmailToBlocklist } from "./blocklist";
 
 /**
@@ -33,16 +35,22 @@ import { addEmailToBlocklist } from "./blocklist";
  */
 async function cancelActiveProposalsFor(targetId: string): Promise<void> {
   const activeProposals = await db
-    .select({ id: meetup.id, proposerId: meetup.proposerId, receiverId: meetup.receiverId })
+    .select({
+      id: meetup.id,
+      proposerId: meetup.proposerId,
+      receiverId: meetup.receiverId,
+    })
     .from(meetup)
     .where(
       and(
         or(eq(meetup.proposerId, targetId), eq(meetup.receiverId, targetId)),
-        inArray(meetup.status, ["pending", "confirmed"]),
-      ),
+        inArray(meetup.status, ["pending", "confirmed"])
+      )
     );
 
-  if (activeProposals.length === 0) return;
+  if (activeProposals.length === 0) {
+    return;
+  }
 
   await db
     .update(meetup)
@@ -50,13 +58,17 @@ async function cancelActiveProposalsFor(targetId: string): Promise<void> {
     .where(
       and(
         or(eq(meetup.proposerId, targetId), eq(meetup.receiverId, targetId)),
-        inArray(meetup.status, ["pending", "confirmed"]),
-      ),
+        inArray(meetup.status, ["pending", "confirmed"])
+      )
     );
 
-  const peerIds = [...new Set(
-    activeProposals.map((p) => (p.proposerId === targetId ? p.receiverId : p.proposerId)),
-  )];
+  const peerIds = [
+    ...new Set(
+      activeProposals.map((p) =>
+        p.proposerId === targetId ? p.receiverId : p.proposerId
+      )
+    ),
+  ];
   domainEvents.emit("ProposalsCancelledByCascade", { targetId, peerIds });
 }
 
@@ -73,35 +85,48 @@ async function transitionConversations(
   targetId: string,
   from: ConversationStatus,
   to: ConversationStatus,
-  logMessage: string,
+  logMessage: string
 ): Promise<void> {
   const affected = await db
     .select({ id: conversation.id })
     .from(conversation)
     .where(
       and(
-        or(eq(conversation.user1Id, targetId), eq(conversation.user2Id, targetId)),
-        eq(conversation.status, from),
-      ),
+        or(
+          eq(conversation.user1Id, targetId),
+          eq(conversation.user2Id, targetId)
+        ),
+        eq(conversation.status, from)
+      )
     );
 
-  if (affected.length === 0) return;
+  if (affected.length === 0) {
+    return;
+  }
 
   await db
     .update(conversation)
     .set({ status: to })
     .where(
       and(
-        or(eq(conversation.user1Id, targetId), eq(conversation.user2Id, targetId)),
-        eq(conversation.status, from),
-      ),
+        or(
+          eq(conversation.user1Id, targetId),
+          eq(conversation.user2Id, targetId)
+        ),
+        eq(conversation.status, from)
+      )
     );
 
-  console.info(`[moderation] ${logMessage}`, { targetId, count: affected.length });
+  console.info(`[moderation] ${logMessage}`, {
+    targetId,
+    count: affected.length,
+  });
 }
 
 // #109 — Block removed Student's email from re-registration
-async function handleStudentRemovedBlocklistEmail(event: StudentRemovedEvent): Promise<void> {
+async function handleStudentRemovedBlocklistEmail(
+  event: StudentRemovedEvent
+): Promise<void> {
   const [userRow] = await db
     .select({ email: user.email })
     .from(user)
@@ -112,8 +137,32 @@ async function handleStudentRemovedBlocklistEmail(event: StudentRemovedEvent): P
   }
 }
 
+type Unsubscribe = () => void;
+let subscriptions: Unsubscribe[] = [];
+
+function listen<K extends Parameters<typeof domainEvents.on>[0]>(
+  name: K,
+  fn: Parameters<typeof domainEvents.on<K>>[1]
+): void {
+  domainEvents.on(name, fn);
+  subscriptions.push(() => domainEvents.off(name as never, fn as never));
+}
+
+/** Removes the listeners that registerModerationHandlers added. */
+export function unregisterModerationHandlers(): void {
+  for (const unsubscribe of subscriptions) {
+    unsubscribe();
+  }
+  subscriptions = [];
+}
+
+/**
+ * Subscribes the moderation cascades. Idempotent: a second call replaces the
+ * first registration, so a cascade never runs twice for one event.
+ */
 export function registerModerationHandlers(): void {
-  domainEvents.on("StudentSuspended", (event) => {
+  unregisterModerationHandlers();
+  listen("StudentSuspended", (event) => {
     void cancelActiveProposalsFor(event.targetId);
     // If both Students in a shared conversation were suspended and only one is
     // lifted later, the conversation re-opens even though the other party is
@@ -123,24 +172,24 @@ export function registerModerationHandlers(): void {
       event.targetId,
       "open",
       "suspended",
-      "Suspended conversations on student suspension",
+      "Suspended conversations on student suspension"
     );
   });
-  domainEvents.on("SuspensionLifted", (event) => {
+  listen("SuspensionLifted", (event) => {
     void transitionConversations(
       event.targetId,
       "suspended",
       "open",
-      "Re-opened conversations on suspension lift",
+      "Re-opened conversations on suspension lift"
     );
   });
-  domainEvents.on("StudentRemoved", (event) => {
+  listen("StudentRemoved", (event) => {
     void cancelActiveProposalsFor(event.targetId);
     void transitionConversations(
       event.targetId,
       "open",
       "closed",
-      "Closed conversations on removal",
+      "Closed conversations on removal"
     );
     void handleStudentRemovedBlocklistEmail(event);
   });

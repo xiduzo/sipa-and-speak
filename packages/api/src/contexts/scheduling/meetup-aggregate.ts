@@ -20,29 +20,29 @@ export type MeetupStatus =
   | "completed"
   | "not_attended";
 
-export type MeetupSnapshot = {
+export interface MeetupSnapshot {
   id: string;
   proposerId: string;
   receiverId: string;
-  venueId: string;
+  rescheduleProposerId: string | null;
+  rescheduleScheduledAt: Date | null;
+  rescheduleVenueId: string | null;
+  round: number;
   scheduledAt: Date;
   status: MeetupStatus;
-  round: number;
-  rescheduleProposerId: string | null;
-  rescheduleVenueId: string | null;
-  rescheduleScheduledAt: Date | null;
-};
+  venueId: string;
+}
 
-export type AttendanceReportSnapshot = {
-  studentId: string;
+export interface AttendanceReportSnapshot {
   attended: boolean;
-};
+  studentId: string;
+}
 
-export type VenueSnapshot = {
+export interface VenueSnapshot {
   id: string;
-  name: string;
   isActive: boolean;
-};
+  name: string;
+}
 
 export type MeetupEventName =
   | "MeetupProposed"
@@ -58,17 +58,23 @@ export type MeetupEventName =
   | "SipAndSpeakMomentCompleted"
   | "MeetupNotAttended";
 
-export type DomainEventToEmit = {
+export interface DomainEventToEmit {
   name: MeetupEventName;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  payload: Record<string, any>;
-};
+  payload: Record<string, unknown>;
+}
 
-export type RuleErrorCode = "BAD_REQUEST" | "FORBIDDEN" | "CONFLICT" | "NOT_FOUND";
+export type RuleErrorCode =
+  | "BAD_REQUEST"
+  | "FORBIDDEN"
+  | "CONFLICT"
+  | "NOT_FOUND";
 
 export class MeetupRuleError extends Error {
-  constructor(public code: RuleErrorCode, message: string) {
+  code: RuleErrorCode;
+
+  constructor(code: RuleErrorCode, message: string) {
     super(message);
+    this.code = code;
     this.name = "MeetupRuleError";
   }
 }
@@ -77,7 +83,10 @@ const MAX_ROUND = 5;
 
 function ensureParticipant(s: MeetupSnapshot, actorId: string): void {
   if (s.proposerId !== actorId && s.receiverId !== actorId) {
-    throw new MeetupRuleError("FORBIDDEN", "You are not a participant in this meetup");
+    throw new MeetupRuleError(
+      "FORBIDDEN",
+      "You are not a participant in this meetup"
+    );
   }
 }
 
@@ -98,24 +107,27 @@ export const Meetup = {
     now: Date;
   }): { row: Omit<MeetupSnapshot, "id">; events: DomainEventToEmit[] } {
     if (args.proposerId === args.receiverId) {
-      throw new MeetupRuleError("BAD_REQUEST", "You cannot propose a meetup with yourself");
+      throw new MeetupRuleError(
+        "BAD_REQUEST",
+        "You cannot propose a meetup with yourself"
+      );
     }
     if (args.proposerSuspended) {
       throw new MeetupRuleError(
         "FORBIDDEN",
-        "Suspended Students cannot create meetup proposals.",
+        "Suspended Students cannot create meetup proposals."
       );
     }
     if (!args.isMatched) {
       throw new MeetupRuleError(
         "FORBIDDEN",
-        "You can only propose meetups with your matched partner",
+        "You can only propose meetups with your matched partner"
       );
     }
     if (args.hasDuplicatePending) {
       throw new MeetupRuleError(
         "CONFLICT",
-        "A proposal is already awaiting a response from your partner",
+        "A proposal is already awaiting a response from your partner"
       );
     }
     if (!args.venue) {
@@ -124,13 +136,13 @@ export const Meetup = {
     if (!args.venue.isActive) {
       throw new MeetupRuleError(
         "BAD_REQUEST",
-        "This location is no longer available. Please choose another.",
+        "This location is no longer available. Please choose another."
       );
     }
     if (args.scheduledAt <= args.now) {
       throw new MeetupRuleError(
         "BAD_REQUEST",
-        "The proposed date and time must be in the future",
+        "The proposed date and time must be in the future"
       );
     }
 
@@ -165,21 +177,29 @@ export const Meetup = {
   /** Confirm a pending proposal (receiver-only). */
   confirm(
     state: MeetupSnapshot,
-    args: { actorId: string; venueName: string; conflictsCount: number; now: Date },
+    args: {
+      actorId: string;
+      venueName: string;
+      conflictsCount: number;
+      now: Date;
+    }
   ): { state: MeetupSnapshot; events: DomainEventToEmit[] } {
     if (state.receiverId !== args.actorId) {
       throw new MeetupRuleError(
         "FORBIDDEN",
-        "Only the current responder can accept this proposal",
+        "Only the current responder can accept this proposal"
       );
     }
     if (state.status !== "pending") {
-      throw new MeetupRuleError("CONFLICT", "This proposal has already been responded to");
+      throw new MeetupRuleError(
+        "CONFLICT",
+        "This proposal has already been responded to"
+      );
     }
     if (args.conflictsCount > 0) {
       throw new MeetupRuleError(
         "CONFLICT",
-        "Scheduling conflict: one of the participants already has a confirmed meetup at this date and time",
+        "Scheduling conflict: one of the participants already has a confirmed meetup at this date and time"
       );
     }
 
@@ -203,16 +223,19 @@ export const Meetup = {
   /** Decline a pending proposal (receiver-only). */
   decline(
     state: MeetupSnapshot,
-    args: { actorId: string; now: Date },
+    args: { actorId: string; now: Date }
   ): { state: MeetupSnapshot; events: DomainEventToEmit[] } {
     if (state.receiverId !== args.actorId) {
       throw new MeetupRuleError(
         "FORBIDDEN",
-        "Only the current responder can decline this proposal",
+        "Only the current responder can decline this proposal"
       );
     }
     if (state.status !== "pending") {
-      throw new MeetupRuleError("CONFLICT", "This proposal has already been responded to");
+      throw new MeetupRuleError(
+        "CONFLICT",
+        "This proposal has already been responded to"
+      );
     }
     const next: MeetupSnapshot = { ...state, status: "declined" };
     const events: DomainEventToEmit[] = [
@@ -240,21 +263,24 @@ export const Meetup = {
       venue: VenueSnapshot | null;
       scheduledAt: Date;
       now: Date;
-    },
+    }
   ): { state: MeetupSnapshot; events: DomainEventToEmit[] } {
     if (state.receiverId !== args.actorId) {
       throw new MeetupRuleError(
         "FORBIDDEN",
-        "Only the current responder can counter-propose",
+        "Only the current responder can counter-propose"
       );
     }
     if (state.status !== "pending") {
-      throw new MeetupRuleError("CONFLICT", "This proposal has already been responded to");
+      throw new MeetupRuleError(
+        "CONFLICT",
+        "This proposal has already been responded to"
+      );
     }
     if (state.round >= MAX_ROUND) {
       throw new MeetupRuleError(
         "BAD_REQUEST",
-        "Maximum counter-proposal rounds reached. You can only accept or decline.",
+        "Maximum counter-proposal rounds reached. You can only accept or decline."
       );
     }
     if (!args.venue) {
@@ -263,7 +289,7 @@ export const Meetup = {
     if (!args.venue.isActive) {
       throw new MeetupRuleError(
         "BAD_REQUEST",
-        "This location is no longer available. Please choose another.",
+        "This location is no longer available. Please choose another."
       );
     }
     if (
@@ -272,13 +298,13 @@ export const Meetup = {
     ) {
       throw new MeetupRuleError(
         "BAD_REQUEST",
-        "Counter-proposal must differ from the current proposal in at least one detail",
+        "Counter-proposal must differ from the current proposal in at least one detail"
       );
     }
     if (args.scheduledAt <= args.now) {
       throw new MeetupRuleError(
         "BAD_REQUEST",
-        "The proposed date and time must be in the future",
+        "The proposed date and time must be in the future"
       );
     }
 
@@ -313,16 +339,19 @@ export const Meetup = {
   /** Cancel a confirmed meetup (either participant, before the meetup time). */
   cancel(
     state: MeetupSnapshot,
-    args: { actorId: string; now: Date },
+    args: { actorId: string; now: Date }
   ): { state: MeetupSnapshot; events: DomainEventToEmit[] } {
     ensureParticipant(state, args.actorId);
     if (state.status !== "confirmed") {
-      throw new MeetupRuleError("BAD_REQUEST", "Only confirmed meetups can be cancelled");
+      throw new MeetupRuleError(
+        "BAD_REQUEST",
+        "Only confirmed meetups can be cancelled"
+      );
     }
     if (state.scheduledAt <= args.now) {
       throw new MeetupRuleError(
         "BAD_REQUEST",
-        "This meetup has already taken place and cannot be cancelled",
+        "This meetup has already taken place and cannot be cancelled"
       );
     }
 
@@ -355,19 +384,19 @@ export const Meetup = {
    */
   withdraw(
     state: MeetupSnapshot,
-    args: { actorId: string; now: Date },
+    args: { actorId: string; now: Date }
   ): { state: MeetupSnapshot; events: DomainEventToEmit[] } {
     ensureParticipant(state, args.actorId);
     if (state.proposerId !== args.actorId) {
       throw new MeetupRuleError(
         "FORBIDDEN",
-        "Only the proposer can withdraw this proposal",
+        "Only the proposer can withdraw this proposal"
       );
     }
     if (state.status !== "pending") {
       throw new MeetupRuleError(
         "BAD_REQUEST",
-        "Only pending proposals can be withdrawn",
+        "Only pending proposals can be withdrawn"
       );
     }
 
@@ -394,25 +423,25 @@ export const Meetup = {
       venue: VenueSnapshot | null;
       scheduledAt: Date;
       now: Date;
-    },
+    }
   ): { state: MeetupSnapshot; events: DomainEventToEmit[] } {
     ensureParticipant(state, args.actorId);
     if (state.status !== "confirmed") {
       throw new MeetupRuleError(
         "BAD_REQUEST",
-        "Only confirmed meetups can be rescheduled",
+        "Only confirmed meetups can be rescheduled"
       );
     }
     if (state.scheduledAt <= args.now) {
       throw new MeetupRuleError(
         "BAD_REQUEST",
-        "This meetup has already taken place and cannot be rescheduled",
+        "This meetup has already taken place and cannot be rescheduled"
       );
     }
     if (args.scheduledAt <= args.now) {
       throw new MeetupRuleError(
         "BAD_REQUEST",
-        "The rescheduled date and time must be in the future",
+        "The rescheduled date and time must be in the future"
       );
     }
     if (!args.venue) {
@@ -421,7 +450,7 @@ export const Meetup = {
     if (!args.venue.isActive) {
       throw new MeetupRuleError(
         "BAD_REQUEST",
-        "This location is no longer available. Please choose another.",
+        "This location is no longer available. Please choose another."
       );
     }
     if (
@@ -430,13 +459,13 @@ export const Meetup = {
     ) {
       throw new MeetupRuleError(
         "BAD_REQUEST",
-        "The proposed reschedule is identical to the current meetup. Please change at least one detail.",
+        "The proposed reschedule is identical to the current meetup. Please change at least one detail."
       );
     }
     if (state.rescheduleProposerId !== null) {
       throw new MeetupRuleError(
         "CONFLICT",
-        "A reschedule request is already pending for this meetup. Please wait for your partner to respond.",
+        "A reschedule request is already pending for this meetup. Please wait for your partner to respond."
       );
     }
 
@@ -469,32 +498,36 @@ export const Meetup = {
   /** Accept a pending reschedule (the non-proposing participant only). */
   acceptReschedule(
     state: MeetupSnapshot,
-    args: { actorId: string; rescheduleVenueName: string; now: Date },
+    args: { actorId: string; rescheduleVenueName: string; now: Date }
   ): { state: MeetupSnapshot; events: DomainEventToEmit[] } {
     ensureParticipant(state, args.actorId);
     if (state.status !== "confirmed") {
       throw new MeetupRuleError(
         "BAD_REQUEST",
-        "Only confirmed meetups can have a reschedule accepted",
+        "Only confirmed meetups can have a reschedule accepted"
       );
     }
-    if (state.rescheduleProposerId === null) {
+    if (
+      state.rescheduleProposerId === null ||
+      state.rescheduleVenueId === null ||
+      state.rescheduleScheduledAt === null
+    ) {
       throw new MeetupRuleError(
         "BAD_REQUEST",
-        "No reschedule proposal is pending for this meetup",
+        "No reschedule proposal is pending for this meetup"
       );
     }
     if (state.rescheduleProposerId === args.actorId) {
       throw new MeetupRuleError(
         "FORBIDDEN",
-        "You cannot accept your own reschedule proposal",
+        "You cannot accept your own reschedule proposal"
       );
     }
 
     const next: MeetupSnapshot = {
       ...state,
-      venueId: state.rescheduleVenueId!,
-      scheduledAt: state.rescheduleScheduledAt!,
+      venueId: state.rescheduleVenueId,
+      scheduledAt: state.rescheduleScheduledAt,
       rescheduleProposerId: null,
       rescheduleVenueId: null,
       rescheduleScheduledAt: null,
@@ -519,25 +552,25 @@ export const Meetup = {
   /** Decline a pending reschedule — original meetup details retained. */
   declineReschedule(
     state: MeetupSnapshot,
-    args: { actorId: string; venueName: string; now: Date },
+    args: { actorId: string; venueName: string; now: Date }
   ): { state: MeetupSnapshot; events: DomainEventToEmit[] } {
     ensureParticipant(state, args.actorId);
     if (state.status !== "confirmed") {
       throw new MeetupRuleError(
         "BAD_REQUEST",
-        "Only confirmed meetups can have a reschedule declined",
+        "Only confirmed meetups can have a reschedule declined"
       );
     }
     if (state.rescheduleProposerId === null) {
       throw new MeetupRuleError(
         "BAD_REQUEST",
-        "No reschedule proposal is pending for this meetup",
+        "No reschedule proposal is pending for this meetup"
       );
     }
     if (state.rescheduleProposerId === args.actorId) {
       throw new MeetupRuleError(
         "FORBIDDEN",
-        "You cannot decline your own reschedule proposal",
+        "You cannot decline your own reschedule proposal"
       );
     }
 
@@ -582,7 +615,7 @@ export const Meetup = {
       rating: number | null;
       existingReports: AttendanceReportSnapshot[];
       now: Date;
-    },
+    }
   ): {
     state: MeetupSnapshot;
     report: { studentId: string; attended: boolean; rating: number | null };
@@ -593,25 +626,25 @@ export const Meetup = {
     if (state.status !== "confirmed") {
       throw new MeetupRuleError(
         "BAD_REQUEST",
-        "Only confirmed meetups can receive attendance reports",
+        "Only confirmed meetups can receive attendance reports"
       );
     }
     if (state.scheduledAt > args.now) {
       throw new MeetupRuleError(
         "BAD_REQUEST",
-        "You can only report attendance after the meetup's scheduled time has passed",
+        "You can only report attendance after the meetup's scheduled time has passed"
       );
     }
     if (args.existingReports.some((r) => r.studentId === args.actorId)) {
       throw new MeetupRuleError(
         "CONFLICT",
-        "You have already reported attendance for this meetup",
+        "You have already reported attendance for this meetup"
       );
     }
     if (args.rating !== null && !args.attended) {
       throw new MeetupRuleError(
         "BAD_REQUEST",
-        "Rating can only be provided when attended is true",
+        "Rating can only be provided when attended is true"
       );
     }
 
@@ -669,7 +702,11 @@ export const Meetup = {
 
     return {
       state: next,
-      report: { studentId: args.actorId, attended: args.attended, rating: args.rating },
+      report: {
+        studentId: args.actorId,
+        attended: args.attended,
+        rating: args.rating,
+      },
       outcome,
       events,
     };

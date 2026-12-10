@@ -7,6 +7,7 @@
  *   - Existing notification types are not affected (no regression)
  */
 import { act, renderHook } from "@testing-library/react-native";
+import { useNotificationTapHandler } from "../hooks/use-notification-tap-handler";
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
@@ -40,10 +41,6 @@ function makeNotificationResponse(data: Record<string, unknown>) {
   };
 }
 
-// ── Import after mocks ─────────────────────────────────────────────────────────
-// eslint-disable-next-line import/first
-import { useNotificationTapHandler } from "../hooks/use-notification-tap-handler";
-
 beforeEach(() => {
   tapListener = null;
   mockPush.mockClear();
@@ -57,13 +54,14 @@ describe("#137 — Suggestion list deep-link in decline notification", () => {
   it("tapping the decline notification navigates to the suggestion list screen", async () => {
     renderHook(() => useNotificationTapHandler());
 
-    await act(async () => {
+    await act(() => {
       tapListener?.(
         makeNotificationResponse({
           type: "match_declined",
           matchRequestId: "req-789",
-        }),
+        })
       );
+      return Promise.resolve();
     });
 
     expect(mockPush).toHaveBeenCalledWith("/suggestions");
@@ -71,7 +69,10 @@ describe("#137 — Suggestion list deep-link in decline notification", () => {
 
   it("cold-start tap on decline notification navigates to suggestion list", async () => {
     mockGetLastNotificationResponseAsync.mockResolvedValue(
-      makeNotificationResponse({ type: "match_declined", matchRequestId: "req-cold" }),
+      makeNotificationResponse({
+        type: "match_declined",
+        matchRequestId: "req-cold",
+      })
     );
 
     renderHook(() => useNotificationTapHandler());
@@ -86,12 +87,18 @@ describe("#137 — Suggestion list deep-link in decline notification", () => {
   it("acceptance notification tap still navigates to scheduling screen (no regression)", async () => {
     renderHook(() => useNotificationTapHandler());
 
-    await act(async () => {
+    await act(() => {
       tapListener?.(
-        makeNotificationResponse({ type: "match_accepted", matchedWithUserId: "partner-abc" }),
+        makeNotificationResponse({
+          type: "match_accepted",
+          matchedWithUserId: "partner-abc",
+        })
       );
+      return Promise.resolve();
     });
 
-    expect(mockPush).toHaveBeenCalledWith("/propose-meetup?partnerId=partner-abc");
+    expect(mockPush).toHaveBeenCalledWith(
+      "/propose-meetup?partnerId=partner-abc"
+    );
   });
 });

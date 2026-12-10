@@ -2,9 +2,9 @@ import { Toaster } from "@sip-and-speak/ui/components/sonner";
 import type { QueryClient } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import {
+  createRootRouteWithContext,
   HeadContent,
   Outlet,
-  createRootRouteWithContext,
   useRouterState,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
@@ -16,8 +16,8 @@ import type { trpc } from "@/utils/trpc";
 import "../index.css";
 
 export interface RouterAppContext {
-  trpc: typeof trpc;
   queryClient: QueryClient;
+  trpc: typeof trpc;
 }
 
 export const Route = createRootRouteWithContext<RouterAppContext>()({
@@ -65,8 +65,8 @@ function RootComponent() {
       <ThemeProvider
         attribute="class"
         defaultTheme="dark"
-        forcedTheme={isPublic ? "light" : undefined}
         disableTransitionOnChange
+        forcedTheme={isPublic ? "light" : undefined}
         storageKey="vite-ui-theme"
       >
         {isPublic ? (
@@ -79,7 +79,7 @@ function RootComponent() {
         <Toaster richColors />
       </ThemeProvider>
       <TanStackRouterDevtools position="bottom-left" />
-      <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
+      <ReactQueryDevtools buttonPosition="bottom-right" position="bottom" />
     </>
   );
 }

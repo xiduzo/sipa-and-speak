@@ -1,6 +1,7 @@
 {
   "name": "sip-and-speak",
   "private": true,
+  "type": "module",
   "workspaces": {
     "packages": [
       "apps/*",
@@ -25,29 +26,32 @@
       "@better-auth/expo": "1.5.5"
     }
   },
-  "type": "module",
-  "overrides": {
-    "expo-constants": "55.0.13"
+  "scripts": {
+    "build": "turbo build",
+    "check": "ultracite check",
+    "check:arch": "bash scripts/check-arch.sh",
+    "check-types": "turbo check-types",
+    "db:down": "turbo -F @sip-and-speak/db db:down",
+    "db:generate": "turbo -F @sip-and-speak/db db:generate",
+    "db:migrate": "turbo -F @sip-and-speak/db db:migrate",
+    "db:push": "turbo -F @sip-and-speak/db db:push",
+    "db:start": "turbo -F @sip-and-speak/db db:start",
+    "db:stop": "turbo -F @sip-and-speak/db db:stop",
+    "db:studio": "turbo -F @sip-and-speak/db db:studio",
+    "db:watch": "turbo -F @sip-and-speak/db db:watch",
+    "dev": "turbo dev",
+    "dev:native": "turbo -F native dev",
+    "dev:server": "turbo -F server dev",
+    "dev:web": "turbo -F web dev",
+    "fix": "ultracite fix",
+    "prepare": "lefthook install",
+    "test": "turbo test --filter=@sip-and-speak/api --filter=@sip-and-speak/auth --filter=@sip-and-speak/db --filter=@sip-and-speak/notifications --ui=stream"
   },
   "resolutions": {
     "expo-constants": "55.0.13"
   },
-  "scripts": {
-    "dev": "turbo dev",
-    "build": "turbo build",
-    "check-types": "turbo check-types",
-    "dev:native": "turbo -F native dev",
-    "dev:web": "turbo -F web dev",
-    "dev:server": "turbo -F server dev",
-    "db:push": "turbo -F @sip-and-speak/db db:push",
-    "db:studio": "turbo -F @sip-and-speak/db db:studio",
-    "db:generate": "turbo -F @sip-and-speak/db db:generate",
-    "db:migrate": "turbo -F @sip-and-speak/db db:migrate",
-    "db:start": "turbo -F @sip-and-speak/db db:start",
-    "db:watch": "turbo -F @sip-and-speak/db db:watch",
-    "db:stop": "turbo -F @sip-and-speak/db db:stop",
-    "db:down": "turbo -F @sip-and-speak/db db:down",
-    "test": "turbo test --filter=@sip-and-speak/api --filter=@sip-and-speak/auth --filter=@sip-and-speak/db --filter=@sip-and-speak/notifications --ui=stream"
+  "overrides": {
+    "expo-constants": "55.0.13"
   },
   "dependencies": {
     "@react-native-community/datetimepicker": "^9.1.0",
@@ -56,11 +60,15 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.9",
     "@sip-and-speak/config": "workspace:*",
     "@types/bun": "catalog:",
     "babel-preset-expo": "^55.0.19",
+    "dependency-cruiser": "^18.9.1",
+    "lefthook": "^2.3.2",
     "turbo": "^2.8.12",
-    "typescript": "^5"
+    "typescript": "^5",
+    "ultracite": "8.3.2"
   },
   "packageManager": "bun@1.3.10"
 }

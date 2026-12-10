@@ -10,15 +10,21 @@
  * drizzle, or fetch mocking.
  */
 import { beforeEach, describe, expect, it } from "bun:test";
-import { InMemoryDelivery, setDelivery } from "../delivery";
-import { InMemoryTokenStore, setTokenStore } from "../recipe";
+import { setDelivery } from "../delivery";
 import { handleMatchRequestDeclined } from "../dispatcher";
+import { InMemoryDelivery } from "../in-memory-delivery";
+import { InMemoryTokenStore } from "../in-memory-token-store";
+import { setTokenStore } from "../recipe";
 
 const delivery = new InMemoryDelivery();
 const tokens = new InMemoryTokenStore();
 
 function makeDeclinedEvent(
-  overrides: Partial<{ requesterId: string; receiverId: string; matchRequestId: string }> = {},
+  overrides: Partial<{
+    requesterId: string;
+    receiverId: string;
+    matchRequestId: string;
+  }> = {}
 ) {
   return {
     matchRequestId: overrides.matchRequestId ?? "req-456",
@@ -37,18 +43,24 @@ beforeEach(() => {
 
 describe("#135 — Push notification on MatchRequestDeclined", () => {
   it("sends a push notification to the requester when their request is declined", async () => {
-    tokens.set("requester-id", [{ id: "tok-2", token: "ExponentPushToken[def]" }]);
+    tokens.set("requester-id", [
+      { id: "tok-2", token: "ExponentPushToken[def]" },
+    ]);
 
     await handleMatchRequestDeclined(makeDeclinedEvent());
 
     expect(delivery.sent).toHaveLength(1);
 
-    const messages = delivery.sent[0];
-    if (!messages) throw new Error("Expected a delivery batch");
+    const [messages] = delivery.sent;
+    if (!messages) {
+      throw new Error("Expected a delivery batch");
+    }
     expect(messages).toHaveLength(1);
 
-    const msg = messages[0];
-    if (!msg) throw new Error("Expected a message");
+    const [msg] = messages;
+    if (!msg) {
+      throw new Error("Expected a message");
+    }
 
     expect(msg.to).toBe("ExponentPushToken[def]");
     expect(msg.title).toBe("Your match request was not accepted");
@@ -57,12 +69,18 @@ describe("#135 — Push notification on MatchRequestDeclined", () => {
   });
 
   it("does not include the receiver's name in the notification body", async () => {
-    tokens.set("requester-id", [{ id: "tok-2", token: "ExponentPushToken[def]" }]);
+    tokens.set("requester-id", [
+      { id: "tok-2", token: "ExponentPushToken[def]" },
+    ]);
 
-    await handleMatchRequestDeclined(makeDeclinedEvent({ receiverId: "receiver-xyz" }));
+    await handleMatchRequestDeclined(
+      makeDeclinedEvent({ receiverId: "receiver-xyz" })
+    );
 
-    const msg = delivery.sent[0]?.[0];
-    if (!msg) throw new Error("Expected a message");
+    const [msg] = delivery.sent[0] ?? [];
+    if (!msg) {
+      throw new Error("Expected a message");
+    }
 
     // Body must not reference the receiver identity — privacy invariant
     expect(msg.body).not.toContain("receiver-xyz");

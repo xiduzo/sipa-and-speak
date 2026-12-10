@@ -1,8 +1,8 @@
-import { z } from "zod";
-import { TRPCError } from "@trpc/server";
-import { and, count, eq, ne } from "drizzle-orm";
 import { db } from "@sip-and-speak/db";
 import { meetup, venue } from "@sip-and-speak/db/schema/scheduling";
+import { TRPCError } from "@trpc/server";
+import { and, count, eq, ne } from "drizzle-orm";
+import { z } from "zod";
 import { moderatorProcedure, router } from "../../index";
 
 async function assertNameUnique(name: string, excludeId?: string) {
@@ -27,7 +27,7 @@ export const adminVenueRouter = router({
         description: z.string().optional(),
         latitude: z.number(),
         longitude: z.number(),
-      }),
+      })
     )
     .mutation(async ({ input }) => {
       await assertNameUnique(input.name);
@@ -43,9 +43,7 @@ export const adminVenueRouter = router({
       return created;
     }),
 
-  findAll: moderatorProcedure.query(async () => {
-    return db.select().from(venue);
-  }),
+  findAll: moderatorProcedure.query(async () => db.select().from(venue)),
 
   findById: moderatorProcedure
     .input(z.object({ id: z.string() }))
@@ -66,15 +64,19 @@ export const adminVenueRouter = router({
         id: z.string(),
         name: z.string().min(1).optional(),
         description: z.string().nullable().optional(),
-      }),
+      })
     )
     .mutation(async ({ input }) => {
       if (input.name) {
         await assertNameUnique(input.name, input.id);
       }
       const patch: Partial<typeof venue.$inferInsert> = {};
-      if (input.name !== undefined) patch.name = input.name;
-      if (input.description !== undefined) patch.description = input.description;
+      if (input.name !== undefined) {
+        patch.name = input.name;
+      }
+      if (input.description !== undefined) {
+        patch.description = input.description;
+      }
 
       const [updated] = await db
         .update(venue)
@@ -95,10 +97,7 @@ export const adminVenueRouter = router({
           .select({ count: count() })
           .from(meetup)
           .where(
-            and(
-              eq(meetup.venueId, input.id),
-              eq(meetup.status, "pending"),
-            ),
+            and(eq(meetup.venueId, input.id), eq(meetup.status, "pending"))
           ),
         db
           .select({ count: count() })

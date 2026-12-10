@@ -11,9 +11,15 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { domainEvents } from "@sip-and-speak/api/domain-events";
-import { InMemoryDelivery, setDelivery } from "../delivery";
-import { InMemoryTokenStore, setTokenStore } from "../recipe";
-import { registerNotificationHandlers } from "../dispatcher";
+import { must } from "@sip-and-speak/api/lib/must";
+import { setDelivery } from "../delivery";
+import {
+  registerNotificationHandlers,
+  settleNotifications,
+} from "../dispatcher";
+import { InMemoryDelivery } from "../in-memory-delivery";
+import { InMemoryTokenStore } from "../in-memory-token-store";
+import { setTokenStore } from "../recipe";
 
 const PROPOSER_ID = "proposer-abc";
 const RECEIVER_ID = "receiver-xyz";
@@ -21,7 +27,7 @@ const RECEIVER_ID = "receiver-xyz";
 const delivery = new InMemoryDelivery();
 const tokens = new InMemoryTokenStore();
 
-const flush = () => new Promise((r) => setTimeout(r, 10));
+const flush = settleNotifications;
 
 describe("handleMeetupDeclined", () => {
   beforeEach(() => {
@@ -33,13 +39,18 @@ describe("handleMeetupDeclined", () => {
     registerNotificationHandlers();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await settleNotifications();
     domainEvents.removeAllListeners();
   });
 
   it("notifies both Students when a proposal is declined", async () => {
-    tokens.set(PROPOSER_ID, [{ id: "pt-1", token: "ExponentPushToken[proposer-token]" }]);
-    tokens.set(RECEIVER_ID, [{ id: "rt-1", token: "ExponentPushToken[receiver-token]" }]);
+    tokens.set(PROPOSER_ID, [
+      { id: "pt-1", token: "ExponentPushToken[proposer-token]" },
+    ]);
+    tokens.set(RECEIVER_ID, [
+      { id: "rt-1", token: "ExponentPushToken[receiver-token]" },
+    ]);
 
     domainEvents.emit("MeetupDeclined", {
       meetupId: "meetup-1",
@@ -51,11 +62,15 @@ describe("handleMeetupDeclined", () => {
     await flush();
 
     expect(delivery.sent.length).toBe(1);
-    const msgs = delivery.sent[0]!;
+    const msgs = must(delivery.sent[0]);
     expect(msgs.length).toBe(2);
-    expect(msgs.map((m) => m.to)).toContain("ExponentPushToken[proposer-token]");
-    expect(msgs.map((m) => m.to)).toContain("ExponentPushToken[receiver-token]");
-    expect(msgs[0]!.title).toBe("Meetup proposal declined");
+    expect(msgs.map((m) => m.to)).toContain(
+      "ExponentPushToken[proposer-token]"
+    );
+    expect(msgs.map((m) => m.to)).toContain(
+      "ExponentPushToken[receiver-token]"
+    );
+    expect(must(msgs[0]).title).toBe("Meetup proposal declined");
   });
 
   it("sends no notification when neither Student has a device token", async () => {

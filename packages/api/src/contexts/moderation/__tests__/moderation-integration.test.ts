@@ -16,49 +16,81 @@
  */
 import "../../../__test-support__/harness";
 
-import { describe, it, expect, beforeEach } from "bun:test";
-import { eq } from "drizzle-orm";
-
+import { beforeEach, describe, expect, it } from "bun:test";
 import { db } from "@sip-and-speak/db";
 import { user } from "@sip-and-speak/db/schema/auth";
-import { userFlag, blockedEmail } from "@sip-and-speak/db/schema/moderation";
-import { meetup, venue } from "@sip-and-speak/db/schema/scheduling";
 import { conversation } from "@sip-and-speak/db/schema/conversation";
-
-import { appRouter } from "../../../routers";
+import { blockedEmail, userFlag } from "@sip-and-speak/db/schema/moderation";
+import { meetup, venue } from "@sip-and-speak/db/schema/scheduling";
+import { eq } from "drizzle-orm";
 import {
-  resetDb,
   buildSessionContext,
   captureEvents,
+  resetDb,
   TEST_MODERATOR_EMAIL,
 } from "../../../__test-support__/harness";
-import { registerModerationHandlers } from "../handlers";
 import { domainEvents } from "../../../domain-events";
+import { must } from "../../../lib/must";
+import { appRouter } from "../../../routers";
+import { registerModerationHandlers } from "../handlers";
 
 const MOD_ID = "u-mod";
 const TARGET_ID = "u-target";
 const PEER_ID = "u-peer";
 
 function moderatorCaller() {
-  return appRouter.createCaller(buildSessionContext(MOD_ID, TEST_MODERATOR_EMAIL));
+  return appRouter.createCaller(
+    buildSessionContext(MOD_ID, TEST_MODERATOR_EMAIL)
+  );
 }
 
-async function seedUsers(targetStatus: "active" | "suspended" | "removed" = "active") {
+async function seedUsers(
+  targetStatus: "active" | "suspended" | "removed" = "active"
+) {
   // pg-mem cannot mix explicit values and `default` for the same column across
   // rows of one multi-row insert — set studentStatus explicitly on every row.
   await db.insert(user).values([
-    { id: MOD_ID, name: "Mod", email: TEST_MODERATOR_EMAIL, emailVerified: true, studentStatus: "active", createdAt: new Date(), updatedAt: new Date() },
-    { id: TARGET_ID, name: "Target", email: "target@example.com", emailVerified: true, studentStatus: targetStatus, createdAt: new Date(), updatedAt: new Date() },
-    { id: PEER_ID, name: "Peer", email: "peer@example.com", emailVerified: true, studentStatus: "active", createdAt: new Date(), updatedAt: new Date() },
+    {
+      id: MOD_ID,
+      name: "Mod",
+      email: TEST_MODERATOR_EMAIL,
+      emailVerified: true,
+      studentStatus: "active",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+    {
+      id: TARGET_ID,
+      name: "Target",
+      email: "target@example.com",
+      emailVerified: true,
+      studentStatus: targetStatus,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+    {
+      id: PEER_ID,
+      name: "Peer",
+      email: "peer@example.com",
+      emailVerified: true,
+      studentStatus: "active",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
   ]);
 }
 
 async function seedOpenFlag(): Promise<string> {
   const [flag] = await db
     .insert(userFlag)
-    .values({ reporterId: PEER_ID, targetId: TARGET_ID, reason: "SPAM", status: "open" })
+    .values({
+      reporterId: PEER_ID,
+      targetId: TARGET_ID,
+      reason: "SPAM",
+      status: "open",
+    })
     .returning();
-  return flag!.id;
+  return must(flag).id;
 }
 
 async function loadTargetStatus(): Promise<string | null> {
@@ -104,19 +136,23 @@ describe("moderation integration — suspendStudent", () => {
     const flagId = await seedOpenFlag();
     const capture = captureEvents();
 
-    const result = await moderatorCaller().moderation.suspendStudent({ flagId });
+    const result = await moderatorCaller().moderation.suspendStudent({
+      flagId,
+    });
 
     expect(result).toEqual({ success: true });
     expect(await loadTargetStatus()).toBe("suspended");
     const flag = await loadFlag(flagId);
-    expect(flag!.status).toBe("resolved");
-    expect(flag!.outcome).toBe("suspended");
-    expect(flag!.moderatorId).toBe(MOD_ID);
-    expect(flag!.resolvedAt).not.toBeNull();
+    expect(must(flag).status).toBe("resolved");
+    expect(must(flag).outcome).toBe("suspended");
+    expect(must(flag).moderatorId).toBe(MOD_ID);
+    expect(must(flag).resolvedAt).not.toBeNull();
 
-    const suspended = capture.events.filter((e) => e.name === "StudentSuspended");
+    const suspended = capture.events.filter(
+      (e) => e.name === "StudentSuspended"
+    );
     expect(suspended).toHaveLength(1);
-    expect(suspended[0]!.payload).toMatchObject({
+    expect(must(suspended[0]).payload).toMatchObject({
       flagId,
       targetId: TARGET_ID,
       moderatorId: MOD_ID,
@@ -127,7 +163,9 @@ describe("moderation integration — suspendStudent", () => {
   it("rejects an unknown flag with NOT_FOUND", async () => {
     await seedUsers();
     expect(
-      await trpcCode(moderatorCaller().moderation.suspendStudent({ flagId: "nope" })),
+      await trpcCode(
+        moderatorCaller().moderation.suspendStudent({ flagId: "nope" })
+      )
     ).toBe("NOT_FOUND");
   });
 
@@ -135,17 +173,17 @@ describe("moderation integration — suspendStudent", () => {
     await seedUsers("suspended");
     const flagId = await seedOpenFlag();
     expect(
-      await trpcCode(moderatorCaller().moderation.suspendStudent({ flagId })),
+      await trpcCode(moderatorCaller().moderation.suspendStudent({ flagId }))
     ).toBe("CONFLICT");
     // guard failure writes nothing
-    expect((await loadFlag(flagId))!.status).toBe("open");
+    expect(must(await loadFlag(flagId)).status).toBe("open");
   });
 
   it("rejects a removed student with BAD_REQUEST (unified guard)", async () => {
     await seedUsers("removed");
     const flagId = await seedOpenFlag();
     expect(
-      await trpcCode(moderatorCaller().moderation.suspendStudent({ flagId })),
+      await trpcCode(moderatorCaller().moderation.suspendStudent({ flagId }))
     ).toBe("BAD_REQUEST");
     expect(await loadTargetStatus()).toBe("removed");
   });
@@ -166,14 +204,19 @@ describe("moderation integration — liftSuspension", () => {
     expect(await loadTargetStatus()).toBe("active");
     const lifted = capture.events.filter((e) => e.name === "SuspensionLifted");
     expect(lifted).toHaveLength(1);
-    expect(lifted[0]!.payload).toMatchObject({ targetId: TARGET_ID, moderatorId: MOD_ID });
+    expect(must(lifted[0]).payload).toMatchObject({
+      targetId: TARGET_ID,
+      moderatorId: MOD_ID,
+    });
     capture.stop();
   });
 
   it("rejects a non-suspended student with BAD_REQUEST", async () => {
     await seedUsers("active");
     expect(
-      await trpcCode(moderatorCaller().moderation.liftSuspension({ targetId: TARGET_ID })),
+      await trpcCode(
+        moderatorCaller().moderation.liftSuspension({ targetId: TARGET_ID })
+      )
     ).toBe("BAD_REQUEST");
   });
 });
@@ -193,12 +236,12 @@ describe("moderation integration — removeStudent", () => {
 
     expect(await loadTargetStatus()).toBe("removed");
     const flag = await loadFlag(flagId);
-    expect(flag!.status).toBe("resolved");
-    expect(flag!.outcome).toBe("removed");
+    expect(must(flag).status).toBe("resolved");
+    expect(must(flag).outcome).toBe("removed");
 
     const removed = capture.events.filter((e) => e.name === "StudentRemoved");
     expect(removed).toHaveLength(1);
-    expect(removed[0]!.payload).toMatchObject({
+    expect(must(removed[0]).payload).toMatchObject({
       flagId,
       targetId: TARGET_ID,
       moderatorId: MOD_ID,
@@ -214,8 +257,10 @@ describe("moderation integration — removeStudent", () => {
     const result = await moderatorCaller().moderation.removeStudent({ flagId });
 
     expect(result).toEqual({ success: true });
-    expect((await loadFlag(flagId))!.status).toBe("open");
-    expect(capture.events.filter((e) => e.name === "StudentRemoved")).toHaveLength(0);
+    expect(must(await loadFlag(flagId)).status).toBe("open");
+    expect(
+      capture.events.filter((e) => e.name === "StudentRemoved")
+    ).toHaveLength(0);
     capture.stop();
   });
 });
@@ -233,22 +278,31 @@ describe("moderation integration — direct admin actions (suspendUser / removeU
     await moderatorCaller().moderation.suspendUser({ targetId: TARGET_ID });
 
     expect(await loadTargetStatus()).toBe("suspended");
-    const suspended = capture.events.filter((e) => e.name === "StudentSuspended");
+    const suspended = capture.events.filter(
+      (e) => e.name === "StudentSuspended"
+    );
     expect(suspended).toHaveLength(1);
-    expect(suspended[0]!.payload).toMatchObject({ flagId: null, targetId: TARGET_ID });
+    expect(must(suspended[0]).payload).toMatchObject({
+      flagId: null,
+      targetId: TARGET_ID,
+    });
     capture.stop();
   });
 
   it("suspendUser rejects removed → BAD_REQUEST, suspended → CONFLICT", async () => {
     await seedUsers("removed");
     expect(
-      await trpcCode(moderatorCaller().moderation.suspendUser({ targetId: TARGET_ID })),
+      await trpcCode(
+        moderatorCaller().moderation.suspendUser({ targetId: TARGET_ID })
+      )
     ).toBe("BAD_REQUEST");
 
     resetDb();
     await seedUsers("suspended");
     expect(
-      await trpcCode(moderatorCaller().moderation.suspendUser({ targetId: TARGET_ID })),
+      await trpcCode(
+        moderatorCaller().moderation.suspendUser({ targetId: TARGET_ID })
+      )
     ).toBe("CONFLICT");
   });
 
@@ -258,12 +312,18 @@ describe("moderation integration — direct admin actions (suspendUser / removeU
 
     await moderatorCaller().moderation.removeUser({ targetId: TARGET_ID });
     expect(await loadTargetStatus()).toBe("removed");
-    expect(capture.events.filter((e) => e.name === "StudentRemoved")).toHaveLength(1);
+    expect(
+      capture.events.filter((e) => e.name === "StudentRemoved")
+    ).toHaveLength(1);
 
     // second call: no-op success, no second event
-    const again = await moderatorCaller().moderation.removeUser({ targetId: TARGET_ID });
+    const again = await moderatorCaller().moderation.removeUser({
+      targetId: TARGET_ID,
+    });
     expect(again).toEqual({ success: true });
-    expect(capture.events.filter((e) => e.name === "StudentRemoved")).toHaveLength(1);
+    expect(
+      capture.events.filter((e) => e.name === "StudentRemoved")
+    ).toHaveLength(1);
     capture.stop();
   });
 });
@@ -277,35 +337,47 @@ describe("moderation integration — cascade handlers (against pg-mem)", () => {
   /** Handlers are fire-and-forget; give the event loop a few ticks. */
   const settleCascade = () => new Promise((r) => setTimeout(r, 50));
 
-  async function seedMeetup(status: "confirmed" | "pending" | "completed" = "confirmed") {
+  async function seedMeetup(
+    status: "confirmed" | "pending" | "completed" = "confirmed"
+  ) {
     const [v] = await db
       .insert(venue)
-      .values({ name: "Cafe Test", latitude: 51.4, longitude: 5.45, isActive: true })
+      .values({
+        name: "Cafe Test",
+        latitude: 51.4,
+        longitude: 5.45,
+        isActive: true,
+      })
       .returning();
     const [m] = await db
       .insert(meetup)
       .values({
         proposerId: TARGET_ID,
         receiverId: PEER_ID,
-        venueId: v!.id,
+        venueId: must(v).id,
         scheduledAt: new Date("2099-01-01T18:00:00Z"),
         status,
       })
       .returning();
-    return m!.id;
+    return must(m).id;
   }
 
-  async function seedConversation(status: "open" | "suspended" | "closed" = "open") {
+  async function seedConversation(
+    status: "open" | "suspended" | "closed" = "open"
+  ) {
     const [c] = await db
       .insert(conversation)
       .values({ user1Id: TARGET_ID, user2Id: PEER_ID, status })
       .returning();
-    return c!.id;
+    return must(c).id;
   }
 
   async function meetupStatus(id: string) {
-    const [row] = await db.select({ status: meetup.status }).from(meetup).where(eq(meetup.id, id));
-    return row!.status;
+    const [row] = await db
+      .select({ status: meetup.status })
+      .from(meetup)
+      .where(eq(meetup.id, id));
+    return must(row).status;
   }
 
   async function conversationStatus(id: string) {
@@ -313,7 +385,7 @@ describe("moderation integration — cascade handlers (against pg-mem)", () => {
       .select({ status: conversation.status })
       .from(conversation)
       .where(eq(conversation.id, id));
-    return row!.status;
+    return must(row).status;
   }
 
   it("suspendUser cascades: active proposals cancelled, open conversations suspended, ProposalsCancelledByCascade emitted", async () => {
@@ -330,9 +402,14 @@ describe("moderation integration — cascade handlers (against pg-mem)", () => {
     expect(await meetupStatus(meetupId)).toBe("cancelled");
     expect(await conversationStatus(conversationId)).toBe("suspended");
 
-    const cascades = capture.events.filter((e) => e.name === "ProposalsCancelledByCascade");
+    const cascades = capture.events.filter(
+      (e) => e.name === "ProposalsCancelledByCascade"
+    );
     expect(cascades).toHaveLength(1);
-    expect(cascades[0]!.payload).toEqual({ targetId: TARGET_ID, peerIds: [PEER_ID] });
+    expect(must(cascades[0]).payload).toEqual({
+      targetId: TARGET_ID,
+      peerIds: [PEER_ID],
+    });
     capture.stop();
   });
 
@@ -348,7 +425,7 @@ describe("moderation integration — cascade handlers (against pg-mem)", () => {
 
     expect(await meetupStatus(meetupId)).toBe("completed");
     expect(
-      capture.events.filter((e) => e.name === "ProposalsCancelledByCascade"),
+      capture.events.filter((e) => e.name === "ProposalsCancelledByCascade")
     ).toHaveLength(0);
     capture.stop();
   });
@@ -387,9 +464,14 @@ describe("moderation integration — cascade handlers (against pg-mem)", () => {
       .where(eq(blockedEmail.email, "target@example.com"));
     expect(blocked?.email).toBe("target@example.com");
 
-    const cascades = capture.events.filter((e) => e.name === "ProposalsCancelledByCascade");
+    const cascades = capture.events.filter(
+      (e) => e.name === "ProposalsCancelledByCascade"
+    );
     expect(cascades).toHaveLength(1);
-    expect(cascades[0]!.payload).toEqual({ targetId: TARGET_ID, peerIds: [PEER_ID] });
+    expect(must(cascades[0]).payload).toEqual({
+      targetId: TARGET_ID,
+      peerIds: [PEER_ID],
+    });
     capture.stop();
   });
 });

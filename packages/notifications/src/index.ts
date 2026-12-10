@@ -1,33 +1,31 @@
 export {
-  registerNotificationHandlers,
-  handleMatchRequestAccepted,
-  handleMatchRequestDeclined,
-  handleMessagingOptInPrompted,
-  handleMessagingNudge,
-  handleConversationOpened,
-  handleMessagingDeclineOutcome,
-  handleMessageSent,
-} from "./dispatcher";
-
-export {
-  type NotificationDelivery,
   type DeliveryMessage,
   type DeliveryTicket,
   ExpoPushDelivery,
-  InMemoryDelivery,
   getDelivery,
+  type NotificationDelivery,
   setDelivery,
 } from "./delivery";
-
 export {
+  handleConversationOpened,
+  handleMatchRequestAccepted,
+  handleMatchRequestDeclined,
+  handleMessageSent,
+  handleMessagingDeclineOutcome,
+  handleMessagingNudge,
+  handleMessagingOptInPrompted,
+  registerNotificationHandlers,
+} from "./dispatcher";
+export { InMemoryDelivery } from "./in-memory-delivery";
+export { InMemoryTokenStore } from "./in-memory-token-store";
+export {
+  DbTokenStore,
+  dispatch,
+  getTokenStore,
   type Recipe,
+  setTokenStore,
+  staleTokenIds,
   type TokenRow,
   type TokenStore,
-  dispatch,
   toDeliveryMessages,
-  staleTokenIds,
-  getTokenStore,
-  setTokenStore,
-  DbTokenStore,
-  InMemoryTokenStore,
 } from "./recipe";

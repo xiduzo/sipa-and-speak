@@ -32,16 +32,16 @@ function RouteComponent() {
   return (
     <div className="mx-auto max-w-3xl p-6 sm:p-8">
       <PageHeader
+        description="Your Sip & Speak account at a glance."
         eyebrow={`welcome back, ${session.data?.user.name?.split(" ")[0] ?? "friend"}`}
         title="Dashboard"
-        description="Your Sip & Speak account at a glance."
       />
 
-      <div className="rounded-2xl border border-border bg-card p-6">
+      <div className="border-border bg-card rounded-2xl border p-6">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <p className="text-sm text-muted-foreground">Current plan</p>
-            <p className="mt-1 font-heading text-2xl font-extrabold text-foreground">
+            <p className="text-muted-foreground text-sm">Current plan</p>
+            <p className="font-heading text-foreground mt-1 text-2xl font-extrabold">
               {hasProSubscription ? "Pro" : "Free"}
             </p>
           </div>
@@ -70,11 +70,11 @@ function RouteComponent() {
           )}
         </div>
 
-        {privateData.data?.message && (
-          <p className="mt-6 border-t border-border pt-4 text-xs text-muted-foreground">
+        {privateData.data?.message ? (
+          <p className="border-border text-muted-foreground mt-6 border-t pt-4 text-xs">
             {privateData.data.message}
           </p>
-        )}
+        ) : null}
       </div>
     </div>
   );

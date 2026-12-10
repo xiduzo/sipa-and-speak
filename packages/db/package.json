@@ -13,16 +13,16 @@
     }
   },
   "scripts": {
-    "db:push": "drizzle-kit push",
-    "db:generate": "drizzle-kit generate",
-    "db:studio": "drizzle-kit studio",
-    "db:migrate": "drizzle-kit migrate",
-    "db:start": "docker compose up -d",
-    "db:watch": "docker compose up",
-    "db:stop": "docker compose stop",
-    "db:down": "docker compose down",
-    "db:seed:venues": "bun run src/seed/venues.ts",
     "db:cleanup:stray-venues": "bun run src/seed/cleanup-stray-venues.ts",
+    "db:down": "docker compose down",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:push": "drizzle-kit push",
+    "db:seed:venues": "bun run src/seed/venues.ts",
+    "db:start": "docker compose up -d",
+    "db:stop": "docker compose stop",
+    "db:studio": "drizzle-kit studio",
+    "db:watch": "docker compose up",
     "test": "bun test"
   },
   "dependencies": {

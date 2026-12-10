@@ -1,15 +1,20 @@
-import { Pressable, Text, View } from "react-native";
-
-import { CARD } from "./tokens";
+import { Pressable, Text } from "react-native";
+import { assertNever } from "@/utils/assert-never";
 import { formatDayTime } from "./format";
 import type { HomeState } from "./home-state";
+import { CARD } from "./tokens";
 
-type Props = {
-  state: HomeState;
+interface Props {
   onPress: () => void;
-};
+  state: HomeState;
+}
 
-function describe(state: HomeState): { eyebrow: string; title: string; subtitle: string; emoji: string } {
+function describe(state: HomeState): {
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  emoji: string;
+} {
   switch (state.kind) {
     case "post":
       return {
@@ -49,10 +54,15 @@ function describe(state: HomeState): { eyebrow: string; title: string; subtitle:
     case "nomeetup":
       return {
         eyebrow: "DISCOVER",
-        title: state.matchCount > 0 ? `${state.matchCount} matches waiting` : "Browse buddies",
+        title:
+          state.matchCount > 0
+            ? `${state.matchCount} matches waiting`
+            : "Browse buddies",
         subtitle: "Find someone new",
         emoji: "🔎",
       };
+    default:
+      return assertNever(state);
   }
 }
 
@@ -60,29 +70,29 @@ export function SecondaryCard({ state, onPress }: Props) {
   const { eyebrow, title, subtitle, emoji } = describe(state);
   return (
     <Pressable
-      testID={`secondary-${state.kind}`}
-      onPress={onPress}
       className="flex-1 rounded-2xl p-4"
+      onPress={onPress}
       style={{ backgroundColor: CARD, minHeight: 110 }}
+      testID={`secondary-${state.kind}`}
     >
       <Text style={{ fontSize: 22 }}>{emoji}</Text>
       <Text
-        className="font-manrope-semi tracking-widest text-brand-muted-foreground mt-2"
+        className="font-manrope-semi text-brand-muted-foreground mt-2 tracking-widest"
         style={{ fontSize: 10 }}
       >
         {eyebrow}
       </Text>
       <Text
         className="text-brand-foreground font-manrope-bold mt-1"
-        style={{ fontSize: 14 }}
         numberOfLines={1}
+        style={{ fontSize: 14 }}
       >
         {title}
       </Text>
       <Text
         className="text-brand-muted-foreground font-manrope"
-        style={{ fontSize: 12 }}
         numberOfLines={1}
+        style={{ fontSize: 12 }}
       >
         {subtitle}
       </Text>
