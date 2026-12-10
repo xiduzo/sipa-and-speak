@@ -10,32 +10,27 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TermsRouteImport } from './routes/terms'
-import { Route as SuggestionsRouteImport } from './routes/suggestions'
 import { Route as SuccessRouteImport } from './routes/success'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as DeleteAccountRouteImport } from './routes/delete-account'
-import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as CommunityCodeRouteImport } from './routes/community-code'
 import { Route as ChildSafetyRouteImport } from './routes/child-safety'
+import { Route as AdminRouteRouteImport } from './routes/admin/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
-import { Route as PartnerIdRouteImport } from './routes/partner/$id'
-import { Route as ModeratorFlagsRouteImport } from './routes/moderator/flags'
 import { Route as AdminUsersRouteImport } from './routes/admin/users'
 import { Route as AdminReportsRouteImport } from './routes/admin/reports'
 import { Route as AdminLocationsRouteImport } from './routes/admin/locations'
 import { Route as AdminAlumniRouteImport } from './routes/admin/alumni'
+import { Route as ModeratorFlagsIndexRouteImport } from './routes/moderator/flags.index'
+import { Route as AdminFlagsIndexRouteImport } from './routes/admin/flags/index'
 import { Route as ModeratorFlagsFlagIdRouteImport } from './routes/moderator/flags.$flagId'
+import { Route as AdminFlagsFlagIdRouteImport } from './routes/admin/flags/$flagId'
 
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SuggestionsRoute = SuggestionsRouteImport.update({
-  id: '/suggestions',
-  path: '/suggestions',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SuccessRoute = SuccessRouteImport.update({
@@ -58,11 +53,6 @@ const DeleteAccountRoute = DeleteAccountRouteImport.update({
   path: '/delete-account',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DashboardRoute = DashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const CommunityCodeRoute = CommunityCodeRouteImport.update({
   id: '/community-code',
   path: '/community-code',
@@ -73,194 +63,196 @@ const ChildSafetyRoute = ChildSafetyRouteImport.update({
   path: '/child-safety',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminRouteRoute = AdminRouteRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
-  id: '/admin/',
-  path: '/admin/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PartnerIdRoute = PartnerIdRouteImport.update({
-  id: '/partner/$id',
-  path: '/partner/$id',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ModeratorFlagsRoute = ModeratorFlagsRouteImport.update({
-  id: '/moderator/flags',
-  path: '/moderator/flags',
-  getParentRoute: () => rootRouteImport,
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminUsersRoute = AdminUsersRouteImport.update({
-  id: '/admin/users',
-  path: '/admin/users',
-  getParentRoute: () => rootRouteImport,
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminReportsRoute = AdminReportsRouteImport.update({
-  id: '/admin/reports',
-  path: '/admin/reports',
-  getParentRoute: () => rootRouteImport,
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminLocationsRoute = AdminLocationsRouteImport.update({
-  id: '/admin/locations',
-  path: '/admin/locations',
-  getParentRoute: () => rootRouteImport,
+  id: '/locations',
+  path: '/locations',
+  getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminAlumniRoute = AdminAlumniRouteImport.update({
-  id: '/admin/alumni',
-  path: '/admin/alumni',
+  id: '/alumni',
+  path: '/alumni',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const ModeratorFlagsIndexRoute = ModeratorFlagsIndexRouteImport.update({
+  id: '/moderator/flags/',
+  path: '/moderator/flags/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminFlagsIndexRoute = AdminFlagsIndexRouteImport.update({
+  id: '/flags/',
+  path: '/flags/',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const ModeratorFlagsFlagIdRoute = ModeratorFlagsFlagIdRouteImport.update({
-  id: '/$flagId',
-  path: '/$flagId',
-  getParentRoute: () => ModeratorFlagsRoute,
+  id: '/moderator/flags/$flagId',
+  path: '/moderator/flags/$flagId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminFlagsFlagIdRoute = AdminFlagsFlagIdRouteImport.update({
+  id: '/flags/$flagId',
+  path: '/flags/$flagId',
+  getParentRoute: () => AdminRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteRouteWithChildren
   '/child-safety': typeof ChildSafetyRoute
   '/community-code': typeof CommunityCodeRoute
-  '/dashboard': typeof DashboardRoute
   '/delete-account': typeof DeleteAccountRoute
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
   '/success': typeof SuccessRoute
-  '/suggestions': typeof SuggestionsRoute
   '/terms': typeof TermsRoute
   '/admin/alumni': typeof AdminAlumniRoute
   '/admin/locations': typeof AdminLocationsRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/users': typeof AdminUsersRoute
-  '/moderator/flags': typeof ModeratorFlagsRouteWithChildren
-  '/partner/$id': typeof PartnerIdRoute
   '/admin/': typeof AdminIndexRoute
+  '/admin/flags/$flagId': typeof AdminFlagsFlagIdRoute
   '/moderator/flags/$flagId': typeof ModeratorFlagsFlagIdRoute
+  '/admin/flags/': typeof AdminFlagsIndexRoute
+  '/moderator/flags/': typeof ModeratorFlagsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/child-safety': typeof ChildSafetyRoute
   '/community-code': typeof CommunityCodeRoute
-  '/dashboard': typeof DashboardRoute
   '/delete-account': typeof DeleteAccountRoute
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
   '/success': typeof SuccessRoute
-  '/suggestions': typeof SuggestionsRoute
   '/terms': typeof TermsRoute
   '/admin/alumni': typeof AdminAlumniRoute
   '/admin/locations': typeof AdminLocationsRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/users': typeof AdminUsersRoute
-  '/moderator/flags': typeof ModeratorFlagsRouteWithChildren
-  '/partner/$id': typeof PartnerIdRoute
   '/admin': typeof AdminIndexRoute
+  '/admin/flags/$flagId': typeof AdminFlagsFlagIdRoute
   '/moderator/flags/$flagId': typeof ModeratorFlagsFlagIdRoute
+  '/admin/flags': typeof AdminFlagsIndexRoute
+  '/moderator/flags': typeof ModeratorFlagsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteRouteWithChildren
   '/child-safety': typeof ChildSafetyRoute
   '/community-code': typeof CommunityCodeRoute
-  '/dashboard': typeof DashboardRoute
   '/delete-account': typeof DeleteAccountRoute
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
   '/success': typeof SuccessRoute
-  '/suggestions': typeof SuggestionsRoute
   '/terms': typeof TermsRoute
   '/admin/alumni': typeof AdminAlumniRoute
   '/admin/locations': typeof AdminLocationsRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/users': typeof AdminUsersRoute
-  '/moderator/flags': typeof ModeratorFlagsRouteWithChildren
-  '/partner/$id': typeof PartnerIdRoute
   '/admin/': typeof AdminIndexRoute
+  '/admin/flags/$flagId': typeof AdminFlagsFlagIdRoute
   '/moderator/flags/$flagId': typeof ModeratorFlagsFlagIdRoute
+  '/admin/flags/': typeof AdminFlagsIndexRoute
+  '/moderator/flags/': typeof ModeratorFlagsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admin'
     | '/child-safety'
     | '/community-code'
-    | '/dashboard'
     | '/delete-account'
     | '/login'
     | '/privacy'
     | '/success'
-    | '/suggestions'
     | '/terms'
     | '/admin/alumni'
     | '/admin/locations'
     | '/admin/reports'
     | '/admin/users'
-    | '/moderator/flags'
-    | '/partner/$id'
     | '/admin/'
+    | '/admin/flags/$flagId'
     | '/moderator/flags/$flagId'
+    | '/admin/flags/'
+    | '/moderator/flags/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/child-safety'
     | '/community-code'
-    | '/dashboard'
     | '/delete-account'
     | '/login'
     | '/privacy'
     | '/success'
-    | '/suggestions'
     | '/terms'
     | '/admin/alumni'
     | '/admin/locations'
     | '/admin/reports'
     | '/admin/users'
-    | '/moderator/flags'
-    | '/partner/$id'
     | '/admin'
+    | '/admin/flags/$flagId'
     | '/moderator/flags/$flagId'
+    | '/admin/flags'
+    | '/moderator/flags'
   id:
     | '__root__'
     | '/'
+    | '/admin'
     | '/child-safety'
     | '/community-code'
-    | '/dashboard'
     | '/delete-account'
     | '/login'
     | '/privacy'
     | '/success'
-    | '/suggestions'
     | '/terms'
     | '/admin/alumni'
     | '/admin/locations'
     | '/admin/reports'
     | '/admin/users'
-    | '/moderator/flags'
-    | '/partner/$id'
     | '/admin/'
+    | '/admin/flags/$flagId'
     | '/moderator/flags/$flagId'
+    | '/admin/flags/'
+    | '/moderator/flags/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRouteRoute: typeof AdminRouteRouteWithChildren
   ChildSafetyRoute: typeof ChildSafetyRoute
   CommunityCodeRoute: typeof CommunityCodeRoute
-  DashboardRoute: typeof DashboardRoute
   DeleteAccountRoute: typeof DeleteAccountRoute
   LoginRoute: typeof LoginRoute
   PrivacyRoute: typeof PrivacyRoute
   SuccessRoute: typeof SuccessRoute
-  SuggestionsRoute: typeof SuggestionsRoute
   TermsRoute: typeof TermsRoute
-  AdminAlumniRoute: typeof AdminAlumniRoute
-  AdminLocationsRoute: typeof AdminLocationsRoute
-  AdminReportsRoute: typeof AdminReportsRoute
-  AdminUsersRoute: typeof AdminUsersRoute
-  ModeratorFlagsRoute: typeof ModeratorFlagsRouteWithChildren
-  PartnerIdRoute: typeof PartnerIdRoute
-  AdminIndexRoute: typeof AdminIndexRoute
+  ModeratorFlagsFlagIdRoute: typeof ModeratorFlagsFlagIdRoute
+  ModeratorFlagsIndexRoute: typeof ModeratorFlagsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -270,13 +262,6 @@ declare module '@tanstack/react-router' {
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/suggestions': {
-      id: '/suggestions'
-      path: '/suggestions'
-      fullPath: '/suggestions'
-      preLoaderRoute: typeof SuggestionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/success': {
@@ -307,13 +292,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DeleteAccountRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/dashboard': {
-      id: '/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof DashboardRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/community-code': {
       id: '/community-code'
       path: '/community-code'
@@ -328,6 +306,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChildSafetyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -337,93 +322,106 @@ declare module '@tanstack/react-router' {
     }
     '/admin/': {
       id: '/admin/'
-      path: '/admin'
+      path: '/'
       fullPath: '/admin/'
       preLoaderRoute: typeof AdminIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/partner/$id': {
-      id: '/partner/$id'
-      path: '/partner/$id'
-      fullPath: '/partner/$id'
-      preLoaderRoute: typeof PartnerIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/moderator/flags': {
-      id: '/moderator/flags'
-      path: '/moderator/flags'
-      fullPath: '/moderator/flags'
-      preLoaderRoute: typeof ModeratorFlagsRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AdminRouteRoute
     }
     '/admin/users': {
       id: '/admin/users'
-      path: '/admin/users'
+      path: '/users'
       fullPath: '/admin/users'
       preLoaderRoute: typeof AdminUsersRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AdminRouteRoute
     }
     '/admin/reports': {
       id: '/admin/reports'
-      path: '/admin/reports'
+      path: '/reports'
       fullPath: '/admin/reports'
       preLoaderRoute: typeof AdminReportsRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AdminRouteRoute
     }
     '/admin/locations': {
       id: '/admin/locations'
-      path: '/admin/locations'
+      path: '/locations'
       fullPath: '/admin/locations'
       preLoaderRoute: typeof AdminLocationsRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AdminRouteRoute
     }
     '/admin/alumni': {
       id: '/admin/alumni'
-      path: '/admin/alumni'
+      path: '/alumni'
       fullPath: '/admin/alumni'
       preLoaderRoute: typeof AdminAlumniRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/moderator/flags/': {
+      id: '/moderator/flags/'
+      path: '/moderator/flags'
+      fullPath: '/moderator/flags/'
+      preLoaderRoute: typeof ModeratorFlagsIndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/admin/flags/': {
+      id: '/admin/flags/'
+      path: '/flags'
+      fullPath: '/admin/flags/'
+      preLoaderRoute: typeof AdminFlagsIndexRouteImport
+      parentRoute: typeof AdminRouteRoute
     }
     '/moderator/flags/$flagId': {
       id: '/moderator/flags/$flagId'
-      path: '/$flagId'
+      path: '/moderator/flags/$flagId'
       fullPath: '/moderator/flags/$flagId'
       preLoaderRoute: typeof ModeratorFlagsFlagIdRouteImport
-      parentRoute: typeof ModeratorFlagsRoute
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/flags/$flagId': {
+      id: '/admin/flags/$flagId'
+      path: '/flags/$flagId'
+      fullPath: '/admin/flags/$flagId'
+      preLoaderRoute: typeof AdminFlagsFlagIdRouteImport
+      parentRoute: typeof AdminRouteRoute
     }
   }
 }
 
-interface ModeratorFlagsRouteChildren {
-  ModeratorFlagsFlagIdRoute: typeof ModeratorFlagsFlagIdRoute
+interface AdminRouteRouteChildren {
+  AdminAlumniRoute: typeof AdminAlumniRoute
+  AdminLocationsRoute: typeof AdminLocationsRoute
+  AdminReportsRoute: typeof AdminReportsRoute
+  AdminUsersRoute: typeof AdminUsersRoute
+  AdminIndexRoute: typeof AdminIndexRoute
+  AdminFlagsFlagIdRoute: typeof AdminFlagsFlagIdRoute
+  AdminFlagsIndexRoute: typeof AdminFlagsIndexRoute
 }
 
-const ModeratorFlagsRouteChildren: ModeratorFlagsRouteChildren = {
-  ModeratorFlagsFlagIdRoute: ModeratorFlagsFlagIdRoute,
-}
-
-const ModeratorFlagsRouteWithChildren = ModeratorFlagsRoute._addFileChildren(
-  ModeratorFlagsRouteChildren,
-)
-
-const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
-  ChildSafetyRoute: ChildSafetyRoute,
-  CommunityCodeRoute: CommunityCodeRoute,
-  DashboardRoute: DashboardRoute,
-  DeleteAccountRoute: DeleteAccountRoute,
-  LoginRoute: LoginRoute,
-  PrivacyRoute: PrivacyRoute,
-  SuccessRoute: SuccessRoute,
-  SuggestionsRoute: SuggestionsRoute,
-  TermsRoute: TermsRoute,
+const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminAlumniRoute: AdminAlumniRoute,
   AdminLocationsRoute: AdminLocationsRoute,
   AdminReportsRoute: AdminReportsRoute,
   AdminUsersRoute: AdminUsersRoute,
-  ModeratorFlagsRoute: ModeratorFlagsRouteWithChildren,
-  PartnerIdRoute: PartnerIdRoute,
   AdminIndexRoute: AdminIndexRoute,
+  AdminFlagsFlagIdRoute: AdminFlagsFlagIdRoute,
+  AdminFlagsIndexRoute: AdminFlagsIndexRoute,
+}
+
+const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
+  AdminRouteRouteChildren,
+)
+
+const rootRouteChildren: RootRouteChildren = {
+  IndexRoute: IndexRoute,
+  AdminRouteRoute: AdminRouteRouteWithChildren,
+  ChildSafetyRoute: ChildSafetyRoute,
+  CommunityCodeRoute: CommunityCodeRoute,
+  DeleteAccountRoute: DeleteAccountRoute,
+  LoginRoute: LoginRoute,
+  PrivacyRoute: PrivacyRoute,
+  SuccessRoute: SuccessRoute,
+  TermsRoute: TermsRoute,
+  ModeratorFlagsFlagIdRoute: ModeratorFlagsFlagIdRoute,
+  ModeratorFlagsIndexRoute: ModeratorFlagsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

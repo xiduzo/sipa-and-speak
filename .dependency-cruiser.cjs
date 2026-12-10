@@ -254,6 +254,84 @@ module.exports = {
         pathNot: "^(bun:|node:|virtual:|expo-router/entry)",
       },
     },
+    // ── Web app verticals (apps/web/src) ──────────────────────────────────
+    // public-site, admin and auth are verticals. routes/ holds thin TanStack
+    // file routes; shared/ holds domain-free code that 2+ verticals use.
+    {
+      name: "web-vertical-public-api",
+      severity: "error",
+      comment:
+        "A web vertical (public-site, admin, auth) imports another vertical only through that vertical's index.ts.",
+      from: { path: "^apps/web/src/(public-site|admin|auth)/" },
+      to: {
+        path: "^apps/web/src/(public-site|admin|auth)/",
+        pathNot: [
+          "^apps/web/src/$1/",
+          "^apps/web/src/(public-site|admin|auth)/index\\.ts$",
+        ],
+      },
+    },
+    {
+      name: "web-shared-is-domain-free",
+      severity: "error",
+      comment:
+        "apps/web/src/shared/ knows no vertical and no route. Move code that needs one into that vertical.",
+      from: { path: "^apps/web/src/shared/" },
+      to: { path: "^apps/web/src/(public-site|admin|auth|routes)/" },
+    },
+    {
+      name: "web-public-site-never-imports-admin",
+      severity: "error",
+      comment:
+        "The anonymous public site never pulls in the admin console, not even its index.",
+      from: { path: "^apps/web/src/public-site/" },
+      to: { path: "^apps/web/src/admin/" },
+    },
+    {
+      name: "web-routes-are-thin",
+      severity: "error",
+      comment:
+        "TanStack file routes import a vertical's index.ts or shared/ only. Page code lives in the vertical.",
+      from: {
+        path: "^apps/web/src/routes/",
+        pathNot: "\\.test\\.tsx?$",
+      },
+      to: {
+        path: "^apps/web/src/",
+        pathNot: [
+          "^apps/web/src/(public-site|admin|auth)/index\\.ts$",
+          "^apps/web/src/shared/",
+          "^apps/web/src/routes/",
+          "^apps/web/src/index\\.css$",
+        ],
+      },
+    },
+    {
+      name: "web-no-horizontal-folders",
+      severity: "error",
+      comment:
+        "The web app is vertical. No components/, hooks/, utils/ or lib/ junk drawers: put code in its vertical or in shared/.",
+      from: {},
+      to: { path: "^apps/web/src/(components|hooks|utils|lib)/" },
+    },
+    {
+      name: "web-no-horizontal-folders-from",
+      severity: "error",
+      comment:
+        "Same rule, seen from the other side: a file in an old horizontal folder must move to its vertical or shared/.",
+      from: { path: "^apps/web/src/(components|hooks|utils|lib)/" },
+      to: {},
+    },
+    {
+      name: "no-unresolvable",
+      severity: "error",
+      comment: "An import that does not resolve is a broken import.",
+      from: {},
+      to: {
+        couldNotResolve: true,
+        pathNot: "^(bun:|node:|virtual:|expo-router/entry)",
+      },
+    },
   ],
   options: {
     doNotFollow: { path: "node_modules" },
