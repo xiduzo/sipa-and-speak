@@ -59,6 +59,9 @@ svg .dash{stroke-dasharray:5 5;stroke:var(--mut)}
 ul.fx{padding-left:18px;margin:0 0 12px}
 ul.fx li{margin-bottom:4px}
 .tag{font-size:13px;color:var(--mut)}
+.done{font:600 13px "Space Grotesk",sans-serif;margin-left:8px;padding:2px 10px;border-radius:99px;border:1px solid var(--mintink);color:var(--mintink);text-decoration:none}
+.status{padding-block:20px;background:var(--mint);color:var(--mintink)}
+.status p{margin:0;max-width:none}
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{border-bottom:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
 th{font-weight:600}
@@ -106,6 +109,7 @@ th{font-weight:600}
  </div>
 </header>
 
+<section class="status" aria-label="Build status"><div class="wrap"><p><b>Status, 2026-12-10:</b> all seven moves are built in stack #494 (PRs #492, #493, #495–#499). CI passes on every layer. Biome (Ultracite) and dependency-cruiser enforce the boundaries and the vertical layout. The stack waits for the merge.</p></div></section>
 <nav class="scroll" aria-label="Sections">
  <a href="#target">Target</a><a href="#today">Today vs target</a><a href="#moves">Seven moves</a><a href="#rejected">Rejected options</a><a href="#roadmap">Roadmap</a><a href="#risks">Risks</a>
 </nav>
@@ -240,7 +244,7 @@ th{font-weight:600}
 
  <article class="move">
   <div>
-   <span class="n">Move 1</span>
+   <span class="n">Move 1</span> <a class="done" href="https://github.com/xiduzo/sipa-and-speak/pull/493">Built · #493</a>
    <h3>Add a contracts package with no side effects</h3>
    <p>The clients copy server shapes by hand. Native and web have two copies of the interest labels. Notification type strings exist in three places. The native layout gets a partner name from a push body with a string replace.</p>
    <ul class="fx">
@@ -276,7 +280,7 @@ th{font-weight:600}
 
  <article class="move">
   <div>
-   <span class="n">Move 2</span>
+   <span class="n">Move 2</span> <a class="done" href="https://github.com/xiduzo/sipa-and-speak/pull/496">Built · #496</a>
    <h3>Make context boundaries a lint rule, not a habit</h3>
    <p>Each context has a schema file. Nothing stops a context from writing another context's tables. Identity writes meetups and conversations during account deletion. Moderation handlers write the same tables.</p>
    <ul class="fx">
@@ -305,7 +309,7 @@ th{font-weight:600}
 
  <article class="move">
   <div>
-   <span class="n">Move 3</span>
+   <span class="n">Move 3</span> <a class="done" href="https://github.com/xiduzo/sipa-and-speak/pull/495">Built · #495</a>
    <h3>Put a transactional outbox behind <code>commitAndEmit</code></h3>
    <p>The unit of work already has one seam for "write, then emit". Its own comment names the outbox as the next step. The callers do not change.</p>
    <ul class="fx">
@@ -338,7 +342,7 @@ worker loop
 
  <article class="move">
   <div>
-   <span class="n">Move 4</span>
+   <span class="n">Move 4</span> <a class="done" href="https://github.com/xiduzo/sipa-and-speak/pull/497">Built · #497</a>
    <h3>Add a job runner for everything that happens at a time</h3>
    <p>No code runs unless a user makes a request. Reminders do not exist. Stale requests stay pending forever. The SPEC retention rules (1 year, 2 years, 60 days) have no code.</p>
    <ul class="fx">
@@ -363,7 +367,7 @@ worker loop
 
  <article class="move">
   <div>
-   <span class="n">Move 5</span>
+   <span class="n">Move 5</span> <a class="done" href="https://github.com/xiduzo/sipa-and-speak/pull/497">Built · #497</a>
    <h3>Run the same image in two roles</h3>
    <p>Today one process answers requests and runs listeners. It also runs migrations at boot. A slow push send shares the event loop with user requests.</p>
    <ul class="fx">
@@ -391,7 +395,7 @@ Dokploy
 
  <article class="move">
   <div>
-   <span class="n">Move 6</span>
+   <span class="n">Move 6</span> <a class="done" href="https://github.com/xiduzo/sipa-and-speak/pull/498">Built · #498</a>
    <h3>Slice the native app by feature and own the cache keys</h3>
    <p>The native app groups code by type. About 40 call sites invalidate queries by hand. Each mutation must remember which lists it changes. Four screens are over 500 lines.</p>
    <ul class="fx">
@@ -419,7 +423,7 @@ Dokploy
 
  <article class="move">
   <div>
-   <span class="n">Move 7</span>
+   <span class="n">Move 7</span> <a class="done" href="https://github.com/xiduzo/sipa-and-speak/pull/499">Built · #499</a>
    <h3>Give the web app one job per route tree</h3>
    <p>The web app holds a public site, an admin console and old student pages. The student pages (<code>/dashboard</code>, <code>/suggestions</code>, <code>/partner/$id</code>) copy what the native app does.</p>
    <ul class="fx">
