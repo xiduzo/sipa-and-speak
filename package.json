@@ -44,7 +44,7 @@
     "dev:server": "turbo -F server dev",
     "dev:web": "turbo -F web dev",
     "fix": "ultracite fix",
-    "prepare": "lefthook install",
+    "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && lefthook install || true",
     "test": "turbo test --filter=@sip-and-speak/api --filter=@sip-and-speak/auth --filter=@sip-and-speak/contracts --filter=@sip-and-speak/db --filter=@sip-and-speak/notifications --ui=stream"
   },
   "resolutions": {
